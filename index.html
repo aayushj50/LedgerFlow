@@ -3076,7 +3076,7 @@
                         transactions: merged,
                         settings: {
                             reconcileDate: normalizeReconcileDate(blob.reconcileDate) || "",
-                            reconcileEnabled: blob.reconcileEnabled === true
+                            reconcileEnabled: blob.reconcileEnabled === flase
                         }
                     }
                 };
@@ -3342,7 +3342,7 @@
                 if (cloudSettings.reconcileEnabled !== undefined && cloudSettings.reconcileEnabled !== '') {
                     state.reconcileEnabled = normalizeBooleanSetting(
                         cloudSettings.reconcileEnabled,
-                        state.reconcileEnabled === true
+                        state.reconcileEnabled === false
                     );
                 saveState();
 
