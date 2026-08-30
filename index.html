@@ -2990,7 +2990,10 @@
                     transactions: state.transactions,
                     settings: {
                         reconcileDate: normalizeReconcileDate(state.lastCheckedDate) || "",
-                        reconcileEnabled: state.reconcileEnabled !== false
+                        reconcileEnabled: normalizeBooleanSetting(
+                            state.reconcileEnabled,
+                            true
+                        )
                     }
                 }
             };
@@ -3416,21 +3419,40 @@
                     cloudList = result.data.transactions.map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() }));
                 } else { throw new Error('Unexpected response from Google Sheets API.'); }
 
-                if (result.data && result.data.settings && result.data.settings.reconcileDate) {
-                    state.lastCheckedDate = normalizeReconcileDate(result.data.settings.reconcileDate);
-                }
-                if (result.data && result.data.settings && result.data.settings.reconcileEnabled !== undefined && result.data.settings.reconcileEnabled !== '') {
-                    state.reconcileEnabled = normalizeBooleanSetting(result.data.settings.reconcileEnabled, state.reconcileEnabled !== false);
-                }
-                saveState();
-
-                state.transactions = mergeWithCloud(state.transactions, cloudList);
+                /*
+                 * Manual sync:
+                 * - Transactions are merged with the cloud.
+                 * - Reconcile settings remain LOCAL and are uploaded to the cloud.
+                 *
+                 * This is intentional. If the user just changed the toggle to OFF,
+                 * manual sync must not download the old cloud value and overwrite
+                 * that local change before it is uploaded.
+                 */
+                state.transactions = mergeWithCloud(
+                    state.transactions,
+                    cloudList
+                );
+                
+                state.reconcileEnabled = normalizeBooleanSetting(
+                    state.reconcileEnabled,
+                    true
+                );
+                
+                state.lastCheckedDate = normalizeReconcileDate(
+                    state.lastCheckedDate
+                ) || '';
+                
                 state.lastSyncTimestamp = Date.now();
+                
                 saveState();
 
                 await fetch(target2.url, {
-                    method: 'POST', mode: 'no-cors', cache: 'no-cache',
-                    headers: { 'Content-Type': 'application/json' },
+                    method: 'POST',
+                    mode: 'no-cors',
+                    cache: 'no-cache',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
                     body: JSON.stringify(syncWriteBody(target2))
                 });
                 state.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
