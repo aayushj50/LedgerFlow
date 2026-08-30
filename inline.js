@@ -1481,8 +1481,14 @@
                 if (cloudSettings.reconcileDate) {
                     state.lastCheckedDate = normalizeReconcileDate(cloudSettings.reconcileDate);
                 }
-                if (cloudSettings.reconcileEnabled !== undefined && cloudSettings.reconcileEnabled !== '') {
-                    state.reconcileEnabled = normalizeBooleanSetting(cloudSettings.reconcileEnabled, state.reconcileEnabled !== false);
+                if (
+                    cloudSettings.reconcileEnabled !== undefined &&
+                    cloudSettings.reconcileEnabled !== ''
+                ) {
+                    state.reconcileEnabled = normalizeBooleanSetting(
+                        cloudSettings.reconcileEnabled,
+                        true
+                    );
                 }
                 saveState();
 
@@ -1562,8 +1568,16 @@
                 if (result.data && result.data.settings && result.data.settings.reconcileDate) {
                     state.lastCheckedDate = normalizeReconcileDate(result.data.settings.reconcileDate);
                 }
-                if (result.data && result.data.settings && result.data.settings.reconcileEnabled !== undefined && result.data.settings.reconcileEnabled !== '') {
-                    state.reconcileEnabled = normalizeBooleanSetting(result.data.settings.reconcileEnabled, state.reconcileEnabled !== false);
+                if (
+                    result.data &&
+                    result.data.settings &&
+                    result.data.settings.reconcileEnabled !== undefined &&
+                    result.data.settings.reconcileEnabled !== ''
+                ) {
+                    state.reconcileEnabled = normalizeBooleanSetting(
+                        result.data.settings.reconcileEnabled,
+                        true
+                    );
                 }
                 saveState();
 
