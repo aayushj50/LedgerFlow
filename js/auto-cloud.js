@@ -1,0 +1,552 @@
+(() => {
+  'use strict';
+
+  const config = window.LEDGERFLOW_CONFIG || {};
+  const API_PATH = config.apiPath || '/api/ledgerflow';
+  const GOOGLE_CLIENT_ID = config.googleClientId || '';
+  const ACCESS_SCOPE = 'openid email profile https://www.googleapis.com/auth/drive.file';
+  const originalFetch = window.fetch.bind(window);
+  const accountKey = 'lf_google_account';
+
+
+  function getAccount() {
+    try {
+      const account = JSON.parse(localStorage.getItem(accountKey) || 'null');
+      if (account && account.sub && account.email) return account;
+    } catch (_) {}
+    return null;
+  }
+
+  function saveAccount(account) {
+    if (!account) {
+      localStorage.removeItem(accountKey);
+      return;
+    }
+    localStorage.setItem(accountKey, JSON.stringify({
+      sub: String(account.sub),
+      email: String(account.email || ''),
+      name: String(account.name || account.email || 'Google Account'),
+      picture: String(account.picture || '')
+    }));
+  }
+
+  function isSignedIn() {
+    return !!getAccount();
+  }
+
+  function getUserId() {
+    return getAccount()?.sub || 'anonymous';
+  }
+
+  function getMasterUrl() {
+    return API_PATH;
+  }
+
+  function setMasterUrl() {
+    localStorage.setItem('lf_master_url', API_PATH);
+  }
+
+  function authQuery() {
+    return '';
+  }
+
+  function authFields() {
+    return {};
+  }
+
+  function updateAuthStatus(message) {
+    const el = document.getElementById('auth-gate-status');
+    if (el) el.textContent = message;
+  }
+
+  function showAuthGate(show = true) {
+    // Startup must never be blocked by authentication. The gate remains
+    // available in the DOM for backwards compatibility, but it is never
+    // displayed by background authentication.
+    const gate = document.getElementById('auth-gate');
+    if (!gate) return;
+    gate.classList.toggle('hidden', !show);
+    gate.classList.toggle('flex', show);
+  }
+
+  function setAuthBusy(busy) {
+    const button = document.getElementById('google-sign-in-btn');
+    if (!button) return;
+    button.disabled = busy;
+    button.classList.toggle('opacity-60', busy);
+    const label = button.querySelector('span:last-child');
+    if (label) label.textContent = busy ? 'Connecting to Google…' : 'Continue with Google';
+  }
+
+  function populateAccountUI() {
+    const account = getAccount();
+    const signedOut = document.getElementById('account-signed-out');
+    const signedIn = document.getElementById('account-signed-in');
+    if (signedOut) signedOut.classList.toggle('hidden', !!account);
+    if (signedIn) signedIn.classList.toggle('hidden', !account);
+
+    const email = document.getElementById('account-email-label');
+    if (email) email.textContent = account?.email || '';
+
+    const name = document.getElementById('account-name-label');
+    if (name) name.textContent = account?.name || 'Google Account';
+
+    const avatar = document.getElementById('account-avatar-img');
+    if (avatar) avatar.src = account?.picture || 'icon-192.png';
+  }
+
+  async function waitForGoogleIdentity(timeoutMs = 10000) {
+    const started = Date.now();
+    while (!window.google?.accounts?.oauth2) {
+      if (Date.now() - started > timeoutMs) throw new Error('Google Identity Services did not load. Check your connection.');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+
+  async function refreshAccountFromServer() {
+    try {
+      const response = await originalFetch(`${API_PATH}?action=session`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+      if (!response.ok) return false;
+      const result = await response.json().catch(() => ({}));
+      if (!result?.user?.sub || !result?.user?.email) return false;
+      saveAccount(result.user);
+      populateAccountUI();
+      localStorage.setItem('lf_master_url', API_PATH);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  async function requestAuthorizationCode() {
+    await waitForGoogleIdentity();
+    if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.includes('REPLACE_WITH_')) throw new Error('Google OAuth Client ID is not configured.');
+    const account = getAccount();
+    const loginHint = account?.email || account?.sub || undefined;
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (fn, value) => { if (settled) return; settled = true; fn(value); };
+      try {
+        const client = google.accounts.oauth2.initCodeClient({
+          client_id: GOOGLE_CLIENT_ID, scope: ACCESS_SCOPE, ux_mode: 'popup', include_granted_scopes: true,
+          ...(loginHint ? { login_hint: loginHint } : {}),
+          callback: response => {
+            if (!response || response.error || !response.code) {
+              const error = new Error(response?.error_description || response?.error || 'Google authorization was not completed.');
+              error.code = response?.error || 'authorization_failed'; finish(reject, error); return;
+            }
+            finish(resolve, response.code);
+          },
+          error_callback: error => {
+            const result = new Error(error?.type === 'popup_closed' ? 'Google authorization was cancelled.' : 'Google authorization could not be opened.');
+            result.code = error?.type || 'authorization_failed'; finish(reject, result);
+          }
+        });
+        client.requestCode();
+      } catch (error) { finish(reject, error); }
+    });
+  }
+
+  async function exchangeAuthorizationCode(code) {
+    const response = await originalFetch(`${API_PATH}?action=oauth-exchange`, {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ code })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload?.status === 'error') throw new Error(payload?.message || `Google authorization failed (${response.status}).`);
+    if (payload?.user) saveAccount(payload.user);
+    populateAccountUI();
+    return payload;
+  }
+
+  async function establishGoogleSession({ interactive = false } = {}) {
+    if (interactive) { setAuthBusy(true); updateAuthStatus('Connecting to your Google account…'); }
+    try {
+      if (!interactive) return await refreshAccountFromServer();
+      const code = await requestAuthorizationCode();
+      await exchangeAuthorizationCode(code);
+      showAuthGate(false); updateStatus('syncing', 'Updating in background…'); return true;
+    } catch (error) {
+      if (interactive) { updateAuthStatus(error?.message || 'Google sign-in failed.'); window.__ledgerFlowLastCloudError = error?.message || 'Google sign-in failed.'; }
+      return false;
+    } finally { if (interactive) setAuthBusy(false); }
+  }
+
+  async function startGoogleSignIn() {
+    const connected = await establishGoogleSession({ interactive: true });
+    if (connected) { await startupSync(); return true; }
+    return false;
+  }
+
+  async function ensureGoogleSession({ allowInteractive = false } = {}) {
+    const connected = await establishGoogleSession({ interactive: false });
+    if (connected) return true;
+    if (!allowInteractive) { updateStatus('offline', getAccount() ? 'Using cached data' : 'Offline'); return false; }
+    return establishGoogleSession({ interactive: true });
+  }
+
+  function clearLocalWorkspace() {
+    const keys = Object.keys(localStorage);
+    for (const key of keys) {
+      if (key === accountKey || key === 'lf_master_url') continue;
+      if (key.startsWith('lf_data_') || [
+        'lf_profiles', 'lf_active_profile', 'lf_deleted_profiles', 'lf_uid',
+        'lf_database_id', 'lf_sheet_url',
+        'accounting_transactions', 'accounting_reconcile_date',
+        'accounting_auto_sync', 'accounting_last_sync', 'accounting_last_sync_timestamp'
+      ].includes(key)) {
+        localStorage.removeItem(key);
+      }
+    }
+  }
+
+  async function logOut() {
+    try { await originalFetch(`${API_PATH}?action=logout`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } }); } catch (_) {}
+    saveAccount(null); clearLocalWorkspace(); window.location.reload();
+  }
+
+  async function apiRequest(action, options = {}, retry = true) {
+    if (!(await ensureGoogleSession())) throw new Error('Google authorization is not currently available.');
+    const { method = 'GET', query = {}, body } = options;
+    const params = new URLSearchParams({ action });
+    const mergedQuery = { ...query };
+    if (action !== 'bootstrap' && !mergedQuery.databaseId) { const databaseId = localStorage.getItem('lf_database_id') || ''; if (databaseId) mergedQuery.databaseId = databaseId; }
+    for (const [key, value] of Object.entries(mergedQuery)) if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+    const headers = new Headers(options.headers || {}); headers.set('Accept', 'application/json');
+    const requestInit = { method, headers, cache: 'no-store', credentials: 'same-origin' };
+    if (body !== undefined) { headers.set('Content-Type', 'application/json'); requestInit.body = JSON.stringify(body); }
+    const response = await originalFetch(`${API_PATH}?${params.toString()}`, requestInit);
+    const text = await response.text(); let payload;
+    try { payload = text ? JSON.parse(text) : {}; } catch (_) { throw new Error(`LedgerFlow cloud returned an invalid response (${response.status}).`); }
+    if (response.status === 401 && retry) {
+      const restored = await ensureGoogleSession({ allowInteractive: false });
+      if (restored) return apiRequest(action, options, false);
+      updateStatus('offline', getAccount() ? 'Using cached data' : 'Offline');
+      const authError = new Error(payload?.message || 'Google authorization expired.'); authError.status = 401; throw authError;
+    }
+    if (response.status === 401) { const authError = new Error(payload?.message || 'Google authorization expired.'); authError.status = 401; throw authError; }
+    if (!response.ok || payload?.status === 'error') { const error = new Error(payload?.message || `LedgerFlow cloud request failed (${response.status}).`); error.status = response.status; throw error; }
+    return payload;
+  }
+
+  async function provisionProfileTab(profileId) {
+    const profile = profileId ? getProfiles().find(p => p.id === profileId) : getActiveProfile();
+    const profileName = (profile?.name || 'Personal').slice(0, 40);
+    try {
+      const result = await apiRequest('provision', { query: { name: profileName } });
+      const blobId = profileId || state.activeProfileId;
+      const blob = loadProfileData(blobId);
+      blob.tabName = result.tabName;
+      blob.sheetId = result.sheetId || '';
+      blob.sheetUrl = result.url || result.databaseUrl || '';
+      saveProfileData(blobId, blob);
+      if (!profileId) {
+        state.tabName = blob.tabName;
+        state.sheetId = blob.sheetId;
+        state.sheetUrl = blob.sheetUrl;
+      }
+      localStorage.setItem('lf_sheet_url', result.databaseUrl || result.url || '');
+      if (result.sheetId) localStorage.setItem('lf_database_id', result.sheetId);
+      updateDatabaseStatus(result);
+      return blob.tabName;
+    } catch (error) {
+      console.error('Profile provisioning failed:', error);
+      window.__ledgerFlowLastCloudError = error?.message || 'Profile provisioning failed.';
+      updateStatus('offline', 'Cloud setup failed');
+      return null;
+    }
+  }
+
+  function resolveSyncTarget() {
+    if (!isSignedIn()) return null;
+    return { mode: 'master', url: API_PATH, sheetId: state.sheetId || '', tab: state.tabName || '' };
+  }
+
+  function syncReadUrl(target) {
+    const params = new URLSearchParams({ action: 'read' });
+    if (target?.tab) params.set('tab', target.tab);
+    const databaseId = target?.sheetId || localStorage.getItem('lf_database_id') || '';
+    if (databaseId) params.set('databaseId', databaseId);
+    return `${API_PATH}?${params.toString()}`;
+  }
+
+  async function ensureProvisioned(target) {
+    if (!target) return false;
+    if (!target.tab) target.tab = await provisionProfileTab();
+    return !!target.tab;
+  }
+
+  function syncWriteBody(target) {
+    return {
+      tab: target?.tab || state.tabName || '',
+      data: {
+        transactions: state.transactions || [],
+        settings: {
+          reconcileDate: typeof normalizeReconcileDate === 'function'
+            ? normalizeReconcileDate(state.lastCheckedDate) || ''
+            : (state.lastCheckedDate || ''),
+          reconcileEnabled: state.reconcileEnabled !== false
+        }
+      }
+    };
+  }
+
+  async function discoverCloudProfiles() {
+    try {
+      const result = await apiRequest('profiles');
+      updateDatabaseStatus(result);
+      return Array.isArray(result.profiles) ? result.profiles : [];
+    } catch (error) {
+      console.warn('Cloud profile discovery failed:', error);
+      return [];
+    }
+  }
+
+  async function discoverAndAdopt() {
+    const cloudProfiles = await discoverCloudProfiles();
+    if (cloudProfiles.length && typeof adoptCloudProfiles === 'function') await adoptCloudProfiles(cloudProfiles);
+  }
+
+  async function syncProfile(profile) {
+    const blob = loadProfileData(profile.id);
+    let tab = blob.tabName || '';
+    if (!tab) tab = await provisionProfileTab(profile.id);
+    if (!tab) return { id: profile.id, name: profile.name, synced: false, reason: 'provision' };
+    try {
+      const result = await apiRequest('read', { query: { tab } });
+      const cloudList = (result.data?.transactions || []).map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() }));
+      if (result.data?.settings?.reconcileDate) {
+        blob.reconcileDate = normalizeReconcileDate(result.data.settings.reconcileDate);
+      }
+      
+      if (result.data?.settings?.reconcileEnabled !== undefined &&
+          result.data?.settings?.reconcileEnabled !== '') {
+        blob.reconcileEnabled = normalizeBooleanSetting(
+          result.data.settings.reconcileEnabled,
+          blob.reconcileEnabled !== false
+        );
+      }
+      
+      blob.transactions = mergeWithCloud(blob.transactions || [], cloudList);
+      blob.tabName = tab;
+      blob.sheetId = result.sheetId || blob.sheetId || '';
+      blob.sheetUrl = result.url || blob.sheetUrl || '';
+      saveProfileData(profile.id, blob);
+      await apiRequest('write', { method: 'POST', body: {
+        tab,
+        data: {
+          transactions: blob.transactions,
+          settings: {
+            reconcileDate: normalizeReconcileDate(blob.reconcileDate) || '',
+            reconcileEnabled: blob.reconcileEnabled !== false
+          }
+        }
+      }});
+      blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
+      blob.lastSyncTimestamp = Date.now();
+      saveProfileData(profile.id, blob);
+      return { id: profile.id, name: profile.name, synced: true };
+    } catch (error) {
+      console.warn(`Profile sync failed for ${profile.name}:`, error);
+      return { id: profile.id, name: profile.name, synced: false, reason: error.message };
+    }
+  }
+
+  async function syncRemainingProfiles(excludeId) {
+    const results = [];
+    for (const profile of getProfiles().filter(profile => profile.id !== excludeId)) results.push(await syncProfile(profile));
+    return results;
+  }
+
+  async function syncAllProfilesWithDiscovery(excludeId) {
+    await discoverAndAdopt();
+    return syncRemainingProfiles(excludeId);
+  }
+
+  async function startupSync() {
+    populateAccountUI();
+
+    try {
+      if (typeof buildCalendarSelectors === 'function') buildCalendarSelectors();
+      renderApp();
+    } catch (error) {
+      console.warn('Cached LedgerFlow render failed:', error);
+    }
+
+    const hasCachedData = Array.isArray(state.transactions) && state.transactions.length > 0;
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const connected = await ensureGoogleSession();
+    if (!connected) {
+      updateStatus('offline', hasCachedData ? 'Using cached data' : 'Offline');
+      return;
+    }
+
+    updateStatus('syncing', hasCachedData ? 'Updating in background…' : 'Connecting…');
+
+    try {
+      const cachedDatabaseId = localStorage.getItem('lf_database_id') || state.sheetId || '';
+      let bootstrap = cachedDatabaseId
+        ? { id: cachedDatabaseId, name: config.databaseName || 'LedgerFlow Database', url: localStorage.getItem('lf_sheet_url') || '' }
+        : null;
+
+      if (!bootstrap?.id) {
+        bootstrap = await apiRequest('bootstrap', { method: 'POST', body: { databaseName: config.databaseName || 'LedgerFlow Database' } });
+      }
+      if (bootstrap.id) localStorage.setItem('lf_database_id', bootstrap.id);
+      if (bootstrap.url) localStorage.setItem('lf_sheet_url', bootstrap.url);
+      updateDatabaseStatus(bootstrap);
+
+      const target = resolveSyncTarget();
+      if (!target || !(await ensureProvisioned(target))) throw new Error('LedgerFlow database could not be initialized.');
+
+      let result;
+      try {
+        result = await apiRequest('read', { query: { tab: target.tab, databaseId: state.sheetId || localStorage.getItem('lf_database_id') || '' } });
+      } catch (readError) {
+        if (readError?.status === 404 || readError?.status === 403) {
+          bootstrap = await apiRequest('bootstrap', { method: 'POST', body: { databaseName: config.databaseName || 'LedgerFlow Database' } });
+          localStorage.setItem('lf_database_id', bootstrap.id || '');
+          localStorage.setItem('lf_sheet_url', bootstrap.url || '');
+          updateDatabaseStatus(bootstrap);
+          result = await apiRequest('read', { query: { tab: target.tab, databaseId: bootstrap.id || '' } });
+        } else {
+          throw readError;
+        }
+      }
+
+      const cloudTransactions = (result.data?.transactions || []).map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() }));
+      state.transactions = mergeWithCloud(state.transactions || [], cloudTransactions);
+      if (result.data?.settings?.reconcileDate) state.lastCheckedDate = normalizeReconcileDate(result.data.settings.reconcileDate);
+      state.lastSyncTimestamp = Date.now();
+      state.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
+      saveState();
+
+      if (typeof buildCalendarSelectors === 'function') buildCalendarSelectors();
+      renderApp();
+      updateStatus('connected', 'Cloud Connected');
+      updateDatabaseStatus({ ...bootstrap, lastSyncTime: state.lastSyncTime });
+
+      void (async () => {
+        try {
+          await apiRequest('write', { method: 'POST', body: syncWriteBody(target) });
+          await syncAllProfilesWithDiscovery(state.activeProfileId);
+          updateDatabaseStatus({ ...bootstrap, lastSyncTime: state.lastSyncTime });
+        } catch (backgroundError) {
+          console.warn('Background LedgerFlow reconciliation failed:', backgroundError);
+        }
+      })();
+    } catch (error) {
+      console.warn('Automatic cloud sync failed:', error);
+      window.__ledgerFlowLastCloudError = error?.message || 'Cloud setup failed.';
+      updateStatus('offline', hasCachedData ? 'Using cached data' : 'Cloud unavailable');
+    }
+  }
+
+  async function autoUpload() {
+    if (!isSignedIn()) return;
+    if (!(await ensureGoogleSession({ allowInteractive: false }))) {
+      // Do not interrupt the user with OAuth. The transaction remains in the
+      // local cache and will be uploaded after the next successful connection.
+      updateStatus('offline', 'Saved locally • Google sync paused');
+      return;
+    }
+    const target = resolveSyncTarget();
+    if (!target || !(await ensureProvisioned(target))) return;
+    state.syncPending = true;
+    updateStatus('syncing', 'Syncing…');
+    try {
+      await apiRequest('write', { method: 'POST', body: syncWriteBody(target) });
+      state.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
+      state.lastSyncTimestamp = Date.now();
+      saveState();
+      updateStatus('connected', 'Cloud Connected');
+      updateDatabaseStatus({ lastSyncTime: state.lastSyncTime });
+    } catch (error) {
+      console.warn('Automatic upload failed:', error);
+      updateStatus('offline', 'Cloud unavailable');
+    } finally {
+      state.syncPending = false;
+      renderApp();
+    }
+  }
+
+  function scheduleUpload() {
+    if (window.__ledgerFlowUploadTimer) clearTimeout(window.__ledgerFlowUploadTimer);
+    window.__ledgerFlowUploadTimer = setTimeout(() => void autoUpload(), 800);
+  }
+
+  async function triggerImmediateSync() {
+    if (!(await ensureGoogleSession({ allowInteractive: true }))) return;
+    updateStatus('syncing', 'Syncing…');
+    window.__ledgerFlowLastCloudError = '';
+    try {
+      await startupSync();
+      if (window.__ledgerFlowLastCloudError) throw new Error(window.__ledgerFlowLastCloudError);
+      showModal('success', 'Synchronization Successful', 'All LedgerFlow profiles are synchronized with your Google Sheet.');
+    } catch (error) {
+      console.error('Manual synchronization failed:', error);
+      showModal('error', 'Synchronization Failed', error.message || 'Could not synchronize the database.');
+    }
+  }
+
+  function updateDatabaseStatus(result = {}) {
+    const name = document.getElementById('sheet-name-status');
+    const count = document.getElementById('sheet-profile-count');
+    const last = document.getElementById('sheet-last-sync');
+    if (name) name.textContent = result.name || config.databaseName || 'LedgerFlow Database';
+    if (count && Array.isArray(result.profiles)) count.textContent = String(result.profiles.length);
+    if (last && (result.lastSyncTime || state?.lastSyncTime)) last.textContent = result.lastSyncTime || state.lastSyncTime;
+    const diag = document.getElementById('diag-status');
+    if (diag) diag.textContent = 'Automatic Google Sheets Database';
+    const diagTime = document.getElementById('diag-time');
+    if (diagTime && (result.lastSyncTime || state?.lastSyncTime)) diagTime.textContent = result.lastSyncTime || state.lastSyncTime;
+  }
+
+  function openLedgerFlowSheet() {
+    const url = localStorage.getItem('lf_sheet_url');
+    if (!url) {
+      showModal('info', 'Sheet Not Ready', 'LedgerFlow is still creating your Google Sheet. Try again in a moment.');
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  Object.assign(window, {
+    getAccount,
+    saveAccount,
+    isSignedIn,
+    getUserId,
+    getMasterUrl,
+    setMasterUrl,
+    authQuery,
+    authFields,
+    populateAccountUI,
+    startGoogleSignIn,
+    logIn: startGoogleSignIn,
+    signUp: startGoogleSignIn,
+    logOut,
+    provisionProfileTab,
+    resolveSyncTarget,
+    syncReadUrl,
+    ensureProvisioned,
+    syncWriteBody,
+    discoverCloudProfiles,
+    discoverAndAdopt,
+    syncProfile,
+    syncRemainingProfiles,
+    syncAllProfilesWithDiscovery,
+    startupSync,
+    autoUpload,
+    scheduleUpload,
+    triggerImmediateSync,
+    apiRequest,
+    openLedgerFlowSheet,
+    handleAuthFailure: () => true,
+    handleMissingTab: () => false
+  });
+
+  window.addEventListener('load', () => {
+    populateAccountUI();
+    showAuthGate(false);
+  }, { once: true });
+})();
