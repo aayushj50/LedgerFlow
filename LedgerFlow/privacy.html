@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LedgerFlow Privacy Policy</title>
+  <style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.7;color:#1e293b}h1{color:#059669}</style>
+<style>
+/* LedgerFlow: global no-glow policy */
+button,
+button:hover,
+button:focus,
+button:focus-visible,
+button:active,
+[role="button"],
+[role="button"]:hover,
+[role="button"]:focus,
+[role="button"]:focus-visible,
+[role="button"]:active,
+.btn,
+.btn:hover,
+.btn:focus,
+.btn:focus-visible,
+.btn:active {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+</style></head>
+<body>
+  <h1>LedgerFlow Privacy Policy</h1>
+  <p>LedgerFlow uses Google Sign-In to identify users and Google Drive/Sheets access to create and synchronize the user's LedgerFlow database.</p>
+  <h2>Data storage</h2>
+  <p>LedgerFlow accounting records are stored in the Google Sheet created for the signed-in Google account. LedgerFlow does not require a separate password database.</p>
+  <h2>Google access</h2>
+  <p>LedgerFlow requests Google's limited <code>drive.file</code> permission so it can create and work with files used by LedgerFlow. OAuth access tokens are held in browser memory and are not intentionally stored in LedgerFlow localStorage.</p>
+  <h2>Third parties</h2>
+  <p>Google APIs process authentication and spreadsheet operations. Netlify hosts the application and serverless function used to proxy Google API requests.</p>
+</body>
+</html>
