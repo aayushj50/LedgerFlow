@@ -317,88 +317,131 @@
 
   async function syncProfile(profile) {
     const blob = loadProfileData(profile.id);
+  
     let tab = blob.tabName || '';
-    if (!tab) tab = await provisionProfileTab(profile.id);
-    if (!tab) return { id: profile.id, name: profile.name, synced: false, reason: 'provision' };
+  
+    if (!tab) {
+      tab = await provisionProfileTab(profile.id);
+    }
+  
+    if (!tab) {
+      return {
+        id: profile.id,
+        name: profile.name,
+        synced: false,
+        reason: 'provision'
+      };
+    }
+  
     try {
-      const result = await apiRequest('read', { query: { tab } });
-      const cloudList = (result.data?.transactions || []).map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() }));
-      if (result.data?.settings?.reconcileDate) {
-        blob.reconcileDate = normalizeReconcileDate(result.data.settings.reconcileDate);
+      const result = await apiRequest('read', {
+        query: { tab }
+      });
+  
+      const cloudList = (result.data?.transactions || []).map(tx => ({
+        ...tx,
+        timestamp:
+          tx.timestamp || new Date(tx.date).getTime()
+      }));
+  
+      const cloudSettings = result.data?.settings || {};
+  
+      if (
+        cloudSettings.reconcileDate !== undefined &&
+        cloudSettings.reconcileDate !== ''
+      ) {
+        blob.reconcileDate = normalizeReconcileDate(
+          cloudSettings.reconcileDate
+        );
       }
-      
-      // Keep the profile's local reconciliation toggle.
-      // The local value is authoritative when this profile is being synced.
-      blob.reconcileEnabled = normalizeBooleanSetting(
+  
+      /*
+       * Google Sheets is authoritative for the reconciliation toggle.
+       *
+       * This is important when the profile is opened on another device.
+       * The new device may have no local profile data and therefore defaults
+       * reconcileEnabled to true. Never use that local default to overwrite
+       * the value already stored in Google Sheets.
+       */
+      if (
+        cloudSettings.reconcileEnabled !== undefined &&
+        cloudSettings.reconcileEnabled !== ''
+      ) {
+        blob.reconcileEnabled = normalizeBooleanSetting(
+          cloudSettings.reconcileEnabled,
+          true
+        );
+      } else {
+        blob.reconcileEnabled = normalizeBooleanSetting(
           blob.reconcileEnabled,
           true
-      );
-      
+        );
+      }
+  
       blob.transactions = mergeWithCloud(
         blob.transactions || [],
         cloudList
       );
-      
+  
       blob.tabName = tab;
       blob.sheetId = result.sheetId || blob.sheetId || '';
       blob.sheetUrl = result.url || blob.sheetUrl || '';
-      
-      blob.reconcileEnabled = normalizeBooleanSetting(
-          blob.reconcileEnabled,
-          true
-      );
-      
+  
+      /*
+       * Only write the cloud value back after reading it.
+       * This prevents a new device's default `true` from overwriting
+       * an existing cloud value of `false`.
+       */
       const settingsToWrite = {
-          reconcileDate:
-              normalizeReconcileDate(blob.reconcileDate) || '',
-      
-          reconcileEnabled: blob.reconcileEnabled
+        reconcileDate:
+          normalizeReconcileDate(blob.reconcileDate) || '',
+  
+        reconcileEnabled:
+          blob.reconcileEnabled === true
       };
-      
-      const body = {
-          action: 'write',
-          uid: getUserId(),
-          data: {
-              transactions: blob.transactions,
-              settings: settingsToWrite
-          }
-      };
-      
-      Object.assign(body, authFields());
-      
-      if (tab) {
-          body.tab = tab;
-      } else {
-          body.sheetId = blob.sheetId || '';
-      }
-      
+  
       await apiRequest('write', {
-          method: 'POST',
-          body: {
-              tab,
-              data: {
-                  transactions: blob.transactions,
-                  settings: settingsToWrite
-              }
+        method: 'POST',
+        body: {
+          tab,
+          data: {
+            transactions: blob.transactions,
+            settings: settingsToWrite
           }
+        }
       });
-      
+  
       blob.reconcileDate = settingsToWrite.reconcileDate;
       blob.reconcileEnabled = settingsToWrite.reconcileEnabled;
-      
-      saveProfileData(profile.id, blob);
-      
-      blob.reconcileDate = settingsToWrite.reconcileDate;
-      blob.reconcileEnabled = settingsToWrite.reconcileEnabled;
-      
-      saveProfileData(profile.id, blob);
-      blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
+  
+      blob.lastSyncTime =
+        new Date().toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        }) + ', Today';
+  
       blob.lastSyncTimestamp = Date.now();
+  
       saveProfileData(profile.id, blob);
-      return { id: profile.id, name: profile.name, synced: true };
+  
+      return {
+        id: profile.id,
+        name: profile.name,
+        synced: true
+      };
     } catch (error) {
-      console.warn(`Profile sync failed for ${profile.name}:`, error);
-      return { id: profile.id, name: profile.name, synced: false, reason: error.message };
+      console.warn(
+        `Profile sync failed for ${profile.name}:`,
+        error
+      );
+  
+      return {
+        id: profile.id,
+        name: profile.name,
+        synced: false,
+        reason: error.message
+      };
     }
   }
 
