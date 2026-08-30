@@ -3412,7 +3412,10 @@
             saveProfileData(newProfile.id, {
                 transactions: (srcData.transactions || []).map(tx => ({ ...tx })),
                 reconcileDate: srcData.reconcileDate || '',
-                reconcileEnabled: srcData.reconcileEnabled !== false,
+                reconcileEnabled: normalizeBooleanSetting(
+                    srcData.reconcileEnabled,
+                    true
+                ),
                 sheetId: '',
                 sheetUrl: '',
                 tabName: '',
@@ -3545,7 +3548,10 @@
                         saveProfileData(p.id, {
                             transactions: Array.isArray(src.transactions) ? src.transactions : [],
                             reconcileDate: src.reconcileDate || '',
-                            reconcileEnabled: src.reconcileEnabled !== false,
+                            reconcileEnabled: normalizeBooleanSetting(
+                               src.reconcileEnabled,
+                               true
+                            ),
                             sheetId: src.sheetId || '',
                             sheetUrl: src.sheetUrl || '',
                             tabName: src.tabName || '',
