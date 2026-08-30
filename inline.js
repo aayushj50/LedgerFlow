@@ -291,10 +291,16 @@
         // Snapshot the active profile's slice of state into its data blob
         function saveState() {
             if (!state.activeProfileId) return;
+        
+            state.reconcileEnabled = normalizeBooleanSetting(
+                state.reconcileEnabled,
+                true
+            );
+        
             saveProfileData(state.activeProfileId, {
                 transactions: state.transactions,
                 reconcileDate: state.lastCheckedDate,
-                reconcileEnabled: state.reconcileEnabled !== false,
+                reconcileEnabled: state.reconcileEnabled,
                 sheetId: state.sheetId,
                 sheetUrl: state.sheetUrl,
                 tabName: state.tabName,
@@ -306,17 +312,26 @@
 
         // Load the active profile's data blob into state
         function loadActiveProfileIntoState() {
-            const data = state.activeProfileId ? loadProfileData(state.activeProfileId) : {};
+            const data = state.activeProfileId
+                ? loadProfileData(state.activeProfileId)
+                : {};
+        
             state.transactions = sanitizeTransactions(data.transactions || []);
             state.lastCheckedDate = normalizeReconcileDate(data.reconcileDate) || '';
-            state.reconcileEnabled = data.reconcileEnabled !== false;
+        
+            state.reconcileEnabled = normalizeBooleanSetting(
+                data.reconcileEnabled,
+                true
+            );
+        
             state.sheetId = data.sheetId || '';
             state.sheetUrl = data.sheetUrl || '';
             state.tabName = data.tabName || '';
-            state.autoSync = data.autoSync !== false; // default true
+            state.autoSync = data.autoSync !== false;
             state.lastSyncTime = data.lastSyncTime || null;
             state.lastSyncTimestamp = data.lastSyncTimestamp || 0;
             state.syncPending = false;
+        
             populateSyncSettingsUI();
         }
 
@@ -1097,17 +1112,35 @@
 
         // Write payload for a resolved target (adds tab or sheetId).
         function syncWriteBody(target) {
+            state.reconcileEnabled = normalizeBooleanSetting(
+                state.reconcileEnabled,
+                true
+            );
+        
             const body = {
                 action: "write",
                 uid: getUserId(),
                 data: {
                     transactions: state.transactions,
-                    settings: { theme: document.documentElement.classList.contains("dark") ? "dark" : "light", reconcileDate: normalizeReconcileDate(state.lastCheckedDate) || "", reconcileEnabled: state.reconcileEnabled !== false }
+                    settings: {
+                        theme: document.documentElement.classList.contains("dark")
+                            ? "dark"
+                            : "light",
+                        reconcileDate:
+                            normalizeReconcileDate(state.lastCheckedDate) || "",
+                        reconcileEnabled: state.reconcileEnabled
+                    }
                 }
             };
+        
             Object.assign(body, authFields());
-            if (target.tab) body.tab = target.tab;
-            else body.sheetId = target.sheetId;
+        
+            if (target.tab) {
+                body.tab = target.tab;
+            } else {
+                body.sheetId = target.sheetId;
+            }
+        
             return body;
         }
 
@@ -2488,20 +2521,28 @@
         }
 
         function toggleReconcileFeature() {
-            state.reconcileEnabled = state.reconcileEnabled === false;
-
+            const currentValue = normalizeBooleanSetting(
+                state.reconcileEnabled,
+                true
+            );
+        
+            state.reconcileEnabled = !currentValue;
+        
             if (!state.reconcileEnabled) {
                 state.showUncheckedOnly = false;
+        
                 if (currentSort.key === 'status') {
-                    currentSort = { key: 'date', dir: 'desc' };
+                    currentSort = {
+                        key: 'date',
+                        dir: 'desc'
+                    };
                 }
             }
-
+        
             saveState();
             updateReconcileUI();
             renderApp();
-            updateReconcileUI();
-
+        
             if (state.autoSync && resolveSyncTarget()) {
                 scheduleUpload();
             }
