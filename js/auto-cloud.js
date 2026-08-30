@@ -276,25 +276,24 @@
   }
 
   function syncWriteBody(target) {
-    const reconcileEnabled = normalizeBooleanSetting(
-      state.reconcileEnabled,
-      true
-    );
-  
-    return {
-      tab: target?.tab || state.tabName || '',
-      data: {
-        transactions: state.transactions || [],
-        settings: {
-          reconcileDate: typeof normalizeReconcileDate === 'function'
-            ? normalizeReconcileDate(state.lastCheckedDate) || ''
-            : (state.lastCheckedDate || ''),
-          reconcileEnabled
-        }
-      }
-    };
-  }
+    const reconcileEnabled =
+        state.reconcileEnabled === true;
 
+    return {
+        tab: target?.tab || state.tabName || '',
+        data: {
+            transactions: state.transactions || [],
+            settings: {
+                reconcileDate:
+                    typeof normalizeReconcileDate === 'function'
+                        ? normalizeReconcileDate(state.lastCheckedDate) || ''
+                        : (state.lastCheckedDate || ''),
+
+                reconcileEnabled
+            }
+        }
+    };
+}
   async function discoverCloudProfiles() {
     try {
       const result = await apiRequest('profiles');
@@ -323,13 +322,12 @@
         blob.reconcileDate = normalizeReconcileDate(result.data.settings.reconcileDate);
       }
       
-      if (result.data?.settings?.reconcileEnabled !== undefined &&
-          result.data?.settings?.reconcileEnabled !== '') {
-        blob.reconcileEnabled = normalizeBooleanSetting(
-          result.data.settings.reconcileEnabled,
-          blob.reconcileEnabled !== false
-        );
-      }
+      // Keep the profile's local reconciliation toggle.
+      // The local value is authoritative when this profile is being synced.
+      blob.reconcileEnabled = normalizeBooleanSetting(
+          blob.reconcileEnabled,
+          true
+      );
       
       blob.transactions = mergeWithCloud(
         blob.transactions || [],
