@@ -1394,7 +1394,20 @@
                     color: (profiles.length + added) % PROFILE_COLORS.length,
                     createdAt: Date.now()
                 });
-                saveProfileData(id, { transactions: [], reconcileDate: '', reconcileEnabled: true, sheetId: '', sheetUrl: cp.url || '', tabName: cp.tab || cp.name, autoSync: true, lastSyncTime: null, lastSyncTimestamp: 0 });
+                saveProfileData(
+                    id,
+                    {
+                        transactions: [],
+                        reconcileDate: '',
+                        reconcileEnabled: null,
+                        sheetId: '',
+                        sheetUrl: cp.url || '',
+                        tabName: cp.tab || cp.name,
+                        autoSync: true,
+                        lastSyncTime: null,
+                        lastSyncTimestamp: 0
+                    }
+                );
                 localTabs.add((cp.tab || cp.name).toLowerCase());
                 localByTab.set((cp.tab || cp.name).toLowerCase(), profiles[profiles.length - 1]);
                 localByName.set(lower, profiles[profiles.length - 1]);
@@ -3345,7 +3358,20 @@
                 color: profiles.length % PROFILE_COLORS.length,
                 createdAt: Date.now()
             };
-            saveProfileData(newProfile.id, { transactions: [], reconcileDate: '', reconcileEnabled: true, sheetId: '', sheetUrl: '', tabName: '', autoSync: true, lastSyncTime: null, lastSyncTimestamp: 0 });
+            saveProfileData(
+                    newProfile.id,
+                    {
+                        transactions: [],
+                        reconcileDate: '',
+                        reconcileEnabled: true,
+                        sheetId: '',
+                        sheetUrl: '',
+                        tabName: '',
+                        autoSync: true,
+                        lastSyncTime: null,
+                        lastSyncTimestamp: 0
+                    }
+                );
             profiles.push(newProfile);
             saveProfiles(profiles);
             input.value = '';
