@@ -4430,12 +4430,17 @@
         }
 
         function toggleReconcileFeature() {
-            state.reconcileEnabled = !normalizeBooleanSetting(
+            const currentValue = normalizeBooleanSetting(
                 state.reconcileEnabled,
                 true
             );
         
-            if (!state.reconcileEnabled) {
+            // Toggle using the actual boolean value.
+            const newValue = !currentValue;
+        
+            state.reconcileEnabled = newValue;
+        
+            if (!newValue) {
                 state.showUncheckedOnly = false;
         
                 if (currentSort.key === 'status') {
@@ -4446,15 +4451,22 @@
                 }
             }
         
+            // Persist the exact boolean locally.
             saveState();
+        
+            // Update the UI immediately.
             updateReconcileUI();
             renderApp();
         
+            /*
+             * Upload the new value after the local state has been committed.
+             * The upload code must use this exact boolean rather than deriving
+             * it from a potentially stale profile/cloud value.
+             */
             if (state.autoSync && resolveSyncTarget()) {
                 scheduleUpload();
             }
         }
-
         // Update reconcile date
         function updateReconcileDate(dateStr) {
             state.lastCheckedDate = dateStr;
