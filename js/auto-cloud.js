@@ -276,8 +276,7 @@
   }
 
   function syncWriteBody(target) {
-    const reconcileEnabled =
-        state.reconcileEnabled === true;
+    const reconcileEnabled = state.reconcileEnabled === true;
 
     return {
         tab: target?.tab || state.tabName || '',
@@ -435,30 +434,56 @@
       }
 
       const cloudTransactions = (result.data?.transactions || []).map(tx => ({
-        ...tx,
-        timestamp: tx.timestamp || new Date(tx.date).getTime()
+          ...tx,
+          timestamp: tx.timestamp || new Date(tx.date).getTime()
       }));
       
       state.transactions = mergeWithCloud(
-        state.transactions || [],
-        cloudTransactions
+          state.transactions || [],
+          cloudTransactions
       );
       
-      if (result.data?.settings?.reconcileDate) {
-        state.lastCheckedDate = normalizeReconcileDate(
-          result.data.settings.reconcileDate
-        );
+      /*
+       * Reconciliation settings are local-first.
+       *
+       * Do NOT overwrite the user's current toggle with the old
+       * value from Google Sheets during a sync. The current local
+       * value is what gets uploaded below.
+       *
+       * The cloud value is only used when the local profile does not
+       * already have a reconciliation setting.
+       */
+      const profileData = loadProfileData(state.activeProfileId);
+      
+      if (
+          profileData.reconcileEnabled === undefined ||
+          profileData.reconcileEnabled === null ||
+          profileData.reconcileEnabled === ''
+      ) {
+          if (
+              result.data?.settings?.reconcileEnabled !== undefined &&
+              result.data?.settings?.reconcileEnabled !== ''
+          ) {
+              state.reconcileEnabled = normalizeBooleanSetting(
+                  result.data.settings.reconcileEnabled,
+                  true
+              );
+          }
       }
       
       if (
-        result.data?.settings?.reconcileEnabled !== undefined &&
-        result.data?.settings?.reconcileEnabled !== ''
+          !state.lastCheckedDate &&
+          result.data?.settings?.reconcileDate
       ) {
-        state.reconcileEnabled = normalizeBooleanSetting(
-          result.data.settings.reconcileEnabled,
-          state.reconcileEnabled !== false
-        );
+          state.lastCheckedDate = normalizeReconcileDate(
+              result.data.settings.reconcileDate
+          );
       }
+      
+      state.reconcileEnabled = normalizeBooleanSetting(
+          state.reconcileEnabled,
+          true
+      );
       
       state.lastSyncTimestamp = Date.now();
       
