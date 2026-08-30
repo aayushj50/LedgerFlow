@@ -3076,7 +3076,7 @@
                         transactions: merged,
                         settings: {
                             reconcileDate: normalizeReconcileDate(blob.reconcileDate) || "",
-                            reconcileEnabled: blob.reconcileEnabled !== false
+                            reconcileEnabled: blob.reconcileEnabled === true
                         }
                     }
                 };
@@ -3340,8 +3340,10 @@
                     state.lastCheckedDate = normalizeReconcileDate(cloudSettings.reconcileDate);
                 }
                 if (cloudSettings.reconcileEnabled !== undefined && cloudSettings.reconcileEnabled !== '') {
-                    state.reconcileEnabled = normalizeBooleanSetting(cloudSettings.reconcileEnabled, state.reconcileEnabled !== false);
-                }
+                    state.reconcileEnabled = normalizeBooleanSetting(
+                        cloudSettings.reconcileEnabled,
+                        state.reconcileEnabled === true
+                    );
                 saveState();
 
                 state.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
