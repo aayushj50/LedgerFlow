@@ -618,18 +618,23 @@ async function upsertProfileSettings(token, database, tabName, settings) {
 
   const reconcileEnabled =
     incomingSettings.reconcileEnabled !== undefined
-      ? (
-          incomingSettings.reconcileEnabled === true ||
-          String(incomingSettings.reconcileEnabled).toLowerCase() === 'true'
-            ? 'true'
-            : 'false'
+        ? (
+            incomingSettings.reconcileEnabled === true ||
+            String(incomingSettings.reconcileEnabled).trim().toLowerCase() === 'true'
+                ? 'true'
+                : 'false'
         )
-      : (
-          existingProfileSettings.reconcileEnabled !== undefined
-            ? String(existingProfileSettings.reconcileEnabled).toLowerCase() === 'false'
-              ? 'false'
-              : 'true'
-            : 'true'
+        : (
+            existingProfileSettings.reconcileEnabled !== undefined &&
+            String(existingProfileSettings.reconcileEnabled).trim() !== ''
+                ? (
+                    String(existingProfileSettings.reconcileEnabled)
+                        .trim()
+                        .toLowerCase() === 'true'
+                        ? 'true'
+                        : 'false'
+                )
+                : 'true'
         );
 
   kept.push([
