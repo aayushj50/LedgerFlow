@@ -3342,7 +3342,7 @@
                 if (cloudSettings.reconcileEnabled !== undefined && cloudSettings.reconcileEnabled !== '') {
                     state.reconcileEnabled = normalizeBooleanSetting(
                         cloudSettings.reconcileEnabled,
-                        state.reconcileEnabled === false
+                        state.reconcileEnabled === true
                     );
                 saveState();
 
