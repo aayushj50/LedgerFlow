@@ -326,21 +326,35 @@
         );
       }
       
-      blob.transactions = mergeWithCloud(blob.transactions || [], cloudList);
+      blob.transactions = mergeWithCloud(
+        blob.transactions || [],
+        cloudList
+      );
+      
       blob.tabName = tab;
       blob.sheetId = result.sheetId || blob.sheetId || '';
       blob.sheetUrl = result.url || blob.sheetUrl || '';
-      saveProfileData(profile.id, blob);
-      await apiRequest('write', { method: 'POST', body: {
-        tab,
-        data: {
-          transactions: blob.transactions,
-          settings: {
-            reconcileDate: normalizeReconcileDate(blob.reconcileDate) || '',
-            reconcileEnabled: blob.reconcileEnabled !== false
+      
+      const settingsToWrite = {
+        reconcileDate: normalizeReconcileDate(blob.reconcileDate) || '',
+        reconcileEnabled: blob.reconcileEnabled === true
+      };
+      
+      await apiRequest('write', {
+        method: 'POST',
+        body: {
+          tab,
+          data: {
+            transactions: blob.transactions,
+            settings: settingsToWrite
           }
         }
-      }});
+      });
+      
+      blob.reconcileDate = settingsToWrite.reconcileDate;
+      blob.reconcileEnabled = settingsToWrite.reconcileEnabled;
+      
+      saveProfileData(profile.id, blob);
       blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
       blob.lastSyncTimestamp = Date.now();
       saveProfileData(profile.id, blob);
