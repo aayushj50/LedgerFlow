@@ -775,18 +775,91 @@ async function handle(request) {
   return finish(json({ status: 'error', message: `Unknown action: ${action}` }, 400), request, session);
 }
 
-export default async request => {
+async function readNodeRequestBody(req) {
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === 'string') return req.body;
+    if (Buffer.isBuffer(req.body)) return req.body.toString('utf8');
+    return JSON.stringify(req.body);
+  }
+
+  const chunks = [];
+
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function toWebRequest(req) {
+  const protocol = Array.isArray(req.headers['x-forwarded-proto'])
+    ? req.headers['x-forwarded-proto'][0]
+    : req.headers['x-forwarded-proto'] || 'https';
+
+  const host = Array.isArray(req.headers['x-forwarded-host'])
+    ? req.headers['x-forwarded-host'][0]
+    : req.headers['x-forwarded-host'] || req.headers.host;
+
+  const url = `${protocol}://${host}${req.url || '/'}`;
+
+  const headers = new Headers();
+
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (value === undefined) continue;
+
+    headers.set(
+      name,
+      Array.isArray(value) ? value.join(', ') : String(value)
+    );
+  }
+
+  const method = String(req.method || 'GET').toUpperCase();
+
+  const body =
+    method === 'GET' || method === 'HEAD'
+      ? undefined
+      : await readNodeRequestBody(req);
+
+  return new Request(url, {
+    method,
+    headers,
+    body: body || undefined
+  });
+}
+
+async function writeWebResponse(res, response) {
+  res.statusCode = response.status;
+
+  response.headers.forEach((value, name) => {
+    res.setHeader(name, value);
+  });
+
+  const body = await response.text();
+
+  res.end(body);
+}
+
+export default async function handler(req, res) {
   try {
-    return await handle(request);
+    const request = await toWebRequest(req);
+    const response = await handle(request);
+
+    await writeWebResponse(res, response);
   } catch (error) {
     console.error('LedgerFlow function error:', error);
-    const status = Number.isInteger(error?.status) && error.status >= 400 && error.status < 600
-      ? error.status
-      : 500;
+
+    const status =
+      Number.isInteger(error?.status) &&
+      error.status >= 400 &&
+      error.status < 600
+        ? error.status
+        : 500;
+
     const response = {
       status: 'error',
       message: friendlyGoogleError(error)
     };
+
     if (error.google) {
       response.googleError = {
         code: error.google.code,
@@ -795,6 +868,7 @@ export default async request => {
         errors: error.google.errors
       };
     }
-    return json(response, status);
+
+    await writeWebResponse(res, json(response, status));
   }
 };
