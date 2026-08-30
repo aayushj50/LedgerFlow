@@ -2173,10 +2173,16 @@
         // Snapshot the active profile's slice of state into its data blob
         function saveState() {
             if (!state.activeProfileId) return;
+        
+            state.reconcileEnabled = normalizeBooleanSetting(
+                state.reconcileEnabled,
+                true
+            );
+        
             saveProfileData(state.activeProfileId, {
                 transactions: state.transactions,
                 reconcileDate: state.lastCheckedDate,
-                reconcileEnabled: state.reconcileEnabled !== false,
+                reconcileEnabled: state.reconcileEnabled,
                 sheetId: state.sheetId,
                 sheetUrl: state.sheetUrl,
                 tabName: state.tabName,
@@ -2191,7 +2197,10 @@
             const data = state.activeProfileId ? loadProfileData(state.activeProfileId) : {};
             state.transactions = sanitizeTransactions(data.transactions || []);
             state.lastCheckedDate = normalizeReconcileDate(data.reconcileDate) || '';
-            state.reconcileEnabled = data.reconcileEnabled !== false;
+            state.reconcileEnabled = normalizeBooleanSetting(
+                data.reconcileEnabled,
+                true
+            );
             state.sheetId = data.sheetId || '';
             state.sheetUrl = data.sheetUrl || '';
             state.tabName = data.tabName || '';
@@ -4399,20 +4408,26 @@
         }
 
         function toggleReconcileFeature() {
-            state.reconcileEnabled = state.reconcileEnabled === false;
-
+            state.reconcileEnabled = !normalizeBooleanSetting(
+                state.reconcileEnabled,
+                true
+            );
+        
             if (!state.reconcileEnabled) {
                 state.showUncheckedOnly = false;
+        
                 if (currentSort.key === 'status') {
-                    currentSort = { key: 'date', dir: 'desc' };
+                    currentSort = {
+                        key: 'date',
+                        dir: 'desc'
+                    };
                 }
             }
-
+        
             saveState();
             updateReconcileUI();
             renderApp();
-            updateReconcileUI();
-
+        
             if (state.autoSync && resolveSyncTarget()) {
                 scheduleUpload();
             }
