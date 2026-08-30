@@ -414,11 +414,40 @@
         }
       }
 
-      const cloudTransactions = (result.data?.transactions || []).map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() }));
-      state.transactions = mergeWithCloud(state.transactions || [], cloudTransactions);
-      if (result.data?.settings?.reconcileDate) state.lastCheckedDate = normalizeReconcileDate(result.data.settings.reconcileDate);
+      const cloudTransactions = (result.data?.transactions || []).map(tx => ({
+        ...tx,
+        timestamp: tx.timestamp || new Date(tx.date).getTime()
+      }));
+      
+      state.transactions = mergeWithCloud(
+        state.transactions || [],
+        cloudTransactions
+      );
+      
+      if (result.data?.settings?.reconcileDate) {
+        state.lastCheckedDate = normalizeReconcileDate(
+          result.data.settings.reconcileDate
+        );
+      }
+      
+      if (
+        result.data?.settings?.reconcileEnabled !== undefined &&
+        result.data?.settings?.reconcileEnabled !== ''
+      ) {
+        state.reconcileEnabled = normalizeBooleanSetting(
+          result.data.settings.reconcileEnabled,
+          state.reconcileEnabled !== false
+        );
+      }
+      
       state.lastSyncTimestamp = Date.now();
-      state.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
+      
+      state.lastSyncTime = new Date().toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      }) + ', Today';
+      
       saveState();
 
       if (typeof buildCalendarSelectors === 'function') buildCalendarSelectors();
