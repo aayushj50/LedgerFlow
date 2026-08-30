@@ -298,9 +298,8 @@ async function createDatabase(token, title = DEFAULT_DATABASE_NAME) {
   await ensureSystemStructure(token, spreadsheetId, await getSpreadsheet(token, spreadsheetId));
   await ensureProfileHeader(token, spreadsheetId, 'Personal');
 
-  await writeValues(token, spreadsheetId, 'ProfileSettings!A1:C2', [
-    ['Profile', 'Key', 'Value'],
-    ['Personal', 'theme', 'dark']
+  await writeValues(token, spreadsheetId, 'ProfileSettings!A1:C1', [
+    ['Profile', 'Key', 'Value']
   ]);
   await writeValues(token, spreadsheetId, 'Renames!A1:B1', [['Old', 'New']]);
 
@@ -543,10 +542,19 @@ async function readProfile(token, database, tabName) {
     .map(normalizeTransactionRow);
 
   const settings = {};
+  const allowedKeys = new Set([
+    'reconcileDate',
+    'reconcileEnabled'
+  ]);
+  
   for (const row of settingsRows.slice(1)) {
     if (String(row[0] || '') !== safeTab) continue;
+  
     const key = String(row[1] || '');
-    if (key) settings[key] = row[2] ?? '';
+  
+    if (!allowedKeys.has(key)) continue;
+  
+    settings[key] = row[2] ?? '';
   }
 
   return { transactions, settings };
@@ -555,13 +563,36 @@ async function readProfile(token, database, tabName) {
 async function upsertProfileSettings(token, database, tabName, settings) {
   const range = 'ProfileSettings!A1:C';
   const rows = await readValues(token, database.id, range);
-  const kept = rows.length ? [rows[0]] : [['Profile', 'Key', 'Value']];
+  const kept = rows.length
+    ? [rows[0]]
+    : [['Profile', 'Key', 'Value']];
+
   for (const row of rows.slice(1)) {
-    if (String(row[0] || '') !== tabName) kept.push(row);
+    if (String(row[0] || '') !== tabName) {
+      const key = String(row[1] || '');
+
+      // Theme is device-local and must never be stored in Google Sheets.
+      if (key !== 'theme') {
+        kept.push(row);
+      }
+    }
   }
+
+  const allowedKeys = new Set([
+    'reconcileDate',
+    'reconcileEnabled'
+  ]);
+
   for (const [key, value] of Object.entries(settings || {})) {
-    kept.push([tabName, key, String(value ?? '')]);
+    if (!allowedKeys.has(key)) continue;
+
+    kept.push([
+      tabName,
+      key,
+      String(value ?? '')
+    ]);
   }
+
   await clearValues(token, database.id, range);
   await writeValues(token, database.id, range, kept);
 }
