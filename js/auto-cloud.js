@@ -343,12 +343,16 @@
       blob.sheetId = result.sheetId || blob.sheetId || '';
       blob.sheetUrl = result.url || blob.sheetUrl || '';
       
+      blob.reconcileEnabled = normalizeBooleanSetting(
+          blob.reconcileEnabled,
+          true
+      );
+      
       const settingsToWrite = {
           reconcileDate:
               normalizeReconcileDate(blob.reconcileDate) || '',
       
-          // Preserve this profile's actual local toggle.
-          reconcileEnabled: blob.reconcileEnabled === true
+          reconcileEnabled: blob.reconcileEnabled
       };
       
       const body = {
@@ -492,7 +496,10 @@
     }
     
     // Always keep the toggle as a real boolean.
-    state.reconcileEnabled = state.reconcileEnabled === true;
+    state.reconcileEnabled = normalizeBooleanSetting(
+        state.reconcileEnabled,
+        true
+    );
       
       state.lastSyncTimestamp = Date.now();
       
