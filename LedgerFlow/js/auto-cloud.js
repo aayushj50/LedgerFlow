@@ -281,10 +281,10 @@
       data: {
         transactions: state.transactions || [],
         settings: {
-          theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
           reconcileDate: typeof normalizeReconcileDate === 'function'
             ? normalizeReconcileDate(state.lastCheckedDate) || ''
-            : (state.lastCheckedDate || '')
+            : (state.lastCheckedDate || ''),
+          reconcileEnabled: state.reconcileEnabled !== false
         }
       }
     };
@@ -314,7 +314,18 @@
     try {
       const result = await apiRequest('read', { query: { tab } });
       const cloudList = (result.data?.transactions || []).map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() }));
-      if (result.data?.settings?.reconcileDate) blob.reconcileDate = normalizeReconcileDate(result.data.settings.reconcileDate);
+      if (result.data?.settings?.reconcileDate) {
+        blob.reconcileDate = normalizeReconcileDate(result.data.settings.reconcileDate);
+      }
+      
+      if (result.data?.settings?.reconcileEnabled !== undefined &&
+          result.data?.settings?.reconcileEnabled !== '') {
+        blob.reconcileEnabled = normalizeBooleanSetting(
+          result.data.settings.reconcileEnabled,
+          blob.reconcileEnabled !== false
+        );
+      }
+      
       blob.transactions = mergeWithCloud(blob.transactions || [], cloudList);
       blob.tabName = tab;
       blob.sheetId = result.sheetId || blob.sheetId || '';
@@ -324,7 +335,10 @@
         tab,
         data: {
           transactions: blob.transactions,
-          settings: { theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light', reconcileDate: normalizeReconcileDate(blob.reconcileDate) || '' }
+          settings: {
+            reconcileDate: normalizeReconcileDate(blob.reconcileDate) || '',
+            reconcileEnabled: blob.reconcileEnabled !== false
+          }
         }
       }});
       blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
