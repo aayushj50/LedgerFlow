@@ -3076,7 +3076,7 @@
                         transactions: merged,
                         settings: {
                             reconcileDate: normalizeReconcileDate(blob.reconcileDate) || "",
-                            reconcileEnabled: blob.reconcileEnabled === true
+                            reconcileEnabled: blob.reconcileEnabled !== false
                         }
                     }
                 };
