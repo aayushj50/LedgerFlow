@@ -276,6 +276,11 @@
   }
 
   function syncWriteBody(target) {
+    const reconcileEnabled = normalizeBooleanSetting(
+      state.reconcileEnabled,
+      true
+    );
+  
     return {
       tab: target?.tab || state.tabName || '',
       data: {
@@ -284,7 +289,7 @@
           reconcileDate: typeof normalizeReconcileDate === 'function'
             ? normalizeReconcileDate(state.lastCheckedDate) || ''
             : (state.lastCheckedDate || ''),
-          reconcileEnabled: state.reconcileEnabled !== false
+          reconcileEnabled
         }
       }
     };
@@ -335,10 +340,13 @@
       blob.sheetId = result.sheetId || blob.sheetId || '';
       blob.sheetUrl = result.url || blob.sheetUrl || '';
       
-      const settingsToWrite = {
+      settings: {
         reconcileDate: normalizeReconcileDate(blob.reconcileDate) || '',
-        reconcileEnabled: blob.reconcileEnabled === true
-      };
+        reconcileEnabled: normalizeBooleanSetting(
+          blob.reconcileEnabled,
+          true
+        )
+      }
       
       await apiRequest('write', {
         method: 'POST',
