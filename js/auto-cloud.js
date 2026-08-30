@@ -368,6 +368,19 @@
           body.sheetId = blob.sheetId || '';
       }
       
+      await fetch(API_PATH, {
+          method: 'POST',
+          headers: {
+              'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+      });
+      
+      blob.reconcileDate = settingsToWrite.reconcileDate;
+      blob.reconcileEnabled = settingsToWrite.reconcileEnabled;
+      
+      saveProfileData(profile.id, blob);
+      
       await apiRequest('write', {
           method: 'POST',
           body: {
@@ -378,11 +391,6 @@
               }
           }
       });
-      
-      blob.reconcileDate = settingsToWrite.reconcileDate;
-      blob.reconcileEnabled = settingsToWrite.reconcileEnabled;
-      
-      saveProfileData(profile.id, blob);
       
       blob.reconcileDate = settingsToWrite.reconcileDate;
       blob.reconcileEnabled = settingsToWrite.reconcileEnabled;
