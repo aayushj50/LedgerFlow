@@ -276,23 +276,29 @@
   }
 
   function syncWriteBody(target) {
-    const reconcileEnabled = state.reconcileEnabled === true;
-
-    return {
-        tab: target?.tab || state.tabName || '',
-        data: {
-            transactions: state.transactions || [],
-            settings: {
-                reconcileDate:
-                    typeof normalizeReconcileDate === 'function'
-                        ? normalizeReconcileDate(state.lastCheckedDate) || ''
-                        : (state.lastCheckedDate || ''),
-
-                reconcileEnabled
-            }
-        }
-    };
-}
+      return {
+          action: 'write',
+          uid: getUserId(),
+          data: {
+              transactions: Array.isArray(state.transactions)
+                  ? state.transactions
+                  : [],
+              settings: {
+                  reconcileDate:
+                      typeof normalizeReconcileDate === 'function'
+                          ? normalizeReconcileDate(state.lastCheckedDate) || ''
+                          : String(state.lastCheckedDate || ''),
+  
+                  // IMPORTANT:
+                  // Write the exact current toggle state.
+                  reconcileEnabled: state.reconcileEnabled === true
+              }
+          },
+          ...(target?.tab
+              ? { tab: target.tab }
+              : { sheetId: target?.sheetId || '' })
+      };
+  }
   async function discoverCloudProfiles() {
     try {
       const result = await apiRequest('profiles');
@@ -337,13 +343,43 @@
       blob.sheetId = result.sheetId || blob.sheetId || '';
       blob.sheetUrl = result.url || blob.sheetUrl || '';
       
-      settings: {
-        reconcileDate: normalizeReconcileDate(blob.reconcileDate) || '',
-        reconcileEnabled: normalizeBooleanSetting(
-          blob.reconcileEnabled,
-          true
-        )
+      const settingsToWrite = {
+          reconcileDate:
+              normalizeReconcileDate(blob.reconcileDate) || '',
+      
+          // Preserve this profile's actual local toggle.
+          reconcileEnabled: blob.reconcileEnabled === true
+      };
+      
+      const body = {
+          action: 'write',
+          uid: getUserId(),
+          data: {
+              transactions: blob.transactions,
+              settings: settingsToWrite
+          }
+      };
+      
+      Object.assign(body, authFields());
+      
+      if (tab) {
+          body.tab = tab;
+      } else {
+          body.sheetId = blob.sheetId || '';
       }
+      
+      await fetch(API_PATH, {
+          method: 'POST',
+          headers: {
+              'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+      });
+      
+      blob.reconcileDate = settingsToWrite.reconcileDate;
+      blob.reconcileEnabled = settingsToWrite.reconcileEnabled;
+      
+      saveProfileData(profile.id, blob);
       
       await apiRequest('write', {
         method: 'POST',
@@ -443,47 +479,28 @@
           cloudTransactions
       );
       
-      /*
-       * Reconciliation settings are local-first.
-       *
-       * Do NOT overwrite the user's current toggle with the old
-       * value from Google Sheets during a sync. The current local
-       * value is what gets uploaded below.
-       *
-       * The cloud value is only used when the local profile does not
-       * already have a reconciliation setting.
-       */
-      const profileData = loadProfileData(state.activeProfileId);
-      
-      if (
-          profileData.reconcileEnabled === undefined ||
-          profileData.reconcileEnabled === null ||
-          profileData.reconcileEnabled === ''
-      ) {
-          if (
-              result.data?.settings?.reconcileEnabled !== undefined &&
-              result.data?.settings?.reconcileEnabled !== ''
-          ) {
-              state.reconcileEnabled = normalizeBooleanSetting(
-                  result.data.settings.reconcileEnabled,
-                  true
-              );
-          }
-      }
-      
-      if (
-          !state.lastCheckedDate &&
-          result.data?.settings?.reconcileDate
-      ) {
-          state.lastCheckedDate = normalizeReconcileDate(
-              result.data.settings.reconcileDate
-          );
-      }
-      
-      state.reconcileEnabled = normalizeBooleanSetting(
-          state.reconcileEnabled,
-          true
-      );
+     /*
+     * Reconciliation settings:
+     *
+     * The active profile's LOCAL state is authoritative during sync.
+     * Do not read reconcileEnabled from Google Sheets here because that
+     * would overwrite a toggle the user has just changed.
+     *
+     * The cloud value is used only for the reconcile date when the local
+     * profile does not already have one.
+     */
+    
+    if (
+        !state.lastCheckedDate &&
+        result.data?.settings?.reconcileDate
+    ) {
+        state.lastCheckedDate = normalizeReconcileDate(
+            result.data.settings.reconcileDate
+        );
+    }
+    
+    // Always keep the toggle as a real boolean.
+    state.reconcileEnabled = state.reconcileEnabled === true;
       
       state.lastSyncTimestamp = Date.now();
       
