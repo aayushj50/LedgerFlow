@@ -24,7 +24,6 @@
         }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
-    <script src="./js/auto-cloud.js?v=26"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -3077,7 +3076,7 @@
                         transactions: merged,
                         settings: {
                             reconcileDate: normalizeReconcileDate(blob.reconcileDate) || "",
-                            reconcileEnabled: blob.reconcileEnabled === true
+                            reconcileEnabled: blob.reconcileEnabled !== false
                         }
                     }
                 };
@@ -3341,10 +3340,8 @@
                     state.lastCheckedDate = normalizeReconcileDate(cloudSettings.reconcileDate);
                 }
                 if (cloudSettings.reconcileEnabled !== undefined && cloudSettings.reconcileEnabled !== '') {
-                    state.reconcileEnabled = normalizeBooleanSetting(
-                        cloudSettings.reconcileEnabled,
-                        state.reconcileEnabled === true
-                    );
+                    state.reconcileEnabled = normalizeBooleanSetting(cloudSettings.reconcileEnabled, state.reconcileEnabled !== false);
+                }
                 saveState();
 
                 state.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
@@ -5774,7 +5771,9 @@
 
         });
     </script>
-    
+
+    <script src="./js/auto-cloud.js?v=26"></script>
+
     <!-- Service Worker Registration -->
     <script>
         if ('serviceWorker' in navigator) {
