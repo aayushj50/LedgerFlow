@@ -276,29 +276,32 @@
   }
 
   function syncWriteBody(target) {
-      return {
-          action: 'write',
-          uid: getUserId(),
-          data: {
-              transactions: Array.isArray(state.transactions)
-                  ? state.transactions
-                  : [],
-              settings: {
-                  reconcileDate:
-                      typeof normalizeReconcileDate === 'function'
-                          ? normalizeReconcileDate(state.lastCheckedDate) || ''
-                          : String(state.lastCheckedDate || ''),
-  
-                  // IMPORTANT:
-                  // Write the exact current toggle state.
-                  reconcileEnabled: state.reconcileEnabled === true
-              }
-          },
-          ...(target?.tab
-              ? { tab: target.tab }
-              : { sheetId: target?.sheetId || '' })
-      };
-  }
+    state.reconcileEnabled = normalizeBooleanSetting(
+        state.reconcileEnabled,
+        true
+    );
+
+    return {
+        action: 'write',
+        uid: getUserId(),
+        data: {
+            transactions: Array.isArray(state.transactions)
+                ? state.transactions
+                : [],
+            settings: {
+                reconcileDate:
+                    typeof normalizeReconcileDate === 'function'
+                        ? normalizeReconcileDate(state.lastCheckedDate) || ''
+                        : String(state.lastCheckedDate || ''),
+
+                reconcileEnabled: state.reconcileEnabled
+            }
+        },
+        ...(target?.tab
+            ? { tab: target.tab }
+            : { sheetId: target?.sheetId || '' })
+    };
+}
   async function discoverCloudProfiles() {
     try {
       const result = await apiRequest('profiles');
