@@ -563,35 +563,86 @@ async function readProfile(token, database, tabName) {
 async function upsertProfileSettings(token, database, tabName, settings) {
   const range = 'ProfileSettings!A1:C';
   const rows = await readValues(token, database.id, range);
+
   const kept = rows.length
     ? [rows[0]]
     : [['Profile', 'Key', 'Value']];
 
+  // Preserve settings belonging to every OTHER profile.
+  // Theme is intentionally removed everywhere because it is device-local.
   for (const row of rows.slice(1)) {
-    if (String(row[0] || '') !== tabName) {
-      const key = String(row[1] || '');
+    const profile = String(row[0] || '');
+    const key = String(row[1] || '');
 
-      // Theme is device-local and must never be stored in Google Sheets.
-      if (key !== 'theme') {
-        kept.push(row);
-      }
-    }
+    if (profile === tabName) continue;
+    if (key === 'theme') continue;
+
+    kept.push(row);
   }
 
-  const allowedKeys = new Set([
+  const existingProfileSettings = {};
+
+  // Read the current profile's existing values before replacing them.
+  for (const row of rows.slice(1)) {
+    const profile = String(row[0] || '');
+    const key = String(row[1] || '');
+
+    if (profile !== tabName) continue;
+    if (key === 'theme') continue;
+
+    existingProfileSettings[key] = row[2] ?? '';
+  }
+
+  const incomingSettings = settings && typeof settings === 'object'
+    ? settings
+    : {};
+
+  /*
+   * Always write BOTH cloud-synchronized settings.
+   *
+   * reconcileDate:
+   *   Use the incoming value when supplied.
+   *   Otherwise preserve the existing cloud value.
+   *
+   * reconcileEnabled:
+   *   Use the incoming value when supplied.
+   *   Otherwise preserve the existing cloud value.
+   *   If there is no previous value, default to true.
+   *
+   * Theme is deliberately never written.
+   */
+  const reconcileDate =
+    incomingSettings.reconcileDate !== undefined
+      ? String(incomingSettings.reconcileDate ?? '')
+      : String(existingProfileSettings.reconcileDate ?? '');
+
+  const reconcileEnabled =
+    incomingSettings.reconcileEnabled !== undefined
+      ? (
+          incomingSettings.reconcileEnabled === true ||
+          String(incomingSettings.reconcileEnabled).toLowerCase() === 'true'
+            ? 'true'
+            : 'false'
+        )
+      : (
+          existingProfileSettings.reconcileEnabled !== undefined
+            ? String(existingProfileSettings.reconcileEnabled).toLowerCase() === 'false'
+              ? 'false'
+              : 'true'
+            : 'true'
+        );
+
+  kept.push([
+    tabName,
     'reconcileDate',
-    'reconcileEnabled'
+    reconcileDate
   ]);
 
-  for (const [key, value] of Object.entries(settings || {})) {
-    if (!allowedKeys.has(key)) continue;
-
-    kept.push([
-      tabName,
-      key,
-      String(value ?? '')
-    ]);
-  }
+  kept.push([
+    tabName,
+    'reconcileEnabled',
+    reconcileEnabled
+  ]);
 
   await clearValues(token, database.id, range);
   await writeValues(token, database.id, range, kept);
