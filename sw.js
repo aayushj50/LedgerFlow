@@ -82,26 +82,110 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Everything else (icon, manifest, CDN assets): cache-first.
-  event.respondWith(
-    caches.match(request).then(cachedResponse => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(request).then(response => {
-        if (!response || response.status !== 200 || response.type !== 'basic') {
-          return response;
-        }
-        const responseToCache = response.clone();
-        if (request.url.startsWith(self.location.origin)) {
-          caches.open(CACHE_NAME).then(cache => {
-            cache.put(request, responseToCache);
-          });
-        }
-        return response;
-      }).catch(() => {
-        // Safe offline silent fail fallback
-      });
-    })
-  );
-});
+    /*
+     * JavaScript and CSS application files must always use the network first.
+     *
+     * A cache-first response can cause index.html to use newly deployed code
+     * while auto-cloud.js remains an older cached version.
+     */
+    if (
+      requestUrl.origin ===
+        self.location.origin &&
+      (
+        requestUrl.pathname.endsWith('.js') ||
+        requestUrl.pathname.endsWith('.css')
+      )
+    ) {
+      event.respondWith(
+        fetch(request)
+          .then(
+            response => {
+              if (
+                response &&
+                response.ok
+              ) {
+                const responseToCache =
+                  response.clone();
+  
+                caches
+                  .open(
+                    CACHE_NAME
+                  )
+                  .then(
+                    cache =>
+                      cache.put(
+                        request,
+                        responseToCache
+                      )
+                  );
+              }
+  
+              return response;
+            }
+          )
+          .catch(
+            () =>
+              caches.match(
+                request
+              )
+          )
+      );
+  
+      return;
+    }
+  
+    /*
+     * Static assets such as icons and images can safely use cache-first.
+     */
+    event.respondWith(
+      caches
+        .match(
+          request
+        )
+        .then(
+          cachedResponse => {
+            if (
+              cachedResponse
+            ) {
+              return cachedResponse;
+            }
+  
+            return fetch(
+              request
+            )
+              .then(
+                response => {
+                  if (
+                    !response ||
+                    !response.ok
+                  ) {
+                    return response;
+                  }
+  
+                  const responseToCache =
+                    response.clone();
+  
+                  if (
+                    request.url.startsWith(
+                      self.location.origin
+                    )
+                  ) {
+                    caches
+                      .open(
+                        CACHE_NAME
+                      )
+                      .then(
+                        cache =>
+                          cache.put(
+                            request,
+                            responseToCache
+                          )
+                      );
+                  }
+  
+                  return response;
+                }
+              );
+          }
+        )
+    );
