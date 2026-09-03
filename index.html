@@ -859,17 +859,32 @@
     /* Prevent large transaction amounts from overlapping other columns */
     table.lf-tbl td.lf-tbl-amount {
         min-width: 0 !important;
+        max-width: 0 !important;
         overflow: hidden !important;
+        position: relative !important;
     }
 
     table.lf-tbl td.lf-tbl-amount > span {
-        display: block !important;
-        width: 100% !important;
-        min-width: 0 !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
+        display: inline-block !important;
+        min-width: max-content !important;
         white-space: nowrap !important;
         text-align: center !important;
+        will-change: transform !important;
+        transform: translateX(0);
+    }
+
+    table.lf-tbl td.lf-tbl-amount.is-overflowing > span {
+        animation: transactionAmountAutoScroll 4s ease-in-out infinite alternate !important;
+    }
+
+    @keyframes transactionAmountAutoScroll {
+        from {
+            transform: translateX(0);
+        }
+
+        to {
+            transform: translateX(var(--transaction-amount-scroll-distance, 0px));
+        }
     }
 
     /* ══════════════════════════════════════════════════════════════════
@@ -960,16 +975,16 @@
         table.lf-tbl td.lf-tbl-amount > span,
         table.lf-tbl th[data-sort="amount"] > span,
         table.lf-tbl td[data-sort="amount"] > span {
-            display: block !important;
-            width: 100% !important;
-            min-width: 0 !important;
-            max-width: 100% !important;
-            overflow: hidden !important;
-            text-overflow: ellipsis !important;
+            display: inline-block !important;
+            width: auto !important;
+            min-width: max-content !important;
+            max-width: none !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
             white-space: nowrap !important;
             text-align: center !important;
             margin: 0 !important;
-            transform: none !important;
+            will-change: transform !important;
         }
 
             /* 4. Hide all extra columns on mobile */
@@ -3861,6 +3876,11 @@
                     });
                 }
             }
+
+             requestAnimationFrame(() => {
+                    updateTransactionAmountScrolling();
+                });
+            }
             updateDiagnosticsDisplay();
             updateSortIndicators();
             applyDateValueOverlays();
@@ -5786,6 +5806,39 @@
         });
     }
 
+    function updateTransactionAmountScrolling() {
+        const amountCells = document.querySelectorAll(
+            'table.lf-tbl td.lf-tbl-amount'
+        );
+
+        amountCells.forEach((cell) => {
+            const amountElement = cell.querySelector('span');
+
+            if (!amountElement) {
+                return;
+            }
+
+            cell.classList.remove('is-overflowing');
+
+            amountElement.style.removeProperty(
+                '--transaction-amount-scroll-distance'
+            );
+
+            const cellWidth = cell.clientWidth;
+            const amountWidth = amountElement.scrollWidth;
+            const overflowWidth = amountWidth - cellWidth;
+
+            if (overflowWidth > 1) {
+                amountElement.style.setProperty(
+                    '--transaction-amount-scroll-distance',
+                    `-${overflowWidth}px`
+                );
+
+                cell.classList.add('is-overflowing');
+            }
+        });
+    }
+
     function animateValue(el, target, suffix) {
         if (!el) return;
 
@@ -5845,6 +5898,7 @@
         requestAnimationFrame(() => {
             updateMetricAmountScrolling();
             updateMobileDetailAmountScrolling();
+            updateTransactionAmountScrolling();
         });
     });
 
