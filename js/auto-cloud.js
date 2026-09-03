@@ -229,29 +229,113 @@
   }
 
   async function provisionProfileTab(profileId) {
-    const profile = profileId ? getProfiles().find(p => p.id === profileId) : getActiveProfile();
-    const profileName = (profile?.name || 'Personal').slice(0, 40);
+    const resolvedProfileId =
+      profileId || state.activeProfileId;
+
+    const profile =
+      resolvedProfileId
+        ? getProfiles().find(
+            p => p.id === resolvedProfileId
+          )
+        : getActiveProfile();
+
+    if (!profile || !resolvedProfileId) {
+      return null;
+    }
+
+    const profileName =
+      (profile.name || 'Personal').slice(0, 40);
+
+    const existingBlob =
+      loadProfileData(resolvedProfileId);
+
+    const existingTab =
+      existingBlob.tabName || '';
+
     try {
-      const result = await apiRequest('provision', { query: { name: profileName } });
-      const blobId = profileId || state.activeProfileId;
-      const blob = loadProfileData(blobId);
-      blob.tabName = result.tabName;
-      blob.sheetId = result.sheetId || '';
-      blob.sheetUrl = result.url || result.databaseUrl || '';
-      saveProfileData(blobId, blob);
-      if (!profileId) {
-        state.tabName = blob.tabName;
-        state.sheetId = blob.sheetId;
-        state.sheetUrl = blob.sheetUrl;
+      /*
+       * The profile ID is the permanent cloud identity.
+       *
+       * The name is only the human-readable name of the profile.
+       * This prevents a renamed profile and a newly-created profile
+       * using the old name from sharing the same Google Sheets tab.
+       */
+      const result = await apiRequest(
+        'provision',
+        {
+          query: {
+            name: profileName,
+            profileId: resolvedProfileId,
+            existingTab
+          }
+        }
+      );
+
+      const blob =
+        loadProfileData(resolvedProfileId);
+
+      blob.tabName =
+        result.tabName || '';
+
+      blob.sheetId =
+        result.sheetId || '';
+
+      blob.sheetUrl =
+        result.url ||
+        result.databaseUrl ||
+        '';
+
+      saveProfileData(
+        resolvedProfileId,
+        blob
+      );
+
+      if (
+        resolvedProfileId ===
+        state.activeProfileId
+      ) {
+        state.tabName =
+          blob.tabName;
+
+        state.sheetId =
+          blob.sheetId;
+
+        state.sheetUrl =
+          blob.sheetUrl;
       }
-      localStorage.setItem('lf_sheet_url', result.databaseUrl || result.url || '');
-      if (result.sheetId) localStorage.setItem('lf_database_id', result.sheetId);
+
+      localStorage.setItem(
+        'lf_sheet_url',
+        result.databaseUrl ||
+        result.url ||
+        ''
+      );
+
+      if (result.sheetId) {
+        localStorage.setItem(
+          'lf_database_id',
+          result.sheetId
+        );
+      }
+
       updateDatabaseStatus(result);
+
       return blob.tabName;
     } catch (error) {
-      console.error('Profile provisioning failed:', error);
-      window.__ledgerFlowLastCloudError = error?.message || 'Profile provisioning failed.';
-      updateStatus('offline', 'Cloud setup failed');
+      console.error(
+        'Profile provisioning failed:',
+        error
+      );
+
+      window.__ledgerFlowLastCloudError =
+        error?.message ||
+        'Profile provisioning failed.';
+
+      updateStatus(
+        'offline',
+        'Cloud setup failed'
+      );
+
       return null;
     }
   }
@@ -319,14 +403,18 @@
   }
 
   async function syncProfile(profile) {
-    const blob = loadProfileData(profile.id);
-  
-    let tab = blob.tabName || '';
-  
-    if (!tab) {
-      tab = await provisionProfileTab(profile.id);
-    }
-  
+    /*
+     * Always verify the cloud tab using the permanent profile ID.
+     *
+     * This is required even when a local tabName already exists because
+     * another device may have renamed the profile or an old profile name
+     * may have been reused by a newly-created profile.
+     */
+    let tab =
+      await provisionProfileTab(
+        profile.id
+      );
+
     if (!tab) {
       return {
         id: profile.id,
@@ -335,6 +423,9 @@
         reason: 'provision'
       };
     }
+
+    const blob =
+      loadProfileData(profile.id);
   
     try {
       const result = await apiRequest('read', {
