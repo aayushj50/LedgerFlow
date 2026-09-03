@@ -6855,81 +6855,165 @@ function archiveProfile(
         'confirm',
         'Archive Profile',
         'Archive "' +
-            profile.name +
+            target.name +
             '"?',
         'Archive',
-        () => {
-            target.archived =
-                true;
+        async () => {
+            try {
+                const now =
+                    Date.now();
 
-            target.archivedAt =
-                Date.now();
+                target.archived =
+                    true;
 
-            target.updatedAt =
-                Date.now();
+                target.archivedAt =
+                    now;
 
-            saveProfiles(
-                profiles
-            );
+                target.updatedAt =
+                    now;
 
-            /*
-             * Archive status is uploaded immediately.
-             */
-            if (
-                typeof syncProfile ===
-                'function'
-            ) {
-                if (typeof window.syncProfile === 'function') {
-                    void window.syncProfile(
-                        profile
+                saveProfiles(
+                    profiles
+                );
+
+                /*
+                 * Mark this profile as having an unsynchronized local change.
+                 * syncProfile() uses cloudDirty to determine whether the
+                 * changed archive state must be written to Google Sheets.
+                 */
+                const profileData =
+                    loadProfileData(
+                        target.id
                     );
+
+                profileData.cloudDirty =
+                    true;
+
+                profileData.lastSyncTime =
+                    profileData.lastSyncTime ||
+                    null;
+
+                profileData.lastSyncTimestamp =
+                    Number(
+                        profileData.lastSyncTimestamp ||
+                        0
+                    );
+
+                saveProfileData(
+                    target.id,
+                    profileData
+                );
+
+                /*
+                 * Use the updated target object, not the old profile object.
+                 */
+                if (
+                    typeof window.syncProfile ===
+                    'function'
+                ) {
+                    const syncResult =
+                        await window.syncProfile(
+                            target
+                        );
+
+                    if (
+                        !syncResult ||
+                        syncResult.synced !==
+                        true
+                    ) {
+                        throw new Error(
+                            syncResult?.reason ||
+                            'Archive status could not be synchronized with Google Sheets.'
+                        );
+                    }
                 }
-            }
 
-            if (
-                state.activeProfileId ===
-                target.id
-            ) {
-                const nextProfile =
-                    profiles.find(
-                        item =>
-                            item.id !==
-                                target.id &&
-                            item.archived !==
-                                true
-                    );
+                if (
+                    state.activeProfileId ===
+                    target.id
+                ) {
+                    const nextProfile =
+                        profiles.find(
+                            item =>
+                                item.id !==
+                                    target.id &&
+                                item.archived !==
+                                    true
+                        );
 
-                if (nextProfile) {
-                    state.activeProfileId =
-                        nextProfile.id;
+                    if (
+                        nextProfile
+                    ) {
+                        state.activeProfileId =
+                            nextProfile.id;
 
-                    localStorage.setItem(
-                        'lf_active_profile',
-                        nextProfile.id
-                    );
+                        localStorage.setItem(
+                            'lf_active_profile',
+                            nextProfile.id
+                        );
 
-                    loadActiveProfileIntoState();
+                        loadActiveProfileIntoState();
 
-                    renderApp();
+                        renderApp();
+                    }
                 }
+
+                renderProfileManager();
+
+                renderProfileSwitcher();
+
+                showModal(
+                    'success',
+                    'Profile Archived',
+                    '"' +
+                        target.name +
+                        '" has been moved to the archive and synchronized with Google Sheets.'
+                );
+            } catch (
+                error
+            ) {
+                console.error(
+                    'Cloud profile archive synchronization failed:',
+                    error
+                );
+
+                /*
+                 * Keep the archive state locally marked as dirty so a future
+                 * automatic/manual synchronization retries the upload.
+                 */
+                const latestData =
+                    loadProfileData(
+                        target.id
+                    );
+
+                latestData.cloudDirty =
+                    true;
+
+                saveProfileData(
+                    target.id,
+                    latestData
+                );
+
+                renderProfileManager();
+
+                renderProfileSwitcher();
+
+                showModal(
+                    'error',
+                    'Archive Sync Failed',
+                    error?.message ||
+                        'The profile was archived locally, but its archive status could not be synchronized with Google Sheets.'
+                );
             }
-
-            renderProfileManager();
-            renderProfileSwitcher();
-
-            showModal(
-                'success',
-                'Profile Archived',
-                '"' +
-                    target.name +
-                    '" has been moved to the archive.'
-            );
         }
     );
 }
 
-        function restoreProfile(profile) {
-            const profiles = getProfiles();
+        async function restoreProfile(
+            profile
+        ) {
+            const profiles =
+                getProfiles();
         
             const target =
                 profiles.find(
@@ -6940,51 +7024,116 @@ function archiveProfile(
         
             if (
                 !target ||
-                target.archived !== true
+                target.archived !==
+                true
             ) {
                 return;
             }
         
-            target.archived = false;
-            target.archivedAt = null;
-            target.updatedAt = Date.now();
+            try {
+                target.archived =
+                    false;
         
-            saveProfiles(
-                profiles
-            );
+                target.archivedAt =
+                    null;
         
-            /*
-             * Synchronize the restored archive status with the cloud.
-             */
-            if (
-                typeof window.syncProfile ===
-                'function'
-            ) {
-                void window
-                    .syncProfile(
-                        target
-                    )
-                    .catch(
-                        error => {
-                            console.warn(
-                                'Cloud profile restore synchronization failed:',
-                                error
-                            );
-                        }
+                target.updatedAt =
+                    Date.now();
+        
+                saveProfiles(
+                    profiles
+                );
+        
+                /*
+                 * Mark the restored archive state as a local cloud change.
+                 */
+                const profileData =
+                    loadProfileData(
+                        target.id
                     );
+        
+                profileData.cloudDirty =
+                    true;
+        
+                profileData.lastSyncTime =
+                    profileData.lastSyncTime ||
+                    null;
+        
+                profileData.lastSyncTimestamp =
+                    Number(
+                        profileData.lastSyncTimestamp ||
+                        0
+                    );
+        
+                saveProfileData(
+                    target.id,
+                    profileData
+                );
+        
+                if (
+                    typeof window.syncProfile ===
+                    'function'
+                ) {
+                    const syncResult =
+                        await window.syncProfile(
+                            target
+                        );
+        
+                    if (
+                        !syncResult ||
+                        syncResult.synced !==
+                        true
+                    ) {
+                        throw new Error(
+                            syncResult?.reason ||
+                            'Restore status could not be synchronized with Google Sheets.'
+                        );
+                    }
+                }
+        
+                renderProfileManager();
+        
+                renderProfileSwitcher();
+        
+                showModal(
+                    'success',
+                    'Profile Restored',
+                    '"' +
+                        target.name +
+                        '" is active again and synchronized with Google Sheets.'
+                );
+            } catch (
+                error
+            ) {
+                console.error(
+                    'Cloud profile restore synchronization failed:',
+                    error
+                );
+        
+                const latestData =
+                    loadProfileData(
+                        target.id
+                    );
+        
+                latestData.cloudDirty =
+                    true;
+        
+                saveProfileData(
+                    target.id,
+                    latestData
+                );
+        
+                renderProfileManager();
+        
+                renderProfileSwitcher();
+        
+                showModal(
+                    'error',
+                    'Restore Sync Failed',
+                    error?.message ||
+                        'The profile was restored locally, but its restored status could not be synchronized with Google Sheets.'
+                );
             }
-        
-            renderProfileManager();
-        
-            renderProfileSwitcher();
-        
-            showModal(
-                'success',
-                'Profile Restored',
-                '"' +
-                    target.name +
-                    '" is active again and available in the profile switcher.'
-            );
         }
         
         function deleteProfile(profile) {
