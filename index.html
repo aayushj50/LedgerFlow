@@ -2245,8 +2245,36 @@
             return !!(profile && profile.archived === true);
         }
 
-        function saveProfiles(profiles) {
-            localStorage.setItem('lf_profiles', JSON.stringify(profiles));
+        function saveProfiles(
+            profiles
+        ) {
+            const normalized =
+                profiles.map(
+                    profile => ({
+                        ...profile,
+        
+                        archived:
+                            profile.archived ===
+                            true,
+        
+                        archivedAt:
+                            profile.archivedAt ||
+                            null,
+        
+                        updatedAt:
+                            Number(
+                                profile.updatedAt ||
+                                Date.now()
+                            )
+                    })
+                );
+        
+            localStorage.setItem(
+                'lf_profiles',
+                JSON.stringify(
+                    normalized
+                )
+            );
         }
 
         function getActiveProfile() {
@@ -3588,102 +3616,195 @@
         // reach the cloud (name changed, tab unchanged) is reconciled without
         // losing the rename intent. Only ever adds or re-links — it never
         // deletes local profiles.
-        async function adoptCloudProfiles(cloudProfiles) {
-            const profiles = getProfiles();
-            const blobs = new Map(profiles.map(p => [p.id, loadProfileData(p.id)]));
-            const localTabs = new Set();
-            const localByName = new Map();
-            const localByTab = new Map();
-            for (const p of profiles) {
-                localByName.set(String(p.name || '').toLowerCase(), p);
-                const t = blobs.get(p.id).tabName;
-                if (t) { localTabs.add(t.toLowerCase()); localByTab.set(t.toLowerCase(), p); }
-            }
-            let added = 0;
-            let linked = 0;
-            const coveredOld = new Set(); // old tab names claimed by a rename adoption
+async function adoptCloudProfiles(
+    cloudProfiles
+) {
+    const profiles =
+        getProfiles();
 
-            // Pass 1: a cloud tab was renamed (renamedFrom = old name). The
-            // local profile still linked to that OLD tab IS this cloud
-            // profile — align its name + tab and keep its data.
-            for (const cp of cloudProfiles) {
-                if (!cp || !cp.name || !cp.renamedFrom) continue;
-                const oldKey = String(cp.renamedFrom).toLowerCase();
-                const local = localByTab.get(oldKey);
-                if (!local) continue;
-                const blob = blobs.get(local.id);
-                blob.tabName = cp.tab || cp.name;
-                blob.sheetUrl = cp.url || blob.sheetUrl || '';
-                saveProfileData(local.id, blob);
-                // If the ACTIVE profile was renamed on another device, refresh
-                // the in-memory target too so this sync reads the NEW tab.
-                if (local.id === state.activeProfileId) {
-                    state.tabName = cp.tab || cp.name;
-                    state.sheetUrl = cp.url || '';
-                    state.sheetId = '';
-                    saveState();
-                }
-                localTabs.delete(oldKey);
-                localTabs.add((cp.tab || cp.name).toLowerCase());
-                localByTab.delete(oldKey);
-                localByTab.set((cp.tab || cp.name).toLowerCase(), local);
-                if (String(local.name || '').toLowerCase() !== cp.name.toLowerCase() && !profileNameTaken(cp.name, local.id)) {
-                    local.name = cp.name.slice(0, 40);
-                }
-                localByName.set(cp.name.toLowerCase(), local);
-                coveredOld.add(cp.name.toLowerCase());
-                linked++;
-            }
+    const localById =
+        new Map(
+            profiles.map(
+                profile => [
+                    profile.id,
+                    profile
+                ]
+            )
+        );
 
-            // Pass 2: name match → link a never-synced tab; otherwise ignore
-            // tabs already owned or superseded by a rename; otherwise create.
-            for (const cp of cloudProfiles) {
-                if (!cp || !cp.name) continue;
-                const lower = cp.name.toLowerCase();
-                if (coveredOld.has(lower)) continue; // adopted via a rename above
-                const existing = localByName.get(lower);
-                if (existing) {
-                    const blob = blobs.get(existing.id);
-                    if (!blob.tabName) {
-                        blob.tabName = cp.tab || cp.name;
-                        blob.sheetUrl = cp.url || blob.sheetUrl || '';
-                        saveProfileData(existing.id, blob);
-                        localTabs.add((cp.tab || cp.name).toLowerCase());
-                        localByTab.set((cp.tab || cp.name).toLowerCase(), existing);
-                        linked++;
-                    }
-                    continue;
-                }
-                if (localTabs.has((cp.tab || cp.name).toLowerCase())) continue; // a profile already owns this tab
-                if (getDeletedProfiles().includes(lower)) {
-                    // Ghost-protection deny-list blocks a deleted profile's
-                    // resurrection — but the cloud tab may be a profile
-                    // RE-CREATED on another device that is in real use. Re-adopt
-                    // (and clear the mark) only if it holds real transactions;
-                    // an empty ghost tab stays blocked.
-                    if (!(await cloudTabHasRealData(cp))) continue;
-                    clearDeletedProfile(cp.name);
-                }
-                const id = crypto.randomUUID();
-                profiles.push({
-                    id,
-                    name: cp.name.slice(0, 40),
-                    color: (profiles.length + added) % PROFILE_COLORS.length,
-                    createdAt: Date.now()
-                });
-                saveProfileData(id, { transactions: [], reconcileDate: '', reconcileEnabled: true, sheetId: '', sheetUrl: cp.url || '', tabName: cp.tab || cp.name, autoSync: true, lastSyncTime: null, lastSyncTimestamp: 0 });
-                localTabs.add((cp.tab || cp.name).toLowerCase());
-                localByTab.set((cp.tab || cp.name).toLowerCase(), profiles[profiles.length - 1]);
-                localByName.set(lower, profiles[profiles.length - 1]);
-                added++;
-            }
-            if (added || linked) {
-                saveProfiles(profiles);
-                renderProfileManager();
-                renderProfileSwitcher();
-            }
-            return added;
+    const cloudIds =
+        new Set();
+
+    let profilesChanged =
+        false;
+
+    for (
+        const cloudProfile of cloudProfiles
+    ) {
+        if (
+            !cloudProfile ||
+            !cloudProfile.id
+        ) {
+            continue;
         }
+
+        const cloudId =
+            String(
+                cloudProfile.id
+            );
+
+        cloudIds.add(
+            cloudId
+        );
+
+        let localProfile =
+            localById.get(
+                cloudId
+            );
+
+        if (!localProfile) {
+            localProfile = {
+                id:
+                    cloudId,
+
+                name:
+                    String(
+                        cloudProfile.name ||
+                        cloudProfile.tab ||
+                        'Profile'
+                    ).slice(
+                        0,
+                        40
+                    ),
+
+                color:
+                    Number(
+                        cloudProfile.color ??
+                        0
+                    ),
+
+                createdAt:
+                    Date.now(),
+
+                archived:
+                    cloudProfile.archived ===
+                    true,
+
+                archivedAt:
+                    cloudProfile.archivedAt
+                        ? Number(
+                            cloudProfile.archivedAt
+                        )
+                        : null,
+
+                updatedAt:
+                    Number(
+                        cloudProfile.updatedAt ||
+                        Date.now()
+                    )
+            };
+
+            profiles.push(
+                localProfile
+            );
+
+            localById.set(
+                cloudId,
+                localProfile
+            );
+
+            profilesChanged =
+                true;
+        } else {
+            const localUpdatedAt =
+                Number(
+                    localProfile.updatedAt ||
+                    0
+                );
+
+            const cloudUpdatedAt =
+                Number(
+                    cloudProfile.updatedAt ||
+                    0
+                );
+
+            if (
+                cloudUpdatedAt >=
+                localUpdatedAt
+            ) {
+                localProfile.name =
+                    String(
+                        cloudProfile.name ||
+                        localProfile.name
+                    ).slice(
+                        0,
+                        40
+                    );
+
+                localProfile.color =
+                    Number(
+                        cloudProfile.color ??
+                        localProfile.color ??
+                        0
+                    );
+
+                localProfile.archived =
+                    cloudProfile.archived ===
+                    true;
+
+                localProfile.archivedAt =
+                    cloudProfile.archivedAt
+                        ? Number(
+                            cloudProfile.archivedAt
+                        )
+                        : null;
+
+                localProfile.updatedAt =
+                    cloudUpdatedAt ||
+                    Date.now();
+
+                profilesChanged =
+                    true;
+            }
+        }
+
+        const blob =
+            loadProfileData(
+                cloudId
+            );
+
+        blob.tabName =
+            cloudProfile.tab ||
+            blob.tabName ||
+            '';
+
+        blob.sheetId =
+            cloudProfile.sheetId ||
+            blob.sheetId ||
+            '';
+
+        blob.sheetUrl =
+            cloudProfile.url ||
+            blob.sheetUrl ||
+            '';
+
+        saveProfileData(
+            cloudId,
+            blob
+        );
+    }
+
+    if (profilesChanged) {
+        saveProfiles(
+            profiles
+        );
+    }
+
+    return {
+        profiles,
+        cloudIds
+    };
+}
 
         // Discover cloud profiles, adopt any new ones, then sweep every profile
         // (the newly adopted ones included) so their data is pulled in.
@@ -3769,31 +3890,50 @@
         }
 
         // Auto upload
-        async function autoUpload() {
-            const target = resolveSyncTarget();
-            if (!target) return;
-            if (!await ensureProvisioned(target)) return;
-            state.syncPending = true;
-            updateStatus('syncing', 'Syncing...');
-            updateDiagnosticsDisplay();
-            try {
-                await fetch(target.url, {
-                    method: 'POST', mode: 'no-cors', cache: 'no-cache',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(syncWriteBody(target))
-                });
-                state.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
-                saveState();
-                state.syncPending = false;
-                updateStatus('connected', 'Cloud Connected');
-            } catch (err) { state.syncPending = false; updateStatus('offline', 'Offline'); }
-            renderApp();
-        }
+  async function autoUpload() {
+    if (!isSignedIn()) {
+      return;
+    }
 
-        function scheduleUpload() {
-            if (uploadTimer) clearTimeout(uploadTimer);
-            uploadTimer = setTimeout(() => autoUpload(), 2000);
-        }
+    if (
+      !(
+        await ensureGoogleSession({
+          allowInteractive:
+            false
+        })
+      )
+    ) {
+      updateStatus(
+        'offline',
+        'Saved locally • Google sync paused'
+      );
+
+      return;
+    }
+
+    const activeProfile =
+      getProfiles().find(
+        profile =>
+          profile.id ===
+          state.activeProfileId
+      );
+
+    if (!activeProfile) {
+      return;
+    }
+
+    /*
+     * Always read Google Sheets first before uploading.
+     */
+    await syncProfile(
+      activeProfile
+    );
+
+    updateStatus(
+      'connected',
+      'Cloud Connected'
+    );
+  }
 
         // Manual Sync
         async function triggerImmediateSync() {
@@ -5986,39 +6126,170 @@
             showModal('success', 'Profile Created', 'New profile "' + name + '" created and activated.' + (provisioned ? ' Its own tab in the master sheet is ready for cloud sync.' : ''));
         }
 
-        async function renameProfile(profile) {
-            const newName = (window.prompt('Rename profile "' + profile.name + '":', profile.name) || '').trim();
-            if (!newName || newName === profile.name) return;
-            if (profileNameTaken(newName, profile.id)) {
-                showModal('error', 'Duplicate Name', 'A profile named "' + newName + '" already exists. Each profile needs a unique name — it becomes its own tab in the master sheet.');
-                return;
+async function renameProfile(
+    profile
+) {
+    const newName =
+        (
+            window.prompt(
+                'Rename profile "' +
+                    profile.name +
+                    '":',
+                profile.name
+            ) ||
+            ''
+        )
+            .trim();
+
+    if (
+        !newName ||
+        newName ===
+            profile.name
+    ) {
+        return;
+    }
+
+    if (
+        profileNameTaken(
+            newName,
+            profile.id
+        )
+    ) {
+        showModal(
+            'error',
+            'Duplicate Name',
+            'A profile with this name already exists.'
+        );
+
+        return;
+    }
+
+    const profiles =
+        getProfiles();
+
+    const target =
+        profiles.find(
+            item =>
+                item.id ===
+                profile.id
+        );
+
+    if (!target) {
+        return;
+    }
+
+    const oldName =
+        target.name;
+
+    target.name =
+        newName.slice(
+            0,
+            40
+        );
+
+    target.updatedAt =
+        Date.now();
+
+    saveProfiles(
+        profiles
+    );
+
+    const blob =
+        loadProfileData(
+            profile.id
+        );
+
+    if (
+        blob.tabName &&
+        getMasterUrl()
+    ) {
+        try {
+            const result =
+                window.ledgerFlowApiRequest
+                    ? await window.ledgerFlowApiRequest(
+                        'rename',
+                        {
+                            method:
+                                'POST',
+
+                            body: {
+                                tab:
+                                    blob.tabName,
+
+                                name:
+                                    target.name,
+
+                                profileId:
+                                    target.id
+                            }
+                        }
+                    )
+                    : null;
+
+            if (
+                result &&
+                result.status ===
+                    'success' &&
+                result.tabName
+            ) {
+                blob.tabName =
+                    result.tabName;
+
+                blob.sheetUrl =
+                    result.url ||
+                    blob.sheetUrl;
+
+                saveProfileData(
+                    profile.id,
+                    blob
+                );
+
+                if (
+                    state.activeProfileId ===
+                    profile.id
+                ) {
+                    state.tabName =
+                        blob.tabName;
+
+                    state.sheetUrl =
+                        blob.sheetUrl;
+
+                    saveState();
+                }
             }
-            clearDeletedProfile(newName);
-            const profiles = getProfiles();
-            const target = profiles.find(p => p.id === profile.id);
-            if (!target) return;
-            target.name = newName.slice(0, 40);
-            saveProfiles(profiles);
-            // If the profile has a tab in the master sheet, rename it in the
-            // cloud too. On failure the old tabName is kept so sync keeps
-            // routing to the existing tab (only the tab's label lags).
-            const blob = loadProfileData(profile.id);
-            if (blob.tabName && getMasterUrl()) {
-                try {
-                    const result = window.ledgerFlowApiRequest
-                        ? await window.ledgerFlowApiRequest('rename', { method: 'POST', body: { tab: blob.tabName, name: target.name } })
-                        : null;
-                    if (result && result.status === 'success' && result.tabName) {
-                        blob.tabName = result.tabName;
-                        blob.sheetUrl = result.url || blob.sheetUrl;
-                        saveProfileData(profile.id, blob);
-                        if (state.activeProfileId === profile.id) { state.tabName = blob.tabName; state.sheetUrl = blob.sheetUrl; saveState(); }
-                    }
-                } catch (err) { console.warn('Tab rename failed:', err); }
-            }
+        } catch (error) {
+            console.warn(
+                'Tab rename failed:',
+                error
+            );
+
+            target.name =
+                oldName;
+
+            target.updatedAt =
+                Date.now();
+
+            saveProfiles(
+                profiles
+            );
+
             renderProfileManager();
             renderProfileSwitcher();
+
+            return;
         }
+    }
+
+    if (
+        typeof scheduleUpload ===
+        'function'
+    ) {
+        scheduleUpload();
+    }
+
+    renderProfileManager();
+    renderProfileSwitcher();
+}
 
         async function duplicateProfile(profile) {
             const newName = (window.prompt('Name for the duplicated profile:', profile.name + ' Copy') || '').trim();
@@ -6064,94 +6335,119 @@
             showModal('success', 'Profile Duplicated', 'Created "' + newName + '" from "' + profile.name + '".' + (provisioned ? ' Its own tab in the master sheet is ready.' : ''));
         }
 
-        function archiveProfile(profile) {
-            const profiles = getProfiles();
+function archiveProfile(
+    profile
+) {
+    const profiles =
+        getProfiles();
 
-            const activeProfiles =
-                profiles.filter(
-                    item => item.archived !== true
-                );
+    const activeProfiles =
+        profiles.filter(
+            item =>
+                item.archived !==
+                true
+        );
 
+    if (
+        profile.archived ===
+            true ||
+        activeProfiles.length <=
+            1
+    ) {
+        showModal(
+            'error',
+            'Cannot Archive',
+            'At least one active profile must remain.'
+        );
+
+        return;
+    }
+
+    const target =
+        profiles.find(
+            item =>
+                item.id ===
+                profile.id
+        );
+
+    if (!target) {
+        return;
+    }
+
+    showModal(
+        'confirm',
+        'Archive Profile',
+        'Archive "' +
+            profile.name +
+            '"?',
+        'Archive',
+        () => {
+            target.archived =
+                true;
+
+            target.archivedAt =
+                Date.now();
+
+            target.updatedAt =
+                Date.now();
+
+            saveProfiles(
+                profiles
+            );
+
+            /*
+             * Archive status is uploaded immediately.
+             */
             if (
-                profile.archived === true ||
-                activeProfiles.length <= 1
+                typeof syncProfile ===
+                'function'
             ) {
-                showModal(
-                    'error',
-                    'Cannot Archive',
-                    'At least one active profile must remain.'
+                void syncProfile(
+                    target
                 );
-
-                return;
             }
 
-            const target =
-                profiles.find(
-                    item => item.id === profile.id
-                );
+            if (
+                state.activeProfileId ===
+                target.id
+            ) {
+                const nextProfile =
+                    profiles.find(
+                        item =>
+                            item.id !==
+                                target.id &&
+                            item.archived !==
+                                true
+                    );
 
-            if (!target) return;
+                if (nextProfile) {
+                    state.activeProfileId =
+                        nextProfile.id;
+
+                    localStorage.setItem(
+                        'lf_active_profile',
+                        nextProfile.id
+                    );
+
+                    loadActiveProfileIntoState();
+
+                    renderApp();
+                }
+            }
+
+            renderProfileManager();
+            renderProfileSwitcher();
 
             showModal(
-                'confirm',
-                'Archive Profile',
-                'Archive "' +
-                    profile.name +
-                    '"? Its transactions and data will be kept safely, but the profile will be removed from the active profile switcher. You can restore it anytime.',
-                'Archive',
-                () => {
-                    target.archived = true;
-                    target.archivedAt = Date.now();
-
-                    saveProfiles(profiles);
-
-                    if (
-                        state.activeProfileId ===
-                        profile.id
-                    ) {
-                        const nextProfile =
-                            profiles.find(
-                                item =>
-                                    item.id !==
-                                        profile.id &&
-                                    item.archived !==
-                                        true
-                            );
-
-                        if (nextProfile) {
-                            saveState();
-
-                            state.activeProfileId =
-                                nextProfile.id;
-
-                            localStorage.setItem(
-                                'lf_active_profile',
-                                nextProfile.id
-                            );
-
-                            loadActiveProfileIntoState();
-
-                            buildCalendarSelectors();
-                            renderApp();
-                            switchTab(
-                                'dashboard'
-                            );
-                        }
-                    }
-
-                    renderProfileManager();
-                    renderProfileSwitcher();
-
-                    showModal(
-                        'success',
-                        'Profile Archived',
-                        '"' +
-                            profile.name +
-                            '" has been moved to the archive.'
-                    );
-                }
+                'success',
+                'Profile Archived',
+                '"' +
+                    target.name +
+                    '" has been moved to the archive.'
             );
         }
+    );
+}
 
         function restoreProfile(profile) {
             const profiles = getProfiles();
@@ -6170,20 +6466,16 @@
 
             target.archived = false;
             target.archivedAt = null;
-
+            target.updatedAt = Date.now();
+            
             saveProfiles(profiles);
-
-            renderProfileManager();
-            renderProfileSwitcher();
-
-            showModal(
-                'success',
-                'Profile Restored',
-                '"' +
-                    profile.name +
-                    '" is active again and available in the profile switcher.'
-            );
-        }
+            
+            if (
+                typeof syncProfile ===
+                'function'
+            ) {
+                void syncProfile(target);
+            }
 
         function deleteProfile(profile) {
             const profiles = getProfiles();
