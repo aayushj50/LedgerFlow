@@ -359,33 +359,119 @@
     return !!target.tab;
   }
 
-  function syncWriteBody(target) {
-    state.reconcileEnabled = normalizeBooleanSetting(
+  function syncWriteBody(
+    target,
+    profile = null,
+    blob = null
+  ) {
+    const resolvedProfile =
+      profile ||
+      getProfiles().find(
+        item =>
+          item.id ===
+          state.activeProfileId
+      );
+
+    const resolvedBlob =
+      blob ||
+      (
+        resolvedProfile
+          ? loadProfileData(
+              resolvedProfile.id
+            )
+          : {}
+      );
+
+    const transactions =
+      Array.isArray(
+        resolvedBlob.transactions
+      )
+        ? resolvedBlob.transactions
+        : Array.isArray(
+            state.transactions
+          )
+          ? state.transactions
+          : [];
+
+    const reconcileDate =
+      typeof normalizeReconcileDate ===
+      'function'
+        ? normalizeReconcileDate(
+            resolvedBlob.reconcileDate ??
+            state.lastCheckedDate
+          ) || ''
+        : String(
+            resolvedBlob.reconcileDate ??
+            state.lastCheckedDate ??
+            ''
+          );
+
+    const reconcileEnabled =
+      normalizeBooleanSetting(
+        resolvedBlob.reconcileEnabled ??
         state.reconcileEnabled,
         true
-    );
+      );
 
     return {
-        action: 'write',
-        uid: getUserId(),
-        data: {
-            transactions: Array.isArray(state.transactions)
-                ? state.transactions
-                : [],
-            settings: {
-                reconcileDate:
-                    typeof normalizeReconcileDate === 'function'
-                        ? normalizeReconcileDate(state.lastCheckedDate) || ''
-                        : String(state.lastCheckedDate || ''),
+      action:
+        'write',
 
-                reconcileEnabled: state.reconcileEnabled
-            }
-        },
-        ...(target?.tab
-            ? { tab: target.tab }
-            : { sheetId: target?.sheetId || '' })
+      uid:
+        getUserId(),
+
+      profileId:
+        resolvedProfile?.id ||
+        state.activeProfileId ||
+        '',
+
+      data: {
+        transactions,
+
+        settings: {
+          profileId:
+            resolvedProfile?.id ||
+            '',
+
+          profileName:
+            resolvedProfile?.name ||
+            '',
+
+          profileColor:
+            resolvedProfile?.color ??
+            0,
+
+          archived:
+            resolvedProfile?.archived ===
+            true,
+
+          archivedAt:
+            resolvedProfile?.archivedAt ||
+            '',
+
+          updatedAt:
+            Number(
+              resolvedProfile?.updatedAt ||
+              Date.now()
+            ),
+
+          reconcileDate,
+
+          reconcileEnabled
+        }
+      },
+
+      ...(target?.tab
+        ? {
+            tab:
+              target.tab
+          }
+        : {
+            sheetId:
+              target?.sheetId || ''
+          })
     };
-}
+  }
   async function discoverCloudProfiles() {
     try {
       const result = await apiRequest('profiles');
@@ -403,13 +489,6 @@
   }
 
   async function syncProfile(profile) {
-    /*
-     * Always verify the cloud tab using the permanent profile ID.
-     *
-     * This is required even when a local tabName already exists because
-     * another device may have renamed the profile or an old profile name
-     * may have been reused by a newly-created profile.
-     */
     let tab =
       await provisionProfileTab(
         profile.id
@@ -417,140 +496,261 @@
 
     if (!tab) {
       return {
-        id: profile.id,
-        name: profile.name,
-        synced: false,
-        reason: 'provision'
+        id:
+          profile.id,
+
+        name:
+          profile.name,
+
+        synced:
+          false,
+
+        reason:
+          'provision'
       };
     }
 
     const blob =
-      loadProfileData(profile.id);
-  
-    try {
-      const result = await apiRequest('read', {
-        query: { tab }
-      });
-  
-      const cloudList = (result.data?.transactions || []).map(tx => ({
-        ...tx,
-        timestamp:
-          tx.timestamp || new Date(tx.date).getTime()
-      }));
-  
-      const cloudSettings = result.data?.settings || {};
-  
-      if (
-        cloudSettings.reconcileDate !== undefined &&
-        cloudSettings.reconcileDate !== ''
-      ) {
-        blob.reconcileDate = normalizeReconcileDate(
-          cloudSettings.reconcileDate
-        );
-      }
-  
-      /*
-       * Google Sheets is authoritative for the reconciliation toggle.
-       *
-       * This is important when the profile is opened on another device.
-       * The new device may have no local profile data and therefore defaults
-       * reconcileEnabled to true. Never use that local default to overwrite
-       * the value already stored in Google Sheets.
-       */
-      if (
-        cloudSettings.reconcileEnabled !== undefined &&
-        cloudSettings.reconcileEnabled !== ''
-      ) {
-        blob.reconcileEnabled = normalizeBooleanSetting(
-          cloudSettings.reconcileEnabled,
-          true
-        );
-      } else {
-        blob.reconcileEnabled = normalizeBooleanSetting(
-          blob.reconcileEnabled,
-          true
-        );
-      }
-  
-      blob.transactions = mergeWithCloud(
-        blob.transactions || [],
-        cloudList
+      loadProfileData(
+        profile.id
       );
-  
-      blob.tabName = tab;
-      blob.sheetId = result.sheetId || blob.sheetId || '';
-      blob.sheetUrl = result.url || blob.sheetUrl || '';
-  
+
+    try {
       /*
-       * Only write the cloud value back after reading it.
-       * This prevents a new device's default `true` from overwriting
-       * an existing cloud value of `false`.
+       * Always read Google Sheets before writing anything.
        */
-      const settingsToWrite = {
-        reconcileDate:
-          normalizeReconcileDate(blob.reconcileDate) || '',
-  
-        reconcileEnabled:
-          blob.reconcileEnabled === true
-      };
-  
-      await apiRequest('write', {
-        method: 'POST',
-        body: {
-          tab,
-          data: {
-            transactions: blob.transactions,
-            settings: settingsToWrite
+      const result =
+        await apiRequest(
+          'read',
+          {
+            query: {
+              tab
+            }
           }
-        }
-      });
-  
-      blob.reconcileDate = settingsToWrite.reconcileDate;
-      blob.reconcileEnabled = settingsToWrite.reconcileEnabled;
-  
+        );
+
+      const cloudList =
+        (
+          result.data?.transactions ||
+          []
+        ).map(
+          transaction => ({
+            ...transaction,
+
+            timestamp:
+              transaction.timestamp ||
+              new Date(
+                transaction.date
+              ).getTime()
+          })
+        );
+
+      const cloudSettings =
+        result.data?.settings ||
+        {};
+
+      /*
+       * Google Sheets is loaded first.
+       */
+      if (
+        cloudSettings.reconcileDate !==
+        undefined
+      ) {
+        blob.reconcileDate =
+          normalizeReconcileDate(
+            cloudSettings.reconcileDate
+          ) || '';
+      }
+
+      if (
+        cloudSettings.reconcileEnabled !==
+        undefined &&
+        cloudSettings.reconcileEnabled !==
+        ''
+      ) {
+        blob.reconcileEnabled =
+          normalizeBooleanSetting(
+            cloudSettings.reconcileEnabled,
+            true
+          );
+      } else {
+        blob.reconcileEnabled =
+          normalizeBooleanSetting(
+            blob.reconcileEnabled,
+            true
+          );
+      }
+
+      blob.transactions =
+        mergeWithCloud(
+          blob.transactions || [],
+          cloudList
+        );
+
+      blob.tabName =
+        tab;
+
+      blob.sheetId =
+        result.sheetId ||
+        blob.sheetId ||
+        '';
+
+      blob.sheetUrl =
+        result.url ||
+        blob.sheetUrl ||
+        '';
+
+      /*
+       * Cloud metadata is authoritative when it already exists.
+       */
+      if (
+        cloudSettings.profileName !==
+        undefined &&
+        String(
+          cloudSettings.profileName
+        ).trim()
+      ) {
+        profile.name =
+          String(
+            cloudSettings.profileName
+          )
+            .trim()
+            .slice(0, 40);
+      }
+
+      if (
+        cloudSettings.profileColor !==
+        undefined &&
+        cloudSettings.profileColor !==
+        ''
+      ) {
+        profile.color =
+          Number(
+            cloudSettings.profileColor
+          );
+      }
+
+      if (
+        cloudSettings.archived !==
+        undefined
+      ) {
+        profile.archived =
+          normalizeBooleanSetting(
+            cloudSettings.archived,
+            false
+          );
+      }
+
+      profile.archivedAt =
+        cloudSettings.archivedAt
+          ? Number(
+              cloudSettings.archivedAt
+            )
+          : null;
+
+      /*
+       * Save the cloud-first result locally.
+       */
       blob.lastSyncTime =
-        new Date().toLocaleTimeString('en-IN', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit'
-        }) + ', Today';
-  
-      blob.lastSyncTimestamp = Date.now();
-  
-      saveProfileData(profile.id, blob);
-  
+        new Date()
+          .toLocaleTimeString(
+            'en-IN',
+            {
+              hour:
+                '2-digit',
+
+              minute:
+                '2-digit',
+
+              second:
+                '2-digit'
+            }
+          ) +
+        ', Today';
+
+      blob.lastSyncTimestamp =
+        Date.now();
+
+      saveProfileData(
+        profile.id,
+        blob
+      );
+
+      /*
+       * Write only after the cloud data has been fetched and merged.
+       */
+      await apiRequest(
+        'write',
+        {
+          method:
+            'POST',
+
+          body:
+            syncWriteBody(
+              {
+                tab
+              },
+              profile,
+              blob
+            )
+        }
+      );
+
       return {
-        id: profile.id,
-        name: profile.name,
-        synced: true
+        id:
+          profile.id,
+
+        name:
+          profile.name,
+
+        synced:
+          true
       };
     } catch (error) {
       console.warn(
         `Profile sync failed for ${profile.name}:`,
         error
       );
-  
+
       return {
-        id: profile.id,
-        name: profile.name,
-        synced: false,
-        reason: error.message
+        id:
+          profile.id,
+
+        name:
+          profile.name,
+
+        synced:
+          false,
+
+        reason:
+          error.message
       };
     }
   }
 
-  async function syncRemainingProfiles(excludeId) {
-    const results = [];
+  async function syncRemainingProfiles(
+    excludeId
+  ) {
+    const results =
+      [];
 
-    const profiles = getProfiles().filter(
-      profile =>
-        profile.id !== excludeId &&
-        profile.archived !== true
-    );
+    /*
+     * Archived profiles must also synchronize.
+     */
+    const profiles =
+      getProfiles().filter(
+        profile =>
+          profile.id !==
+          excludeId
+      );
 
-    for (const profile of profiles) {
+    for (
+      const profile of profiles
+    ) {
       results.push(
-        await syncProfile(profile)
+        await syncProfile(
+          profile
+        )
       );
     }
 
@@ -565,119 +765,247 @@
   async function startupSync() {
     populateAccountUI();
 
+    const hasCachedData =
+      Array.isArray(
+        state.transactions
+      ) &&
+      state.transactions.length >
+        0;
+
     try {
-      if (typeof buildCalendarSelectors === 'function') buildCalendarSelectors();
+      if (
+        typeof buildCalendarSelectors ===
+        'function'
+      ) {
+        buildCalendarSelectors();
+      }
+
       renderApp();
     } catch (error) {
-      console.warn('Cached LedgerFlow render failed:', error);
+      console.warn(
+        'Cached LedgerFlow render failed:',
+        error
+      );
     }
 
-    const hasCachedData = Array.isArray(state.transactions) && state.transactions.length > 0;
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise(
+      resolve =>
+        setTimeout(
+          resolve,
+          0
+        )
+    );
 
-    const connected = await ensureGoogleSession();
+    const connected =
+      await ensureGoogleSession();
+
     if (!connected) {
-      updateStatus('offline', hasCachedData ? 'Using cached data' : 'Offline');
+      updateStatus(
+        'offline',
+        hasCachedData
+          ? 'Using cached data'
+          : 'Offline'
+      );
+
       return;
     }
 
-    updateStatus('syncing', hasCachedData ? 'Updating in background…' : 'Connecting…');
+    updateStatus(
+      'syncing',
+      'Fetching latest cloud data…'
+    );
 
     try {
-      const cachedDatabaseId = localStorage.getItem('lf_database_id') || state.sheetId || '';
-      let bootstrap = cachedDatabaseId
-        ? { id: cachedDatabaseId, name: config.databaseName || 'LedgerFlow Database', url: localStorage.getItem('lf_sheet_url') || '' }
-        : null;
+      const cachedDatabaseId =
+        localStorage.getItem(
+          'lf_database_id'
+        ) ||
+        state.sheetId ||
+        '';
 
-      if (!bootstrap?.id) {
-        bootstrap = await apiRequest('bootstrap', { method: 'POST', body: { databaseName: config.databaseName || 'LedgerFlow Database' } });
+      let bootstrap =
+        cachedDatabaseId
+          ? {
+              id:
+                cachedDatabaseId,
+
+              name:
+                config.databaseName ||
+                'LedgerFlow Database',
+
+              url:
+                localStorage.getItem(
+                  'lf_sheet_url'
+                ) ||
+                ''
+            }
+          : null;
+
+      if (
+        !bootstrap?.id
+      ) {
+        bootstrap =
+          await apiRequest(
+            'bootstrap',
+            {
+              method:
+                'POST',
+
+              body: {
+                databaseName:
+                  config.databaseName ||
+                  'LedgerFlow Database'
+              }
+            }
+          );
       }
-      if (bootstrap.id) localStorage.setItem('lf_database_id', bootstrap.id);
-      if (bootstrap.url) localStorage.setItem('lf_sheet_url', bootstrap.url);
-      updateDatabaseStatus(bootstrap);
 
-      const target = resolveSyncTarget();
-      if (!target || !(await ensureProvisioned(target))) throw new Error('LedgerFlow database could not be initialized.');
+      if (bootstrap.id) {
+        localStorage.setItem(
+          'lf_database_id',
+          bootstrap.id
+        );
+      }
 
-      let result;
-      try {
-        result = await apiRequest('read', { query: { tab: target.tab, databaseId: state.sheetId || localStorage.getItem('lf_database_id') || '' } });
-      } catch (readError) {
-        if (readError?.status === 404 || readError?.status === 403) {
-          bootstrap = await apiRequest('bootstrap', { method: 'POST', body: { databaseName: config.databaseName || 'LedgerFlow Database' } });
-          localStorage.setItem('lf_database_id', bootstrap.id || '');
-          localStorage.setItem('lf_sheet_url', bootstrap.url || '');
-          updateDatabaseStatus(bootstrap);
-          result = await apiRequest('read', { query: { tab: target.tab, databaseId: bootstrap.id || '' } });
-        } else {
-          throw readError;
+      if (bootstrap.url) {
+        localStorage.setItem(
+          'lf_sheet_url',
+          bootstrap.url
+        );
+      }
+
+      updateDatabaseStatus(
+        bootstrap
+      );
+
+      /*
+       * Fetch the complete profile registry first.
+       */
+      const cloudProfiles =
+        await discoverCloudProfiles();
+
+      if (
+        cloudProfiles.length &&
+        typeof adoptCloudProfiles ===
+        'function'
+      ) {
+        await adoptCloudProfiles(
+          cloudProfiles
+        );
+      }
+
+      /*
+       * Sync every profile, including archived profiles.
+       */
+      const profiles =
+        getProfiles();
+
+      for (
+        const profile of profiles
+      ) {
+        await syncProfile(
+          profile
+        );
+      }
+
+      /*
+       * Reload the active profile after the cloud-first
+       * synchronization has completed.
+       */
+      const activeProfiles =
+        getProfiles();
+
+      if (
+        !activeProfiles.some(
+          profile =>
+            profile.id ===
+              state.activeProfileId &&
+            profile.archived !== true
+        )
+      ) {
+        const firstActive =
+          activeProfiles.find(
+            profile =>
+              profile.archived !==
+              true
+          );
+
+        if (firstActive) {
+          state.activeProfileId =
+            firstActive.id;
+
+          localStorage.setItem(
+            'lf_active_profile',
+            firstActive.id
+          );
         }
       }
 
-      const cloudTransactions = (result.data?.transactions || []).map(tx => ({
-          ...tx,
-          timestamp: tx.timestamp || new Date(tx.date).getTime()
-      }));
-      
-      state.transactions = mergeWithCloud(
-          state.transactions || [],
-          cloudTransactions
-      );
-      
-     /*
-     * Reconciliation settings:
-     *
-     * The active profile's LOCAL state is authoritative during sync.
-     * Do not read reconcileEnabled from Google Sheets here because that
-     * would overwrite a toggle the user has just changed.
-     *
-     * The cloud value is used only for the reconcile date when the local
-     * profile does not already have one.
-     */
-    
-    if (
-        !state.lastCheckedDate &&
-        result.data?.settings?.reconcileDate
-    ) {
-        state.lastCheckedDate = normalizeReconcileDate(
-            result.data.settings.reconcileDate
-        );
-    }
-    
-    // Always keep the toggle as a real boolean.
-    state.reconcileEnabled = normalizeBooleanSetting(
-        state.reconcileEnabled,
-        true
-    );
-      
-      state.lastSyncTimestamp = Date.now();
-      
-      state.lastSyncTime = new Date().toLocaleTimeString('en-IN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      }) + ', Today';
-      
+      loadActiveProfileIntoState();
+
+      if (
+        typeof buildCalendarSelectors ===
+        'function'
+      ) {
+        buildCalendarSelectors();
+      }
+
+      renderProfileSwitcher();
+      renderProfileManager();
+      renderApp();
+
+      state.lastSyncTimestamp =
+        Date.now();
+
+      state.lastSyncTime =
+        new Date()
+          .toLocaleTimeString(
+            'en-IN',
+            {
+              hour:
+                '2-digit',
+
+              minute:
+                '2-digit',
+
+              second:
+                '2-digit'
+            }
+          ) +
+        ', Today';
+
       saveState();
 
-      if (typeof buildCalendarSelectors === 'function') buildCalendarSelectors();
-      renderApp();
-      updateStatus('connected', 'Cloud Connected');
-      updateDatabaseStatus({ ...bootstrap, lastSyncTime: state.lastSyncTime });
+      updateStatus(
+        'connected',
+        'Cloud Connected'
+      );
 
-      void (async () => {
-        try {
-          await apiRequest('write', { method: 'POST', body: syncWriteBody(target) });
-          await syncAllProfilesWithDiscovery(state.activeProfileId);
-          updateDatabaseStatus({ ...bootstrap, lastSyncTime: state.lastSyncTime });
-        } catch (backgroundError) {
-          console.warn('Background LedgerFlow reconciliation failed:', backgroundError);
-        }
-      })();
+      updateDatabaseStatus({
+        ...bootstrap,
+
+        profiles:
+          getProfiles(),
+
+        lastSyncTime:
+          state.lastSyncTime
+      });
     } catch (error) {
-      console.warn('Automatic cloud sync failed:', error);
-      window.__ledgerFlowLastCloudError = error?.message || 'Cloud setup failed.';
-      updateStatus('offline', hasCachedData ? 'Using cached data' : 'Cloud unavailable');
+      console.warn(
+        'Automatic cloud sync failed:',
+        error
+      );
+
+      window.__ledgerFlowLastCloudError =
+        error?.message ||
+        'Cloud setup failed.';
+
+      updateStatus(
+        'offline',
+        hasCachedData
+          ? 'Using cached data'
+          : 'Cloud unavailable'
+      );
     }
   }
 
