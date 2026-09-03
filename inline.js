@@ -4029,18 +4029,244 @@
         }
 
         window.addEventListener('load', () => {
-            const today = new Date().toISOString().split('T')[0];
-            const txDateInput = document.getElementById('tx-date');
-            if (txDateInput) {
-                txDateInput.value = today;
-                txDateInput.max = today; // Prevent future dates (requirement #4)
-            }
-
-            // Also constrain reconcile date
-            const reconcileDateInput = document.getElementById('reconcile-date');
-            if (reconcileDateInput) reconcileDateInput.max = today;
-
-            // Dark mode stays a global (device-level) preference
+                    const getLocalToday = () => {
+                        const now = new Date();
+        
+                        const year = now.getFullYear();
+                        const month = String(
+                            now.getMonth() + 1
+                        ).padStart(2, '0');
+                        const day = String(
+                            now.getDate()
+                        ).padStart(2, '0');
+        
+                        return `${year}-${month}-${day}`;
+                    };
+        
+                    const restrictFutureDate = (input) => {
+                        if (!input || input.type !== 'date') {
+                            return;
+                        }
+        
+                        const applyRestriction = () => {
+                            const today = getLocalToday();
+        
+                            input.max = today;
+        
+                            if (
+                                input.value &&
+                                input.value > today
+                            ) {
+                                input.value = today;
+                            }
+                        };
+        
+                        applyRestriction();
+        
+                        if (input.dataset.futureDateProtected === 'true') {
+                            return;
+                        }
+        
+                        input.dataset.futureDateProtected = 'true';
+        
+                        const validateDate = () => {
+                            const previousValue = input.value;
+        
+                            applyRestriction();
+        
+                            if (
+                                previousValue !== input.value
+                            ) {
+                                input.dispatchEvent(
+                                    new Event('change', {
+                                        bubbles: true
+                                    })
+                                );
+                            }
+                        };
+        
+                        input.addEventListener(
+                            'input',
+                            validateDate
+                        );
+        
+                        input.addEventListener(
+                            'change',
+                            validateDate
+                        );
+        
+                        input.addEventListener(
+                            'blur',
+                            validateDate
+                        );
+        
+                        input.addEventListener(
+                            'focus',
+                            applyRestriction
+                        );
+        
+                        input.addEventListener(
+                            'click',
+                            applyRestriction
+                        );
+                    };
+        
+                    const restrictAllFutureDates = () => {
+                        document
+                            .querySelectorAll(
+                                'input[type="date"]'
+                            )
+                            .forEach(
+                                restrictFutureDate
+                            );
+                    };
+        
+                    /*
+                     * Immediately protect every date input.
+                     *
+                     * This includes:
+                     * - Add Transaction
+                     * - Bank Reconcile
+                     * - Dashboard From/To
+                     * - Reports From/To
+                     * - Export From/To
+                     * - Dynamically rendered mobile date inputs
+                     */
+                    restrictAllFutureDates();
+        
+                    /*
+                     * Keep the maximum date updated before opening a mobile
+                     * native date picker.
+                     */
+                    document.addEventListener(
+                        'focusin',
+                        (event) => {
+                            const input = event.target;
+        
+                            if (
+                                input &&
+                                input.matches &&
+                                input.matches(
+                                    'input[type="date"]'
+                                )
+                            ) {
+                                restrictFutureDate(
+                                    input
+                                );
+        
+                                input.max =
+                                    getLocalToday();
+                            }
+                        }
+                    );
+        
+                    /*
+                     * Detect dynamically created date fields.
+                     */
+                    const dateObserver =
+                        new MutationObserver(
+                            (mutations) => {
+                                mutations.forEach(
+                                    (mutation) => {
+                                        mutation.addedNodes.forEach(
+                                            (node) => {
+                                                if (
+                                                    node.nodeType !==
+                                                    Node.ELEMENT_NODE
+                                                ) {
+                                                    return;
+                                                }
+        
+                                                if (
+                                                    node.matches &&
+                                                    node.matches(
+                                                        'input[type="date"]'
+                                                    )
+                                                ) {
+                                                    restrictFutureDate(
+                                                        node
+                                                    );
+                                                }
+        
+                                                if (
+                                                    node.querySelectorAll
+                                                ) {
+                                                    node
+                                                        .querySelectorAll(
+                                                            'input[type="date"]'
+                                                        )
+                                                        .forEach(
+                                                            restrictFutureDate
+                                                        );
+                                                }
+                                            }
+                                        );
+                                    }
+                                );
+                            }
+                        );
+        
+                    dateObserver.observe(
+                        document.body,
+                        {
+                            childList: true,
+                            subtree: true
+                        }
+                    );
+        
+                    /*
+                     * Explicitly protect all known date inputs.
+                     */
+                    [
+                        'tx-date',
+                        'reconcile-date',
+                        'filter-from-date',
+                        'filter-to-date',
+                        'report-filter-from-date',
+                        'report-filter-to-date',
+                        'export-from',
+                        'export-to'
+                    ].forEach(
+                        (id) => {
+                            restrictFutureDate(
+                                document.getElementById(id)
+                            );
+                        }
+                    );
+        
+                    const txDateInput =
+                        document.getElementById(
+                            'tx-date'
+                        );
+        
+                    if (txDateInput) {
+                        const today =
+                            getLocalToday();
+        
+                        txDateInput.max =
+                            today;
+        
+                        /*
+                         * Do not overwrite the date when editing an existing
+                         * transaction.
+                         */
+                        if (!txDateInput.value) {
+                            txDateInput.value =
+                                today;
+                        }
+                    }
+        
+                    const reconcileDateInput =
+                        document.getElementById(
+                            'reconcile-date'
+                        );
+        
+                    if (reconcileDateInput) {
+                        reconcileDateInput.max =
+                            getLocalToday();
+                    }
+        
+                    // Dark mode stays a global (device-level) preference
             const savedDarkMode = localStorage.getItem('accounting_dark_mode');
             if (savedDarkMode === 'true' || (savedDarkMode === null && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
                 document.documentElement.classList.add('dark');
