@@ -450,7 +450,19 @@
 
   async function syncRemainingProfiles(excludeId) {
     const results = [];
-    for (const profile of getProfiles().filter(profile => profile.id !== excludeId)) results.push(await syncProfile(profile));
+
+    const profiles = getProfiles().filter(
+      profile =>
+        profile.id !== excludeId &&
+        profile.archived !== true
+    );
+
+    for (const profile of profiles) {
+      results.push(
+        await syncProfile(profile)
+      );
+    }
+
     return results;
   }
 
