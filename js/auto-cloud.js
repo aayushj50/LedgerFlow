@@ -1207,22 +1207,157 @@ async function startupSync() {
 
         const cloudProfiles =
           await discoverCloudProfiles();
-
-        if (
+      
+      /*
+       * FIRST PRIORITY:
+       *
+       * Adopt all profiles already stored in Google Sheets before creating
+       * anything locally.
+       */
+      if (
           cloudProfiles.length &&
           typeof adoptCloudProfiles ===
           'function'
-        ) {
+      ) {
           await adoptCloudProfiles(
-            cloudProfiles
+              cloudProfiles
           );
-        }
-
-        /*
-         * Refresh the complete profile list after cloud discovery.
-         * This includes active and archived profiles.
-         */
-        const profiles =
+      }
+      
+      /*
+       * Refresh profiles after cloud discovery.
+       */
+      let profiles =
+          getProfiles();
+      
+      /*
+       * Only create the first Personal profile when:
+       *
+       * 1. Google Sheets contains no profiles.
+       * 2. This device contains no profiles.
+       *
+       * This prevents a second Personal profile from being created when
+       * signing into another device.
+       */
+      if (
+          profiles.length === 0 &&
+          cloudProfiles.length === 0
+      ) {
+          const firstProfile = {
+              id:
+                  crypto.randomUUID(),
+      
+              name:
+                  'Personal',
+      
+              color:
+                  0,
+      
+              createdAt:
+                  Date.now(),
+      
+              archived:
+                  false
+          };
+      
+          const firstProfileData = {
+              transactions:
+                  [],
+      
+              reconcileDate:
+                  '',
+      
+              reconcileEnabled:
+                  true,
+      
+              sheetId:
+                  '',
+      
+              sheetUrl:
+                  '',
+      
+              tabName:
+                  '',
+      
+              autoSync:
+                  true,
+      
+              lastSyncTime:
+                  null,
+      
+              lastSyncTimestamp:
+                  0
+          };
+      
+          saveProfiles(
+              [
+                  firstProfile
+              ]
+          );
+      
+          saveProfileData(
+              firstProfile.id,
+              firstProfileData
+          );
+      
+          state.activeProfileId =
+              firstProfile.id;
+      
+          localStorage.setItem(
+              'lf_active_profile',
+              firstProfile.id
+          );
+      
+          loadActiveProfileIntoState();
+      
+          profiles =
+              getProfiles();
+      }
+      
+      /*
+       * If cloud profiles were adopted but this device had no active profile,
+       * select the first non-archived profile.
+       */
+      if (
+          profiles.length > 0
+      ) {
+          const activeProfile =
+              profiles.find(
+                  profile =>
+                      profile.id ===
+                      state.activeProfileId
+              );
+      
+          if (!activeProfile) {
+              const firstActiveProfile =
+                  profiles.find(
+                      profile =>
+                          profile.archived !==
+                          true
+                  ) ||
+                  profiles[0];
+      
+              if (
+                  firstActiveProfile
+              ) {
+                  state.activeProfileId =
+                      firstActiveProfile.id;
+      
+                  localStorage.setItem(
+                      'lf_active_profile',
+                      firstActiveProfile.id
+                  );
+      
+                  loadActiveProfileIntoState();
+              }
+          }
+      }
+      
+      /*
+       * Refresh the complete profile list after cloud discovery.
+       * This includes active and archived profiles.
+       */
+      profiles =
           getProfiles();
 
         /*
