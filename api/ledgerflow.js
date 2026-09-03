@@ -444,18 +444,131 @@ async function formatDatabase(token, spreadsheetId, sheets) {
 }
 
 async function listProfiles(token, database) {
-  const spreadsheet = await getSpreadsheet(token, database.id);
-  const profiles = (spreadsheet.sheets || [])
-    .map(sheet => sheet.properties)
-    .filter(properties => properties?.title && !SYSTEM_SHEETS.has(properties.title) && !properties.title.startsWith('__'))
-    .map(properties => ({
-      name: properties.title,
-      tab: properties.title,
-      sheetId: String(properties.sheetId),
-      url: `${database.url}#gid=${properties.sheetId}`
-    }));
+  const spreadsheet = await getSpreadsheet(
+    token,
+    database.id
+  );
 
-  return { ...database, profiles };
+  const sheets =
+    spreadsheet.sheets || [];
+
+  const profileSheets =
+    sheets
+      .map(sheet => sheet.properties)
+      .filter(
+        properties =>
+          properties?.title &&
+          !SYSTEM_SHEETS.has(
+            properties.title
+          ) &&
+          !properties.title.startsWith('__')
+      );
+
+  const rows =
+    await readValues(
+      token,
+      database.id,
+      'ProfileSettings!A1:C'
+    );
+
+  const metadata =
+    new Map();
+
+  for (const row of rows.slice(1)) {
+    const tab =
+      String(row[0] || '');
+
+    const key =
+      String(row[1] || '');
+
+    const value =
+      row[2] ?? '';
+
+    if (!tab || !key) {
+      continue;
+    }
+
+    if (!metadata.has(tab)) {
+      metadata.set(
+        tab,
+        {}
+      );
+    }
+
+    metadata
+      .get(tab)[key] =
+      value;
+  }
+
+  const profiles =
+    profileSheets
+      .map(properties => {
+        const tab =
+          properties.title;
+
+        const meta =
+          metadata.get(tab) ||
+          {};
+
+        return {
+          id:
+            String(
+              meta.profileId ||
+              ''
+            ),
+
+          name:
+            String(
+              meta.profileName ||
+              tab
+            ),
+
+          color:
+            Number(
+              meta.profileColor ?? 0
+            ),
+
+          archived:
+            String(
+              meta.archived ?? 'false'
+            )
+              .trim()
+              .toLowerCase() ===
+              'true',
+
+          archivedAt:
+            meta.archivedAt
+              ? Number(
+                  meta.archivedAt
+                )
+              : null,
+
+          updatedAt:
+            Number(
+              meta.updatedAt ||
+              0
+            ),
+
+          tab,
+
+          sheetId:
+            String(
+              properties.sheetId
+            ),
+
+          url:
+            `${database.url}#gid=${properties.sheetId}`
+        };
+      })
+      .filter(
+        profile =>
+          profile.id
+      );
+
+  return {
+    ...database,
+    profiles
+  };
 }
 
 function normalizeTabName(name) {
@@ -964,215 +1077,621 @@ function normalizeTransactionRow(row) {
   };
 }
 
-async function readProfile(token, database, tabName) {
-  const safeTab = normalizeTabName(tabName);
-  const [transactionRows, settingsRows] = await readValuesBatch(token, database.id, [
-    `${quoteSheet(safeTab)}!A1:F`,
-    'ProfileSettings!A1:C'
-  ]);
-  const transactions = transactionRows.slice(1)
-    .filter(row => row.some(value => String(value ?? '').trim() !== ''))
-    .map(normalizeTransactionRow);
+async function readProfile(
+  token,
+  database,
+  tabName
+) {
+  const safeTab =
+    normalizeTabName(
+      tabName
+    );
 
-  const settings = {};
-  const allowedKeys = new Set([
-    'reconcileDate',
-    'reconcileEnabled'
-  ]);
-  
-  for (const row of settingsRows.slice(1)) {
-    if (String(row[0] || '') !== safeTab) continue;
-  
-    const key = String(row[1] || '');
-  
-    if (!allowedKeys.has(key)) continue;
-  
-    settings[key] = row[2] ?? '';
-  }
+  const [
+    transactionRows,
+    settingsRows
+  ] =
+    await readValuesBatch(
+      token,
+      database.id,
+      [
+        `${quoteSheet(safeTab)}!A1:F`,
+        'ProfileSettings!A1:C'
+      ]
+    );
 
-  return { transactions, settings };
-}
+  const transactions =
+    transactionRows
+      .slice(1)
+      .filter(
+        row =>
+          row.some(
+            value =>
+              String(
+                value ?? ''
+              ).trim() !== ''
+          )
+      )
+      .map(
+        normalizeTransactionRow
+      );
 
-async function upsertProfileSettings(token, database, tabName, settings) {
-  const range = 'ProfileSettings!A1:C';
-  const rows = await readValues(token, database.id, range);
+  const settings =
+    {};
 
-  const kept = rows.length
-    ? [rows[0]]
-    : [['Profile', 'Key', 'Value']];
+  const allowedKeys =
+    new Set([
+      'reconcileDate',
+      'reconcileEnabled',
+      'profileId',
+      'profileName',
+      'profileColor',
+      'archived',
+      'archivedAt',
+      'updatedAt'
+    ]);
 
-  // Preserve settings belonging to every OTHER profile.
-  // Theme is intentionally removed everywhere because it is device-local.
-  for (const row of rows.slice(1)) {
-    const profile =
-      String(row[0] || '');
-
-    const key =
-      String(row[1] || '');
-
-    /*
-     * Keep the permanent cloud identity mapping.
-     *
-     * Normal settings for the current profile are replaced below,
-     * but profileId must survive every synchronization.
-     */
+  for (
+    const row of settingsRows.slice(1)
+  ) {
     if (
-      profile === tabName &&
-      key !== 'profileId'
+      String(row[0] || '') !==
+      safeTab
     ) {
       continue;
     }
 
-    if (key === 'theme') {
-      continue;
-    }
-
-    kept.push(row);
-  }
-
-  const existingProfileSettings = {};
-
-  // Read the current profile's existing values before replacing them.
-  for (const row of rows.slice(1)) {
-    const profile =
-      String(row[0] || '');
-
     const key =
       String(row[1] || '');
 
-    if (profile !== tabName) {
-      continue;
-    }
-
     if (
-      key === 'theme' ||
-      key === 'profileId'
+      !allowedKeys.has(key)
     ) {
       continue;
     }
 
-    existingProfileSettings[key] =
+    settings[key] =
       row[2] ?? '';
   }
 
-  const incomingSettings = settings && typeof settings === 'object'
-    ? settings
-    : {};
-
-  /*
-   * Always write BOTH cloud-synchronized settings.
-   *
-   * reconcileDate:
-   *   Use the incoming value when supplied.
-   *   Otherwise preserve the existing cloud value.
-   *
-   * reconcileEnabled:
-   *   Use the incoming value when supplied.
-   *   Otherwise preserve the existing cloud value.
-   *   If there is no previous value, default to true.
-   *
-   * Theme is deliberately never written.
-   */
-  const reconcileDate =
-    incomingSettings.reconcileDate !== undefined
-      ? String(incomingSettings.reconcileDate ?? '')
-      : String(existingProfileSettings.reconcileDate ?? '');
-
-  const reconcileEnabled =
-    incomingSettings.reconcileEnabled !== undefined
-        ? (
-            incomingSettings.reconcileEnabled === true ||
-            String(incomingSettings.reconcileEnabled).trim().toLowerCase() === 'true'
-                ? 'true'
-                : 'false'
-        )
-        : (
-            existingProfileSettings.reconcileEnabled !== undefined &&
-            String(existingProfileSettings.reconcileEnabled).trim() !== ''
-                ? (
-                    String(existingProfileSettings.reconcileEnabled)
-                        .trim()
-                        .toLowerCase() === 'true'
-                        ? 'true'
-                        : 'false'
-                )
-                : 'true'
-        );
-
-  kept.push([
-    tabName,
-    'reconcileDate',
-    reconcileDate
-  ]);
-
-  kept.push([
-    tabName,
-    'reconcileEnabled',
-    reconcileEnabled
-  ]);
-
-  await clearValues(token, database.id, range);
-  await writeValues(token, database.id, range, kept);
+  return {
+    transactions,
+    settings
+  };
 }
 
-async function writeProfile(token, database, tabName, data) {
-  const safeTab = normalizeTabName(tabName);
-  await ensureProfileTab(token, database, safeTab);
-  const rows = [['ID', 'Date', 'Type', 'Description', 'Amount', 'Timestamp']];
-  for (const tx of Array.isArray(data?.transactions) ? data.transactions : []) {
-    if (!tx || !tx.id) continue;
-    rows.push([
-      String(tx.id),
-      String(tx.date || ''),
-      String(tx.type || ''),
-      String(tx.description || ''),
-      Number(tx.amount || 0),
-      Number(tx.timestamp || Date.now())
+async function upsertProfileSettings(
+  token,
+  database,
+  tabName,
+  settings
+) {
+  const range =
+    'ProfileSettings!A1:C';
+
+  const rows =
+    await readValues(
+      token,
+      database.id,
+      range
+    );
+
+  const incoming =
+    settings &&
+    typeof settings ===
+      'object'
+      ? settings
+      : {};
+
+  const kept =
+    rows.length
+      ? [rows[0]]
+      : [
+          [
+            'Profile',
+            'Key',
+            'Value'
+          ]
+        ];
+
+  for (
+    const row of rows.slice(1)
+  ) {
+    const profile =
+      String(row[0] || '');
+
+    if (
+      profile === tabName
+    ) {
+      continue;
+    }
+
+    kept.push([
+      row[0] || '',
+      row[1] || '',
+      row[2] ?? ''
     ]);
   }
-  await clearValues(token, database.id, `${quoteSheet(safeTab)}!A1:F`);
-  await writeValues(token, database.id, `${quoteSheet(safeTab)}!A1:F${rows.length}`, rows);
-  await upsertProfileSettings(token, database, safeTab, data?.settings || {});
-  return { status: 'success' };
+
+  const profileId =
+    String(
+      incoming.profileId ||
+      ''
+    );
+
+  const profileName =
+    String(
+      incoming.profileName ||
+      tabName
+    );
+
+  const profileColor =
+    String(
+      incoming.profileColor ??
+      0
+    );
+
+  const archived =
+    incoming.archived === true ||
+    String(
+      incoming.archived
+    ).trim().toLowerCase() ===
+      'true'
+      ? 'true'
+      : 'false';
+
+  const archivedAt =
+    incoming.archivedAt
+      ? String(
+          Number(
+            incoming.archivedAt
+          )
+        )
+      : '';
+
+  const updatedAt =
+    String(
+      Number(
+        incoming.updatedAt ||
+        Date.now()
+      )
+    );
+
+  const reconcileDate =
+    incoming.reconcileDate !==
+      undefined
+      ? String(
+          incoming.reconcileDate ??
+          ''
+        )
+      : '';
+
+  const reconcileEnabled =
+    incoming.reconcileEnabled ===
+      true ||
+    String(
+      incoming.reconcileEnabled
+    )
+      .trim()
+      .toLowerCase() ===
+      'true'
+      ? 'true'
+      : 'false';
+
+  const values = [
+    [
+      'profileId',
+      profileId
+    ],
+    [
+      'profileName',
+      profileName
+    ],
+    [
+      'profileColor',
+      profileColor
+    ],
+    [
+      'archived',
+      archived
+    ],
+    [
+      'archivedAt',
+      archivedAt
+    ],
+    [
+      'updatedAt',
+      updatedAt
+    ],
+    [
+      'reconcileDate',
+      reconcileDate
+    ],
+    [
+      'reconcileEnabled',
+      reconcileEnabled
+    ]
+  ];
+
+  for (
+    const [
+      key,
+      value
+    ] of values
+  ) {
+    kept.push([
+      tabName,
+      key,
+      value
+    ]);
+  }
+
+  await clearValues(
+    token,
+    database.id,
+    range
+  );
+
+  await writeValues(
+    token,
+    database.id,
+    range,
+    kept
+  );
 }
 
-async function renameProfile(token, database, oldTab, newName) {
-  const spreadsheet = await getSpreadsheet(token, database.id);
-  const source = spreadsheet.sheets?.find(s => s.properties?.title === oldTab);
-  if (!source) throw new Error(`No such profile tab: ${oldTab}`);
-  const safeName = normalizeTabName(newName);
-  const conflict = spreadsheet.sheets?.find(s => s.properties?.title === safeName && s.properties?.sheetId !== source.properties.sheetId);
-  if (conflict) throw new Error(`A profile named "${safeName}" already exists.`);
+async function writeProfile(
+  token,
+  database,
+  tabName,
+  data,
+  profileId = ''
+) {
+  const safeTab =
+    normalizeTabName(
+      tabName
+    );
 
-  await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {
-    token,
-    method: 'POST',
-    body: { requests: [{ updateSheetProperties: {
-      properties: { sheetId: source.properties.sheetId, title: safeName },
-      fields: 'title'
-    }}] }
-  });
+  const resolvedProfile =
+    await ensureProfileTab(
+      token,
+      database,
+      safeTab,
+      profileId,
+      safeTab
+    );
 
-  const rows = await readValues(token, database.id, 'ProfileSettings!A1:C');
-  const rewritten = rows.length ? [rows[0]] : [['Profile', 'Key', 'Value']];
-  for (const row of rows.slice(1)) {
-    rewritten.push([String(row[0] || '') === oldTab ? safeName : row[0], row[1] || '', row[2] || '']);
+  const resolvedTab =
+    resolvedProfile.tabName;
+
+  const rows = [
+    [
+      'ID',
+      'Date',
+      'Type',
+      'Description',
+      'Amount',
+      'Timestamp'
+    ]
+  ];
+
+  for (
+    const tx of Array.isArray(
+      data?.transactions
+    )
+      ? data.transactions
+      : []
+  ) {
+    if (
+      !tx ||
+      !tx.id
+    ) {
+      continue;
+    }
+
+    rows.push([
+      String(
+        tx.id
+      ),
+
+      String(
+        tx.date || ''
+      ),
+
+      String(
+        tx.type || ''
+      ),
+
+      String(
+        tx.description || ''
+      ),
+
+      Number(
+        tx.amount || 0
+      ),
+
+      Number(
+        tx.timestamp ||
+        Date.now()
+      )
+    ]);
   }
-  await clearValues(token, database.id, 'ProfileSettings!A1:C');
-  await writeValues(token, database.id, 'ProfileSettings!A1:C', rewritten);
 
-  const renames = await readValues(token, database.id, 'Renames!A1:B');
-  if (!renames.length) renames.push(['Old', 'New']);
-  renames.push([oldTab, safeName]);
-  await clearValues(token, database.id, 'Renames!A1:B');
-  await writeValues(token, database.id, 'Renames!A1:B', renames);
+  await clearValues(
+    token,
+    database.id,
+    `${quoteSheet(resolvedTab)}!A1:F`
+  );
+
+  await writeValues(
+    token,
+    database.id,
+    `${quoteSheet(resolvedTab)}!A1:F${rows.length}`,
+    rows
+  );
+
+  await upsertProfileSettings(
+    token,
+    database,
+    resolvedTab,
+    {
+      ...(data?.settings || {}),
+      profileId
+    }
+  );
 
   return {
-    status: 'success',
-    tabName: safeName,
-    sheetId: String(source.properties.sheetId),
-    url: `${database.url}#gid=${source.properties.sheetId}`,
-    renamedFrom: oldTab
+    status:
+      'success',
+
+    tabName:
+      resolvedTab,
+
+    sheetId:
+      resolvedProfile.sheetId,
+
+    url:
+      resolvedProfile.url
+  };
+}
+
+async function renameProfile(
+  token,
+  database,
+  oldTab,
+  newName,
+  profileId = ''
+) {
+  const spreadsheet =
+    await getSpreadsheet(
+      token,
+      database.id
+    );
+
+  const source =
+    spreadsheet.sheets?.find(
+      sheet =>
+        sheet.properties?.title ===
+        oldTab
+    );
+
+  if (!source) {
+    throw new Error(
+      `No such profile tab: ${oldTab}`
+    );
+  }
+
+  const safeName =
+    normalizeTabName(
+      newName
+    );
+
+  const conflict =
+    spreadsheet.sheets?.find(
+      sheet =>
+        sheet.properties?.title ===
+          safeName &&
+        sheet.properties?.sheetId !==
+          source.properties.sheetId
+    );
+
+  if (conflict) {
+    throw new Error(
+      `A profile named "${safeName}" already exists.`
+    );
+  }
+
+  await googleRequest(
+    `${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`,
+    {
+      token,
+
+      method:
+        'POST',
+
+      body: {
+        requests: [
+          {
+            updateSheetProperties: {
+              properties: {
+                sheetId:
+                  source.properties
+                    .sheetId,
+
+                title:
+                  safeName
+              },
+
+              fields:
+                'title'
+            }
+          }
+        ]
+      }
+    }
+  );
+
+  const rows =
+    await readValues(
+      token,
+      database.id,
+      'ProfileSettings!A1:C'
+    );
+
+  const rewritten =
+    rows.length
+      ? [rows[0]]
+      : [
+          [
+            'Profile',
+            'Key',
+            'Value'
+          ]
+        ];
+
+  let hasProfileId =
+    false;
+
+  let hasProfileName =
+    false;
+
+  for (
+    const row of rows.slice(1)
+  ) {
+    const rowTab =
+      String(row[0] || '');
+
+    const key =
+      String(row[1] || '');
+
+    const value =
+      row[2] ?? '';
+
+    const nextTab =
+      rowTab === oldTab
+        ? safeName
+        : rowTab;
+
+    if (
+      nextTab === safeName &&
+      key === 'profileId' &&
+      String(value) ===
+        String(profileId)
+    ) {
+      hasProfileId =
+        true;
+    }
+
+    if (
+      nextTab === safeName &&
+      key === 'profileName'
+    ) {
+      hasProfileName =
+        true;
+
+      rewritten.push([
+        nextTab,
+        key,
+        safeName
+      ]);
+
+      continue;
+    }
+
+    rewritten.push([
+      nextTab,
+      key,
+      value
+    ]);
+  }
+
+  if (
+    profileId &&
+    !hasProfileId
+  ) {
+    rewritten.push([
+      safeName,
+      'profileId',
+      String(profileId)
+    ]);
+  }
+
+  if (!hasProfileName) {
+    rewritten.push([
+      safeName,
+      'profileName',
+      safeName
+    ]);
+  }
+
+  rewritten.push([
+    safeName,
+    'updatedAt',
+    String(Date.now())
+  ]);
+
+  await clearValues(
+    token,
+    database.id,
+    'ProfileSettings!A1:C'
+  );
+
+  await writeValues(
+    token,
+    database.id,
+    'ProfileSettings!A1:C',
+    rewritten
+  );
+
+  const renames =
+    await readValues(
+      token,
+      database.id,
+      'Renames!A1:B'
+    );
+
+  if (!renames.length) {
+    renames.push([
+      'Old',
+      'New'
+    ]);
+  }
+
+  renames.push([
+    oldTab,
+    safeName
+  ]);
+
+  await clearValues(
+    token,
+    database.id,
+    'Renames!A1:B'
+  );
+
+  await writeValues(
+    token,
+    database.id,
+    'Renames!A1:B',
+    renames
+  );
+
+  return {
+    status:
+      'success',
+
+    tabName:
+      safeName,
+
+    sheetId:
+      String(
+        source.properties.sheetId
+      ),
+
+    url:
+      `${database.url}#gid=${source.properties.sheetId}`,
+
+    renamedFrom:
+      oldTab
   };
 }
 
@@ -1336,16 +1855,106 @@ async function handle(request) {
   }
 
   if (action === 'write') {
-    const tab = body.tab || url.searchParams.get('tab') || body.data?.tab || 'Personal';
-    const result = await writeProfile(token, database, tab, body.data || {});
-    return finish(json({ ...result, sheetId: database.id, url: database.url, name: database.name }), request, session);
+    const tab =
+      body.tab ||
+      url.searchParams.get('tab') ||
+      body.data?.tab ||
+      'Personal';
+
+    const profileId =
+      body.profileId ||
+      url.searchParams.get(
+        'profileId'
+      ) ||
+      '';
+
+    const result =
+      await writeProfile(
+        token,
+        database,
+        tab,
+        body.data || {},
+        profileId
+      );
+
+    return finish(
+      json({
+        ...result,
+
+        sheetId:
+          result.sheetId ||
+          database.id,
+
+        url:
+          result.url ||
+          database.url,
+
+        databaseUrl:
+          database.url,
+
+        name:
+          database.name
+      }),
+      request,
+      session
+    );
   }
 
   if (action === 'rename') {
-    const oldTab = body.tab || url.searchParams.get('tab') || '';
-    const newName = body.name || url.searchParams.get('name') || '';
-    if (!oldTab || !newName) return finish(json({ status: 'error', message: 'Both tab and name are required.' }, 400), request, session);
-    return finish(json(await renameProfile(token, database, oldTab, newName)), request, session);
+    const oldTab =
+      body.tab ||
+      url.searchParams.get(
+        'tab'
+      ) ||
+      '';
+
+    const newName =
+      body.name ||
+      url.searchParams.get(
+        'name'
+      ) ||
+      '';
+
+    const profileId =
+      body.profileId ||
+      url.searchParams.get(
+        'profileId'
+      ) ||
+      '';
+
+    if (
+      !oldTab ||
+      !newName
+    ) {
+      return finish(
+        json(
+          {
+            status:
+              'error',
+
+            message:
+              'Both tab and name are required.'
+          },
+          400
+        ),
+        request,
+        session
+      );
+    }
+
+    return finish(
+      json(
+        await renameProfile(
+          token,
+          database,
+          oldTab,
+          newName,
+          profileId
+        )
+      ),
+      request,
+      session
+    );
   }
 
   if (action === 'delete') {
