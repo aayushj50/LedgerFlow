@@ -6748,43 +6748,192 @@ function archiveProfile(
         }
         
         function deleteProfile(profile) {
-            const profiles = getProfiles();
-            if (profiles.length <= 1) {
-                showModal('error', 'Cannot Delete', 'At least one profile must remain. Create a new profile first.');
+            const profiles =
+                getProfiles();
+        
+            if (
+                profiles.length <= 1
+            ) {
+                showModal(
+                    'error',
+                    'Cannot Delete',
+                    'At least one profile must remain. Create a new profile first.'
+                );
+        
                 return;
             }
-            // Best-effort cloud delete before removing local data. Tabs in
-            // the master sheet are hard-deleted; legacy v2 sheets are moved
-            // to Drive trash.
-            const blob = loadProfileData(profile.id);
-            const cloudDesc = blob.tabName ? 'and its tab in your master sheet' : (blob.sheetId ? 'and its legacy cloud sheet' : '');
-            showModal('confirm', 'Delete Profile', 'Delete "' + profile.name + '" and its local data' + (cloudDesc ? ' ' + cloudDesc : '') + '? This cannot be undone.', 'Delete', async () => {
-                try {
-                    if (blob.tabName && getMasterUrl()) {
-                        if (window.ledgerFlowApiRequest) {
-                            await window.ledgerFlowApiRequest('delete', { method: 'POST', body: { tab: blob.tabName } });
+        
+            const blob =
+                loadProfileData(
+                    profile.id
+                );
+        
+            showModal(
+                'confirm',
+                'Delete Profile',
+                `Delete "${profile.name}" and permanently delete its data from Google Sheets as well? This cannot be undone.`,
+                'Delete',
+                async () => {
+                    try {
+                        /*
+                         * Always resolve the current cloud tab before deleting.
+                         *
+                         * This is important for renamed profiles because the stored
+                         * local tabName may be outdated or missing.
+                         */
+                        let cloudTab =
+                            blob.tabName ||
+                            '';
+        
+                        if (
+                            !cloudTab &&
+                            typeof window.resolveSyncTarget ===
+                            'function'
+                        ) {
+                            const target =
+                                await window.resolveSyncTarget(
+                                    profile
+                                );
+        
+                            cloudTab =
+                                target?.tab ||
+                                target?.tabName ||
+                                '';
                         }
-                    } else if (blob.sheetId && getMasterUrl()) {
-                        if (window.ledgerFlowApiRequest) {
-                            await window.ledgerFlowApiRequest('delete', { method: 'POST', body: { sheetId: blob.sheetId } });
+        
+                        /*
+                         * Final fallback: provision/resolve the profile tab from its
+                         * stable profile ID.
+                         */
+                        if (
+                            !cloudTab &&
+                            typeof window.provisionProfileTab ===
+                            'function'
+                        ) {
+                            cloudTab =
+                                await window.provisionProfileTab(
+                                    profile.id
+                                );
                         }
+        
+                        if (
+                            cloudTab &&
+                            typeof window.apiRequest ===
+                            'function'
+                        ) {
+                            await window.apiRequest(
+                                'delete',
+                                {
+                                    method:
+                                        'POST',
+        
+                                    body: {
+                                        tab:
+                                            cloudTab
+                                    }
+                                }
+                            );
+                        } else if (
+                            cloudTab &&
+                            typeof window.ledgerFlowApiRequest ===
+                            'function'
+                        ) {
+                            await window.ledgerFlowApiRequest(
+                                'delete',
+                                {
+                                    method:
+                                        'POST',
+        
+                                    body: {
+                                        tab:
+                                            cloudTab
+                                    }
+                                }
+                            );
+                        } else if (
+                            getMasterUrl()
+                        ) {
+                            /*
+                             * Do not delete the local profile when its cloud tab could
+                             * not be identified. This prevents orphaned cloud profiles.
+                             */
+                            throw new Error(
+                                'The Google Sheets profile tab could not be identified.'
+                            );
+                        }
+        
+                        /*
+                         * Cloud deletion succeeded. Only now remove the profile
+                         * locally.
+                         */
+                        markProfileDeleted(
+                            profile.name
+                        );
+        
+                        const remaining =
+                            getProfiles().filter(
+                                item =>
+                                    item.id !==
+                                    profile.id
+                            );
+        
+                        localStorage.removeItem(
+                            profileStorageKey(
+                                profile.id
+                            )
+                        );
+        
+                        saveProfiles(
+                            remaining
+                        );
+        
+                        if (
+                            state.activeProfileId ===
+                            profile.id
+                        ) {
+                            state.activeProfileId =
+                                remaining[0].id;
+        
+                            localStorage.setItem(
+                                'lf_active_profile',
+                                state.activeProfileId
+                            );
+        
+                            loadActiveProfileIntoState();
+        
+                            buildCalendarSelectors();
+        
+                            renderApp();
+        
+                            switchTab(
+                                'dashboard'
+                            );
+                        }
+        
+                        renderProfileManager();
+        
+                        renderProfileSwitcher();
+        
+                        showModal(
+                            'success',
+                            'Profile Deleted',
+                            `"${profile.name}" and its Google Sheets profile data were permanently deleted.`
+                        );
+                    } catch (error) {
+                        console.error(
+                            'Cloud profile deletion failed:',
+                            error
+                        );
+        
+                        showModal(
+                            'error',
+                            'Profile Not Deleted',
+                            error?.message ||
+                                'The profile could not be deleted from Google Sheets, so it was not removed locally.'
+                        );
                     }
-                } catch (err) { console.warn('Cloud delete failed:', err); }
-                markProfileDeleted(profile.name);
-                const remaining = getProfiles().filter(p => p.id !== profile.id);
-                localStorage.removeItem(profileStorageKey(profile.id));
-                saveProfiles(remaining);
-                if (state.activeProfileId === profile.id) {
-                    state.activeProfileId = remaining[0].id;
-                    localStorage.setItem('lf_active_profile', state.activeProfileId);
-                    loadActiveProfileIntoState();
-                    buildCalendarSelectors();
-                    renderApp();
-                    switchTab('dashboard');
                 }
-                renderProfileManager();
-                renderProfileSwitcher();
-            });
+            );
         }
 
         // ==========================================================
