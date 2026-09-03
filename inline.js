@@ -1595,13 +1595,66 @@
             // profile — align its name + tab and keep its data.
             for (const cp of cloudProfiles) {
                 if (!cp || !cp.name || !cp.renamedFrom) continue;
-                const oldKey = String(cp.renamedFrom).toLowerCase();
-                const local = localByTab.get(oldKey);
+
+                const oldKey =
+                    String(
+                        cp.renamedFrom
+                    ).toLowerCase();
+
+                const local =
+                    localByTab.get(
+                        oldKey
+                    );
+
                 if (!local) continue;
-                const blob = blobs.get(local.id);
-                blob.tabName = cp.tab || cp.name;
-                blob.sheetUrl = cp.url || blob.sheetUrl || '';
-                saveProfileData(local.id, blob);
+
+                /*
+                 * Preserve archive information from the cloud when a profile
+                 * is adopted after being renamed on another device.
+                 */
+                if (
+                    Object.prototype.hasOwnProperty.call(
+                        cp,
+                        'archived'
+                    )
+                ) {
+                    local.archived =
+                        cp.archived ===
+                        true;
+
+                    local.archivedAt =
+                        cp.archivedAt
+                            ? Number(
+                                cp.archivedAt
+                            )
+                            : null;
+
+                    local.updatedAt =
+                        Number(
+                            cp.updatedAt ||
+                            local.updatedAt ||
+                            Date.now()
+                        );
+                }
+
+                const blob =
+                    blobs.get(
+                        local.id
+                    );
+
+                blob.tabName =
+                    cp.tab ||
+                    cp.name;
+
+                blob.sheetUrl =
+                    cp.url ||
+                    blob.sheetUrl ||
+                    '';
+
+                saveProfileData(
+                    local.id,
+                    blob
+                );
                 // If the ACTIVE profile was renamed on another device, refresh
                 // the in-memory target too so this sync reads the NEW tab.
                 if (local.id === state.activeProfileId) {
@@ -1630,15 +1683,85 @@
                 if (coveredOld.has(lower)) continue; // adopted via a rename above
                 const existing = localByName.get(lower);
                 if (existing) {
-                    const blob = blobs.get(existing.id);
-                    if (!blob.tabName) {
-                        blob.tabName = cp.tab || cp.name;
-                        blob.sheetUrl = cp.url || blob.sheetUrl || '';
-                        saveProfileData(existing.id, blob);
-                        localTabs.add((cp.tab || cp.name).toLowerCase());
-                        localByTab.set((cp.tab || cp.name).toLowerCase(), existing);
+                    /*
+                     * Google Sheets is authoritative for archive state.
+                     *
+                     * This prevents an archived profile from becoming active
+                     * when the same profile is discovered on another device.
+                     */
+                    if (
+                        Object.prototype.hasOwnProperty.call(
+                            cp,
+                            'archived'
+                        )
+                    ) {
+                        existing.archived =
+                            cp.archived ===
+                            true;
+
+                        existing.archivedAt =
+                            cp.archivedAt
+                                ? Number(
+                                    cp.archivedAt
+                                )
+                                : null;
+
+                        existing.updatedAt =
+                            Number(
+                                cp.updatedAt ||
+                                existing.updatedAt ||
+                                Date.now()
+                            );
+                    }
+
+                    const blob =
+                        blobs.get(
+                            existing.id
+                        );
+
+                    if (
+                        !blob.tabName
+                    ) {
+                        blob.tabName =
+                            cp.tab ||
+                            cp.name;
+
+                        blob.sheetUrl =
+                            cp.url ||
+                            blob.sheetUrl ||
+                            '';
+
+                        saveProfileData(
+                            existing.id,
+                            blob
+                        );
+
+                        localTabs.add(
+                            (
+                                cp.tab ||
+                                cp.name
+                            ).toLowerCase()
+                        );
+
+                        localByTab.set(
+                            (
+                                cp.tab ||
+                                cp.name
+                            ).toLowerCase(),
+                            existing
+                        );
+
                         linked++;
                     }
+
+                    /*
+                     * Save archive-state changes even when the tab was already
+                     * linked locally.
+                     */
+                    saveProfiles(
+                        profiles
+                    );
+
                     continue;
                 }
                 if (localTabs.has((cp.tab || cp.name).toLowerCase())) continue; // a profile already owns this tab
@@ -1654,9 +1777,45 @@
                 const id = crypto.randomUUID();
                 profiles.push({
                     id,
-                    name: cp.name.slice(0, 40),
-                    color: (profiles.length + added) % PROFILE_COLORS.length,
-                    createdAt: Date.now()
+                    name:
+                        cp.name.slice(
+                            0,
+                            40
+                        ),
+
+                    color:
+                        Number(
+                            cp.color ??
+                            (
+                                profiles.length +
+                                added
+                            ) %
+                            PROFILE_COLORS.length
+                        ),
+
+                    createdAt:
+                        Date.now(),
+
+                    /*
+                     * Preserve archive state when a profile is first
+                     * discovered on another device.
+                     */
+                    archived:
+                        cp.archived ===
+                        true,
+
+                    archivedAt:
+                        cp.archivedAt
+                            ? Number(
+                                cp.archivedAt
+                            )
+                            : null,
+
+                    updatedAt:
+                        Number(
+                            cp.updatedAt ||
+                            Date.now()
+                        )
                 });
                 saveProfileData(
                     id,
