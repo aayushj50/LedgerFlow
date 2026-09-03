@@ -104,89 +104,53 @@
   }
 
 async function refreshAccountFromServer() {
-    const controller =
-      new AbortController();
-
-    const timeout =
-      setTimeout(
-        () => {
-          controller.abort();
-        },
-        10000
-      );
-
     try {
-      const response =
-        await originalFetch(
-          `${API_PATH}?action=session`,
-          {
-            method:
-              'GET',
-
-            credentials:
-              'same-origin',
-
-            cache:
-              'no-store',
-
-            headers: {
-              Accept:
-                'application/json'
-            },
-
-            signal:
-              controller.signal
-          }
+        const response = await originalFetch(
+            `${API_PATH}?action=session`,
+            {
+                method: 'GET',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: {
+                    Accept: 'application/json'
+                }
+            }
         );
 
-      if (!response.ok) {
-        return false;
-      }
+        if (!response.ok) {
+            return false;
+        }
 
-      const result =
-        await response
-          .json()
-          .catch(
-            () => ({})
-          );
+        const result = await response
+            .json()
+            .catch(() => ({}));
 
-      if (
-        !result?.user?.sub ||
-        !result?.user?.email
-      ) {
-        return false;
-      }
+        if (
+            !result?.user?.sub ||
+            !result?.user?.email
+        ) {
+            return false;
+        }
 
-      saveAccount(
-        result.user
-      );
+        saveAccount(result.user);
 
-      populateAccountUI();
+        populateAccountUI();
 
-      localStorage.setItem(
-        'lf_master_url',
-        API_PATH
-      );
+        localStorage.setItem(
+            'lf_master_url',
+            API_PATH
+        );
 
-      return true;
+        return true;
     } catch (error) {
-      if (
-        error?.name !==
-        'AbortError'
-      ) {
         console.warn(
-          'Google session refresh failed:',
-          error
+            'Google session refresh failed:',
+            error
         );
-      }
 
-      return false;
-    } finally {
-      clearTimeout(
-        timeout
-      );
+        return false;
     }
-  }
+}
 
   async function requestAuthorizationCode() {
     await waitForGoogleIdentity();
@@ -276,220 +240,174 @@ async function refreshAccountFromServer() {
     saveAccount(null); clearLocalWorkspace(); window.location.reload();
   }
 
-async function apiRequest(action, options = {}, retry = true) {
-  if (!(await ensureGoogleSession())) {
-    throw new Error(
-      'Google authorization is not currently available.'
-    );
-  }
+async function apiRequest(
+    action,
+    options = {},
+    retry = true
+) {
+    if (!(await ensureGoogleSession())) {
+        throw new Error(
+            'Google authorization is not currently available.'
+        );
+    }
 
-  const {
-    method = 'GET',
-    query = {},
-    body,
-    timeoutMs = 25000
-  } = options;
+    const {
+        method = 'GET',
+        query = {},
+        body
+    } = options;
 
-  const params =
-    new URLSearchParams({
-      action
+    const params = new URLSearchParams({
+        action
     });
 
-  const mergedQuery =
-    {
-      ...query
+    const mergedQuery = {
+        ...query
     };
 
-  if (
-    action !== 'bootstrap' &&
-    !mergedQuery.databaseId
-  ) {
-    const databaseId =
-      localStorage.getItem(
-        'lf_database_id'
-      ) || '';
-
-    if (databaseId) {
-      mergedQuery.databaseId =
-        databaseId;
-    }
-  }
-
-  for (
-    const [key, value]
-    of Object.entries(
-      mergedQuery
-    )
-  ) {
     if (
-      value !== undefined &&
-      value !== null &&
-      value !== ''
+        action !== 'bootstrap' &&
+        !mergedQuery.databaseId
     ) {
-      params.set(
-        key,
-        String(value)
-      );
+        const databaseId =
+            localStorage.getItem(
+                'lf_database_id'
+            ) || '';
+
+        if (databaseId) {
+            mergedQuery.databaseId =
+                databaseId;
+        }
     }
-  }
 
-  const headers =
-    new Headers(
-      options.headers || {}
+    for (
+        const [key, value]
+        of Object.entries(mergedQuery)
+    ) {
+        if (
+            value !== undefined &&
+            value !== null &&
+            value !== ''
+        ) {
+            params.set(
+                key,
+                String(value)
+            );
+        }
+    }
+
+    const headers = new Headers(
+        options.headers || {}
     );
 
-  headers.set(
-    'Accept',
-    'application/json'
-  );
-
-  const controller =
-    new AbortController();
-
-  const timeout =
-    setTimeout(
-      () => {
-        controller.abort();
-      },
-      Math.max(
-        5000,
-        Number(timeoutMs) || 25000
-      )
-    );
-
-  const requestInit = {
-    method,
-    headers,
-    cache: 'no-store',
-    credentials: 'same-origin',
-    signal: controller.signal
-  };
-
-  if (
-    body !== undefined
-  ) {
     headers.set(
-      'Content-Type',
-      'application/json'
+        'Accept',
+        'application/json'
     );
 
-    requestInit.body =
-      JSON.stringify(
-        body
-      );
-  }
+    const requestInit = {
+        method,
+        headers,
+        cache: 'no-store',
+        credentials: 'same-origin'
+    };
 
-  let response;
+    if (body !== undefined) {
+        headers.set(
+            'Content-Type',
+            'application/json'
+        );
 
-  try {
-    response =
-      await originalFetch(
-        `${API_PATH}?${params.toString()}`,
-        requestInit
-      );
-  } catch (error) {
+        requestInit.body =
+            JSON.stringify(body);
+    }
+
+    const response =
+        await originalFetch(
+            `${API_PATH}?${params.toString()}`,
+            requestInit
+        );
+
+    const text =
+        await response.text();
+
+    let payload;
+
+    try {
+        payload =
+            text
+                ? JSON.parse(text)
+                : {};
+    } catch (_) {
+        throw new Error(
+            `LedgerFlow cloud returned an invalid response (${response.status}).`
+        );
+    }
+
     if (
-      error?.name ===
-      'AbortError'
+        response.status === 401 &&
+        retry
     ) {
-      throw new Error(
-        `Cloud request timed out while performing "${action}".`
-      );
+        const restored =
+            await ensureGoogleSession({
+                allowInteractive: false
+            });
+
+        if (restored) {
+            return apiRequest(
+                action,
+                options,
+                false
+            );
+        }
+
+        updateStatus(
+            'offline',
+            getAccount()
+                ? 'Using cached data'
+                : 'Offline'
+        );
+
+        const authError =
+            new Error(
+                payload?.message ||
+                'Google authorization expired.'
+            );
+
+        authError.status = 401;
+
+        throw authError;
     }
 
-    throw error;
-  } finally {
-    clearTimeout(
-      timeout
-    );
-  }
+    if (response.status === 401) {
+        const authError =
+            new Error(
+                payload?.message ||
+                'Google authorization expired.'
+            );
 
-  const text =
-    await response.text();
+        authError.status = 401;
 
-  let payload;
-
-  try {
-    payload =
-      text
-        ? JSON.parse(text)
-        : {};
-  } catch (_) {
-    throw new Error(
-      `LedgerFlow cloud returned an invalid response (${response.status}).`
-    );
-  }
-
-  if (
-    response.status === 401 &&
-    retry
-  ) {
-    const restored =
-      await ensureGoogleSession({
-        allowInteractive:
-          false
-      });
-
-    if (restored) {
-      return apiRequest(
-        action,
-        options,
-        false
-      );
+        throw authError;
     }
 
-    updateStatus(
-      'offline',
-      getAccount()
-        ? 'Using cached data'
-        : 'Offline'
-    );
+    if (
+        !response.ok ||
+        payload?.status === 'error'
+    ) {
+        const error =
+            new Error(
+                payload?.message ||
+                `LedgerFlow cloud request failed (${response.status}).`
+            );
 
-    const authError =
-      new Error(
-        payload?.message ||
-        'Google authorization expired.'
-      );
+        error.status =
+            response.status;
 
-    authError.status =
-      401;
+        throw error;
+    }
 
-    throw authError;
-  }
-
-  if (
-    response.status === 401
-  ) {
-    const authError =
-      new Error(
-        payload?.message ||
-        'Google authorization expired.'
-      );
-
-    authError.status =
-      401;
-
-    throw authError;
-  }
-
-  if (
-    !response.ok ||
-    payload?.status ===
-      'error'
-  ) {
-    const error =
-      new Error(
-        payload?.message ||
-        `LedgerFlow cloud request failed (${response.status}).`
-      );
-
-    error.status =
-      response.status;
-
-    throw error;
-  }
-
-  return payload;
+    return payload;
 }
 
   async function provisionProfileTab(profileId) {
