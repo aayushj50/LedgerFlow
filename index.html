@@ -3200,28 +3200,130 @@
         // refresh in-memory state when provisioning the active profile.
         async function provisionProfileTab(profileId) {
             const masterUrl = getMasterUrl();
-            if (!masterUrl) return null;
-            const profile = profileId ? getProfiles().find(p => p.id === profileId) : getActiveProfile();
-            const profileName = (profile && profile.name) || 'LedgerFlow';
+
+            if (!masterUrl) {
+                return null;
+            }
+
+            const resolvedProfileId =
+                profileId ||
+                state.activeProfileId;
+
+            const profile =
+                resolvedProfileId
+                    ? getProfiles().find(
+                        p =>
+                            p.id ===
+                            resolvedProfileId
+                    )
+                    : getActiveProfile();
+
+            if (
+                !profile ||
+                !resolvedProfileId
+            ) {
+                return null;
+            }
+
+            const profileName =
+                (
+                    profile.name ||
+                    'LedgerFlow'
+                ).slice(0, 40);
+
+            const existingBlob =
+                loadProfileData(
+                    resolvedProfileId
+                );
+
+            const existingTab =
+                existingBlob.tabName ||
+                '';
+
             try {
-                const response = await fetch(`${masterUrl}?action=provision&name=${encodeURIComponent(profileName)}&uid=${getUserId()}${authQuery()}`);
-                const result = await safeParseJSON(response);
-                if (handleAuthFailure(result)) return null;
-                if (!result || result.status !== 'success' || !result.tabName) throw new Error(result?.message || 'Tab provisioning failed.');
-                const blobId = profileId || state.activeProfileId;
-                const blob = loadProfileData(blobId);
-                blob.tabName = result.tabName;
-                blob.sheetId = '';
-                blob.sheetUrl = result.url || '';
-                saveProfileData(blobId, blob);
-                if (!profileId) {
-                    state.tabName = blob.tabName;
-                    state.sheetUrl = blob.sheetUrl;
-                    state.sheetId = '';
+                const params =
+                    new URLSearchParams({
+                        action: 'provision',
+                        name: profileName,
+                        profileId:
+                            resolvedProfileId,
+                        existingTab,
+                        uid:
+                            getUserId()
+                    });
+
+                const auth =
+                    authQuery();
+
+                const response =
+                    await fetch(
+                        `${masterUrl}?${params.toString()}${auth}`
+                    );
+
+                const result =
+                    await safeParseJSON(
+                        response
+                    );
+
+                if (
+                    handleAuthFailure(
+                        result
+                    )
+                ) {
+                    return null;
                 }
+
+                if (
+                    !result ||
+                    result.status !==
+                        'success' ||
+                    !result.tabName
+                ) {
+                    throw new Error(
+                        result?.message ||
+                        'Tab provisioning failed.'
+                    );
+                }
+
+                const blob =
+                    loadProfileData(
+                        resolvedProfileId
+                    );
+
+                blob.tabName =
+                    result.tabName;
+
+                blob.sheetId = '';
+
+                blob.sheetUrl =
+                    result.url || '';
+
+                saveProfileData(
+                    resolvedProfileId,
+                    blob
+                );
+
+                if (
+                    resolvedProfileId ===
+                    state.activeProfileId
+                ) {
+                    state.tabName =
+                        blob.tabName;
+
+                    state.sheetUrl =
+                        blob.sheetUrl;
+
+                    state.sheetId =
+                        '';
+                }
+
                 return blob.tabName;
             } catch (err) {
-                console.warn('Tab provisioning failed:', err);
+                console.warn(
+                    'Tab provisioning failed:',
+                    err
+                );
+
                 return null;
             }
         }
@@ -3283,21 +3385,49 @@
         // sweep the REMAINING profiles to avoid double-syncing).
         // ----------------------------------------------------------
         async function syncProfile(profile) {
-            const masterUrl = getMasterUrl();
-            if (!masterUrl) return { id: profile.id, name: profile.name, synced: false, reason: 'no-url' };
-            const blob = loadProfileData(profile.id);
-            let tab = blob.tabName || '';
-            let sheet = blob.sheetId || '';
+            const masterUrl =
+                getMasterUrl();
 
-            // No tab/sheetId yet → provision this profile's tab on demand.
-            if (!tab && !sheet) {
-                const provisioned = await provisionProfileTab(profile.id);
-                if (!provisioned) return { id: profile.id, name: profile.name, synced: false, reason: 'provision' };
-                const refreshed = loadProfileData(profile.id);
-                blob.tabName = refreshed.tabName;
-                blob.sheetUrl = refreshed.sheetUrl;
-                tab = refreshed.tabName;
+            if (!masterUrl) {
+                return {
+                    id: profile.id,
+                    name: profile.name,
+                    synced: false,
+                    reason: 'no-url'
+                };
             }
+
+            /*
+             * Always resolve the profile's tab through its permanent ID.
+             *
+             * A profile name can change and an old name can later be reused
+             * by another profile, so tab ownership must never depend only
+             * on the profile name.
+             */
+            const provisioned =
+                await provisionProfileTab(
+                    profile.id
+                );
+
+            if (!provisioned) {
+                return {
+                    id: profile.id,
+                    name: profile.name,
+                    synced: false,
+                    reason: 'provision'
+                };
+            }
+
+            const blob =
+                loadProfileData(
+                    profile.id
+                );
+
+            let tab =
+                blob.tabName || '';
+
+            let sheet =
+                blob.sheetId || '';
 
             try {
                 const readUrl = tab
