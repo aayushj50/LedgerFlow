@@ -689,39 +689,182 @@
             const monthYearFilter = document.getElementById('month-year-filter');
             const dateRangeFilter = document.getElementById('date-range-filter');
 
+            const isCurrentlyAllTime =
+                filterMonth &&
+                filterMonth.value === 'all';
+
             // Show month/year filter, hide date range
-            if (monthYearFilter) monthYearFilter.classList.remove('hidden');
-            if (dateRangeFilter) dateRangeFilter.classList.add('hidden');
+            if (monthYearFilter) {
+                monthYearFilter.classList.remove('hidden');
+            }
+
+            if (dateRangeFilter) {
+                dateRangeFilter.classList.add('hidden');
+            }
 
             // Reset filter mode button text
-            const filterModeText = document.getElementById('filter-mode-text');
-            if (filterModeText) filterModeText.innerText = 'Date Range';
+            const filterModeText =
+                document.getElementById('filter-mode-text');
 
-            // Set to all time
-            if (filterMonth) filterMonth.value = 'all';
-            if (filterYear) filterYear.value = '';
+            if (filterModeText) {
+                filterModeText.innerText = 'Date Range';
+            }
+
+            if (isCurrentlyAllTime) {
+                // Second click: return to the current month and year
+                const now = new Date();
+
+                const currentMonth =
+                    String(
+                        now.getMonth()
+                    );
+
+                const currentYear =
+                    String(
+                        now.getFullYear()
+                    );
+
+                if (filterMonth) {
+                    filterMonth.value =
+                        currentMonth;
+                }
+
+                if (filterYear) {
+                    filterYear.value =
+                        currentYear;
+                }
+
+                state.selectedMonth =
+                    currentMonth;
+
+                state.selectedYear =
+                    currentYear;
+
+                state.yearUserSelected =
+                    false;
+            } else {
+                // First click: show all-time data
+                if (filterMonth) {
+                    filterMonth.value =
+                        'all';
+                }
+
+                if (filterYear) {
+                    filterYear.value =
+                        '';
+                }
+
+                state.selectedMonth =
+                    'all';
+
+                state.selectedYear =
+                    '';
+            }
 
             renderApp();
         }
 
         // Show all time data - Reports
         function showReportAllTimeData() {
-            const reportFilterMonth = document.getElementById('report-filter-month');
-            const reportFilterYear = document.getElementById('report-filter-year');
-            const monthYearFilter = document.getElementById('report-month-year-filter');
-            const dateRangeFilter = document.getElementById('report-date-range-filter');
+            const reportFilterMonth =
+                document.getElementById(
+                    'report-filter-month'
+                );
+
+            const reportFilterYear =
+                document.getElementById(
+                    'report-filter-year'
+                );
+
+            const monthYearFilter =
+                document.getElementById(
+                    'report-month-year-filter'
+                );
+
+            const dateRangeFilter =
+                document.getElementById(
+                    'report-date-range-filter'
+                );
+
+            const isCurrentlyAllTime =
+                reportFilterMonth &&
+                reportFilterMonth.value === 'all';
 
             // Show month/year filter, hide date range
-            if (monthYearFilter) monthYearFilter.classList.remove('hidden');
-            if (dateRangeFilter) dateRangeFilter.classList.add('hidden');
+            if (monthYearFilter) {
+                monthYearFilter.classList.remove(
+                    'hidden'
+                );
+            }
+
+            if (dateRangeFilter) {
+                dateRangeFilter.classList.add(
+                    'hidden'
+                );
+            }
 
             // Reset filter mode button text
-            const filterModeText = document.getElementById('report-filter-mode-text');
-            if (filterModeText) filterModeText.innerText = 'Date Range';
+            const filterModeText =
+                document.getElementById(
+                    'report-filter-mode-text'
+                );
 
-            // Set to all time
-            if (reportFilterMonth) reportFilterMonth.value = 'all';
-            if (reportFilterYear) reportFilterYear.value = '';
+            if (filterModeText) {
+                filterModeText.innerText =
+                    'Date Range';
+            }
+
+            if (isCurrentlyAllTime) {
+                // Second click: return to the current month and year
+                const now =
+                    new Date();
+
+                const currentMonth =
+                    String(
+                        now.getMonth()
+                    );
+
+                const currentYear =
+                    String(
+                        now.getFullYear()
+                    );
+
+                if (reportFilterMonth) {
+                    reportFilterMonth.value =
+                        currentMonth;
+                }
+
+                if (reportFilterYear) {
+                    reportFilterYear.value =
+                        currentYear;
+                }
+
+                reportMonth =
+                    currentMonth;
+
+                reportYear =
+                    currentYear;
+
+                reportYearUserSelected =
+                    false;
+            } else {
+                // First click: show all-time data
+                if (reportFilterMonth) {
+                    reportFilterMonth.value =
+                        'all';
+                }
+
+                if (reportFilterYear) {
+                    reportFilterYear.value =
+                        '';
+                }
+
+                reportMonth =
+                    'all';
+
+                reportYear =
+                    '';
+            }
 
             renderReportsAnalytics();
         }
