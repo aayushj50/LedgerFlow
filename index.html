@@ -1018,7 +1018,7 @@
         }
         .dark .lf-mobile-detail-close { background: #1e293b !important; color: #cbd5e1 !important; }
         .lf-mobile-detail-close svg { width: 18px !important; height: 18px !important; }
-
+        
     .lf-mobile-detail-amount {
         margin: 20px 0 !important;
         padding: 16px !important;
@@ -1026,20 +1026,34 @@
         width: 100% !important;
         max-width: 100% !important;
         min-width: 0 !important;
-        overflow-x: auto !important;
-        overflow-y: hidden !important;
+        overflow: hidden !important;
         white-space: nowrap !important;
-        text-align: center !important;
+        text-align: left !important;
         font-size: 25px !important;
         line-height: 1.15 !important;
         font-weight: 800 !important;
         background: #f8fafc !important;
-        scrollbar-width: none !important;
-        -ms-overflow-style: none !important;
     }
 
-    .lf-mobile-detail-amount::-webkit-scrollbar {
-        display: none !important;
+    .lf-mobile-detail-amount-content {
+        display: inline-block !important;
+        min-width: max-content !important;
+        white-space: nowrap !important;
+        will-change: transform !important;
+    }
+
+    .lf-mobile-detail-amount.is-overflowing .lf-mobile-detail-amount-content {
+        animation: mobileDetailAmountScroll 4s ease-in-out infinite alternate !important;
+    }
+
+    @keyframes mobileDetailAmountScroll {
+        from {
+            transform: translateX(0);
+        }
+
+        to {
+            transform: translateX(var(--mobile-detail-scroll-distance, 0px));
+        }
     }
 
     .dark .lf-mobile-detail-amount {
@@ -1052,6 +1066,12 @@
 
     .lf-mobile-detail-amount.expense {
         color: #e11d48 !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lf-mobile-detail-amount.is-overflowing .lf-mobile-detail-amount-content {
+            animation: none !important;
+        }
     }
 
         .lf-mobile-detail-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
@@ -3870,6 +3890,9 @@
 
                 modal.innerHTML = '<div class="lf-mobile-detail-sheet" onclick="event.stopPropagation()"><div id="mobile-tx-details-content"></div></div>';
                 document.body.appendChild(modal);
+                requestAnimationFrame(() => {
+                    updateMobileDetailAmountScrolling();
+                });
                 content = modal.querySelector('#mobile-tx-details-content');
             }
 
@@ -3918,7 +3941,9 @@
                 </div>
 
                 <div class="lf-mobile-detail-amount ${tx.type === 'Receive' ? 'income' : 'expense'}">
-                    ${prefix}₹${amount}
+                    <span class="lf-mobile-detail-amount-content">
+                        ${prefix}₹${amount}
+                    </span>
                 </div>
 
                 <div class="lf-mobile-detail-grid">
@@ -5695,6 +5720,51 @@
             }
         });
     }
+        
+    function updateMobileDetailAmountScrolling() {
+        const amountContainers = document.querySelectorAll(
+            '.lf-mobile-detail-amount'
+        );
+
+        amountContainers.forEach((container) => {
+            const content = container.querySelector(
+                '.lf-mobile-detail-amount-content'
+            );
+
+            if (!content) {
+                return;
+            }
+
+            container.classList.remove('is-overflowing');
+
+            content.style.removeProperty(
+                '--mobile-detail-scroll-distance'
+            );
+
+            const availableWidth =
+                container.clientWidth -
+                parseFloat(
+                    getComputedStyle(container).paddingLeft
+                ) -
+                parseFloat(
+                    getComputedStyle(container).paddingRight
+                );
+
+            const contentWidth = content.scrollWidth;
+
+            const overflowWidth =
+                contentWidth - availableWidth;
+
+            if (overflowWidth > 1) {
+                content.style.setProperty(
+                    '--mobile-detail-scroll-distance',
+                    `-${overflowWidth}px`
+                );
+
+                container.classList.add('is-overflowing');
+            }
+        });
+    }
 
     function animateValue(el, target, suffix) {
         if (!el) return;
@@ -5752,7 +5822,10 @@
     }
 
     window.addEventListener('resize', () => {
-        requestAnimationFrame(updateMetricAmountScrolling);
+        requestAnimationFrame(() => {
+            updateMetricAmountScrolling();
+            updateMobileDetailAmountScrolling();
+        });
     });
 
         // 3D card tilt: cursor-following rotateX/rotateY with a glare that
