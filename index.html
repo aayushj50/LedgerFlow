@@ -1019,14 +1019,40 @@
         .dark .lf-mobile-detail-close { background: #1e293b !important; color: #cbd5e1 !important; }
         .lf-mobile-detail-close svg { width: 18px !important; height: 18px !important; }
 
-        .lf-mobile-detail-amount {
-            margin: 20px 0 !important; padding: 16px !important; border-radius: 16px !important;
-            text-align: center !important; font-size: 25px !important; line-height: 1.15 !important; font-weight: 800 !important;
-            background: #f8fafc !important;
-        }
-        .dark .lf-mobile-detail-amount { background: #1e293b !important; }
-        .lf-mobile-detail-amount.income { color: #059669 !important; }
-        .lf-mobile-detail-amount.expense { color: #e11d48 !important; }
+    .lf-mobile-detail-amount {
+        margin: 20px 0 !important;
+        padding: 16px !important;
+        border-radius: 16px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        white-space: nowrap !important;
+        text-align: center !important;
+        font-size: 25px !important;
+        line-height: 1.15 !important;
+        font-weight: 800 !important;
+        background: #f8fafc !important;
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+    }
+
+    .lf-mobile-detail-amount::-webkit-scrollbar {
+        display: none !important;
+    }
+
+    .dark .lf-mobile-detail-amount {
+        background: #1e293b !important;
+    }
+
+    .lf-mobile-detail-amount.income {
+        color: #059669 !important;
+    }
+
+    .lf-mobile-detail-amount.expense {
+        color: #e11d48 !important;
+    }
 
         .lf-mobile-detail-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
         .lf-mobile-detail-item { min-width: 0 !important; padding: 13px !important; border: 1px solid #e2e8f0 !important; border-radius: 14px !important; background: #f8fafc !important; }
