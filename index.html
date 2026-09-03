@@ -6103,20 +6103,31 @@
 
         // Shared builder — captures all profiles and data for export.
         function buildBackupPayload() {
-            const profiles = getProfiles().map(p => ({
-                name: p.name,
-                color: p.color,
-                createdAt: p.createdAt,
-                data: loadProfileData(p.id)
-            }));
+            const profiles =
+                getProfiles().map(p => ({
+                    name: p.name,
+                    color: p.color,
+                    createdAt: p.createdAt,
+                    archived: p.archived === true,
+                    archivedAt:
+                        p.archivedAt || null,
+                    data:
+                        loadProfileData(p.id)
+                }));
+
             return {
                 app: 'LedgerFlow',
-                version: 4,
-                exportedAt: new Date().toISOString(),
-                activeProfileId: state.activeProfileId,
-                masterUrl: getMasterUrl(),
-                uid: getUserId(),
-                profiles: profiles
+                version: 5,
+                exportedAt:
+                    new Date().toISOString(),
+                activeProfileId:
+                    state.activeProfileId,
+                masterUrl:
+                    getMasterUrl(),
+                uid:
+                    getUserId(),
+                profiles:
+                    profiles
             };
         }
 
@@ -6159,12 +6170,54 @@
                         localStorage.setItem('lf_uid', backup.uid.toUpperCase());
                     }
                     localStorage.removeItem('lf_deleted_profiles');
-                    const newProfiles = backup.profiles.map(p => ({
-                        id: crypto.randomUUID(),
-                        name: (p.name || 'Profile').slice(0, 40),
-                        color: typeof p.color === 'number' ? p.color : 0,
-                        createdAt: p.createdAt || Date.now()
-                    }));
+                    const newProfiles =
+                        backup.profiles.map(
+                            p => ({
+                                id:
+                                    crypto.randomUUID(),
+
+                                name:
+                                    (
+                                        p.name ||
+                                        'Profile'
+                                    ).slice(0, 40),
+
+                                color:
+                                    typeof p.color ===
+                                    'number'
+                                        ? p.color
+                                        : 0,
+
+                                createdAt:
+                                    p.createdAt ||
+                                    Date.now(),
+
+                                archived:
+                                    p.archived ===
+                                    true,
+
+                                archivedAt:
+                                    p.archivedAt ||
+                                    null
+                            })
+                        );
+
+                    // Ensure at least one restored
+                    // profile is active.
+                    if (
+                        !newProfiles.some(
+                            profile =>
+                                profile.archived !==
+                                true
+                        ) &&
+                        newProfiles.length > 0
+                    ) {
+                        newProfiles[0].archived =
+                            false;
+
+                        newProfiles[0].archivedAt =
+                            null;
+                    }
 
                     // Wipe old profile blobs, then write the restored ones with fresh ids
                     getProfiles().forEach(p => localStorage.removeItem(profileStorageKey(p.id)));
@@ -6187,8 +6240,23 @@
                     });
                     saveProfiles(newProfiles);
 
-                    state.activeProfileId = newProfiles[0].id;
-                    localStorage.setItem('lf_active_profile', state.activeProfileId);
+                    const firstActiveProfile =
+                        newProfiles.find(
+                            profile =>
+                                profile.archived !==
+                                true
+                        );
+
+                    state.activeProfileId =
+                        firstActiveProfile
+                            ? firstActiveProfile.id
+                            : newProfiles[0].id;
+
+                    localStorage.setItem(
+                        'lf_active_profile',
+                        state.activeProfileId
+                    );
+
                     loadActiveProfileIntoState();
                     buildCalendarSelectors();
                     renderProfileManager();
