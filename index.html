@@ -6514,36 +6514,63 @@ function archiveProfile(
 
         function restoreProfile(profile) {
             const profiles = getProfiles();
-
+        
             const target =
                 profiles.find(
-                    item => item.id === profile.id
+                    item =>
+                        item.id ===
+                        profile.id
                 );
-
+        
             if (
                 !target ||
                 target.archived !== true
             ) {
                 return;
             }
-
+        
             target.archived = false;
             target.archivedAt = null;
             target.updatedAt = Date.now();
-            
-            saveProfiles(profiles);
-            
+        
+            saveProfiles(
+                profiles
+            );
+        
+            /*
+             * Synchronize the restored archive status with the cloud.
+             */
             if (
-                typeof syncProfile ===
+                typeof window.syncProfile ===
                 'function'
             ) {
-                if (typeof window.syncProfile === 'function') {
-                    void window.syncProfile(
+                void window
+                    .syncProfile(
                         target
+                    )
+                    .catch(
+                        error => {
+                            console.warn(
+                                'Cloud profile restore synchronization failed:',
+                                error
+                            );
+                        }
                     );
-                }
             }
-
+        
+            renderProfileManager();
+        
+            renderProfileSwitcher();
+        
+            showModal(
+                'success',
+                'Profile Restored',
+                '"' +
+                    target.name +
+                    '" is active again and available in the profile switcher.'
+            );
+        }
+        
         function deleteProfile(profile) {
             const profiles = getProfiles();
             if (profiles.length <= 1) {
