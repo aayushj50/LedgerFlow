@@ -103,17 +103,89 @@
     }
   }
 
-  async function refreshAccountFromServer() {
+async function refreshAccountFromServer() {
+    const controller =
+      new AbortController();
+
+    const timeout =
+      setTimeout(
+        () => {
+          controller.abort();
+        },
+        10000
+      );
+
     try {
-      const response = await originalFetch(`${API_PATH}?action=session`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
-      if (!response.ok) return false;
-      const result = await response.json().catch(() => ({}));
-      if (!result?.user?.sub || !result?.user?.email) return false;
-      saveAccount(result.user);
+      const response =
+        await originalFetch(
+          `${API_PATH}?action=session`,
+          {
+            method:
+              'GET',
+
+            credentials:
+              'same-origin',
+
+            cache:
+              'no-store',
+
+            headers: {
+              Accept:
+                'application/json'
+            },
+
+            signal:
+              controller.signal
+          }
+        );
+
+      if (!response.ok) {
+        return false;
+      }
+
+      const result =
+        await response
+          .json()
+          .catch(
+            () => ({})
+          );
+
+      if (
+        !result?.user?.sub ||
+        !result?.user?.email
+      ) {
+        return false;
+      }
+
+      saveAccount(
+        result.user
+      );
+
       populateAccountUI();
-      localStorage.setItem('lf_master_url', API_PATH);
+
+      localStorage.setItem(
+        'lf_master_url',
+        API_PATH
+      );
+
       return true;
-    } catch (_) { return false; }
+    } catch (error) {
+      if (
+        error?.name !==
+        'AbortError'
+      ) {
+        console.warn(
+          'Google session refresh failed:',
+          error
+        );
+      }
+
+      return false;
+    } finally {
+      clearTimeout(
+        timeout
+      );
+    }
   }
 
   async function requestAuthorizationCode() {
@@ -1051,7 +1123,39 @@ async function startupSync() {
         state.transactions.length >
           0;
 
+      /*
+       * Always render local data immediately.
+       *
+       * Cloud synchronization continues in the background and must never
+       * block the application interface.
+       */
       try {
+        state.selectedYear =
+          String(
+            new Date().getFullYear()
+          );
+
+        state.yearUserSelected =
+          false;
+
+        if (
+          typeof reportYear !==
+          'undefined'
+        ) {
+          reportYear =
+            String(
+              new Date().getFullYear()
+            );
+        }
+
+        if (
+          typeof reportYearUserSelected !==
+          'undefined'
+        ) {
+          reportYearUserSelected =
+            false;
+        }
+
         if (
           typeof buildCalendarSelectors ===
           'function'
@@ -1059,6 +1163,8 @@ async function startupSync() {
           buildCalendarSelectors();
         }
 
+        renderProfileSwitcher();
+        renderProfileManager();
         renderApp();
       } catch (error) {
         console.warn(
@@ -1067,11 +1173,14 @@ async function startupSync() {
         );
       }
 
+      /*
+       * Give the browser an opportunity to finish displaying the application
+       * before beginning network synchronization.
+       */
       await new Promise(
         resolve =>
-          setTimeout(
-            resolve,
-            0
+          requestAnimationFrame(
+            () => resolve()
           )
       );
 
@@ -1089,12 +1198,12 @@ async function startupSync() {
         return;
       }
 
-      updateStatus(
-        'syncing',
-        'Fetching latest cloud data…'
-      );
-
       try {
+        updateStatus(
+          'syncing',
+          'Fetching latest cloud data…'
+        );
+
         const cachedDatabaseId =
           localStorage.getItem(
             'lf_database_id'
@@ -1103,26 +1212,29 @@ async function startupSync() {
           '';
 
         let bootstrap =
-          cachedDatabaseId
-            ? {
-                id:
-                  cachedDatabaseId,
+          null;
 
-                name:
-                  config.databaseName ||
-                  'LedgerFlow Database',
-
-                url:
-                  localStorage.getItem(
-                    'lf_sheet_url'
-                  ) ||
-                  ''
-              }
-            : null;
-
+        /*
+         * Reuse the existing database when available.
+         */
         if (
-          !bootstrap?.id
+          cachedDatabaseId
         ) {
+          bootstrap = {
+            id:
+              cachedDatabaseId,
+
+            name:
+              config.databaseName ||
+              'LedgerFlow Database',
+
+            url:
+              localStorage.getItem(
+                'lf_sheet_url'
+              ) ||
+              ''
+          };
+        } else {
           bootstrap =
             await apiRequest(
               'bootstrap',
@@ -1149,6 +1261,9 @@ async function startupSync() {
             'lf_database_id',
             bootstrap.id
           );
+
+          state.sheetId =
+            bootstrap.id;
         }
 
         if (
@@ -1164,6 +1279,9 @@ async function startupSync() {
           bootstrap || {}
         );
 
+        /*
+         * Discover profiles already stored in Google Sheets first.
+         */
         updateStatus(
           'syncing',
           'Discovering cloud profiles…'
@@ -1182,67 +1300,106 @@ async function startupSync() {
           );
         }
 
+        /*
+         * Refresh the complete profile list after cloud discovery.
+         * This includes active and archived profiles.
+         */
         const profiles =
           getProfiles();
 
-        if (
-          profiles.length
+        /*
+         * Synchronize profiles one at a time.
+         *
+         * Google Sheets requests can conflict when multiple profile tabs are
+         * provisioned and written simultaneously. Sequential synchronization
+         * is slower but prevents the application from appearing stuck while
+         * concurrent requests wait on each other.
+         */
+        for (
+          let index = 0;
+          index < profiles.length;
+          index += 1
         ) {
+          const profile =
+            profiles[index];
+
           updateStatus(
             'syncing',
-            `Synchronizing ${profiles.length} profile${profiles.length !== 1 ? 's' : ''}…`
+            `Synchronizing ${index + 1} of ${profiles.length} profiles…`
           );
 
-          const syncResults =
-            await syncProfilesWithLimit(
-              profiles,
-              2
-            );
+          try {
+            await Promise.race(
+              [
+                syncProfile(
+                  profile
+                ),
 
-          const failedResults =
-            syncResults.filter(
-              result =>
-                !result.synced
+                new Promise(
+                  (_, reject) =>
+                    setTimeout(
+                      () => {
+                        reject(
+                          new Error(
+                            `Synchronization timed out for ${profile.name}.`
+                          )
+                        );
+                      },
+                      90000
+                    )
+                )
+              ]
             );
-
-          if (
-            failedResults.length
-          ) {
+          } catch (error) {
             console.warn(
-              'Some LedgerFlow profiles could not be synchronized:',
-              failedResults
+              `Profile synchronization failed for ${profile.name}:`,
+              error
             );
           }
+
+          /*
+           * Allow the browser to update the interface between profiles.
+           */
+          await new Promise(
+            resolve =>
+              setTimeout(
+                resolve,
+                0
+              )
+          );
         }
 
-        const activeProfiles =
+        const updatedProfiles =
           getProfiles();
 
-        if (
-          !activeProfiles.some(
+        const activeProfile =
+          updatedProfiles.find(
             profile =>
               profile.id ===
-                state.activeProfileId &&
-              profile.archived !==
-                true
-          )
+              state.activeProfileId
+          );
+
+        if (
+          !activeProfile ||
+          activeProfile.archived ===
+            true
         ) {
-          const firstActive =
-            activeProfiles.find(
+          const firstActiveProfile =
+            updatedProfiles.find(
               profile =>
                 profile.archived !==
                 true
             );
 
           if (
-            firstActive
+            firstActiveProfile
           ) {
             state.activeProfileId =
-              firstActive.id;
+              firstActiveProfile.id;
 
             localStorage.setItem(
               'lf_active_profile',
-              firstActive.id
+              firstActiveProfile.id
             );
           }
         }
@@ -1304,7 +1461,7 @@ async function startupSync() {
 
         window.__ledgerFlowLastCloudError =
           error?.message ||
-          'Cloud setup failed.';
+          'Cloud synchronization failed.';
 
         updateStatus(
           'offline',
