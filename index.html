@@ -1336,7 +1336,7 @@
     <main class="w-full overflow-x-hidden px-4 sm:px-6 lg:px-8 py-8 flex-grow">
 
         <!-- ================= PANEL 1: DASHBOARD ================= -->
-        <div id="panel-dashboard" class="space-y-8 hidden animate-fade-in">
+        <div id="panel-dashboard" class="space-y-8 animate-fade-in">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Personal Ledger</h1>
@@ -1808,7 +1808,7 @@
         </div>
 
         <!-- ================= PANEL 3: SETTINGS ================= -->
-        <div id="panel-settings" class="space-y-8 animate-fade-in">
+        <div id="panel-settings" class="space-y-8 hidden animate-fade-in">
             <div>
                 <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Settings</h1>
                 <p class="text-slate-500 dark:text-slate-400 text-sm">Cloud sync, data export, and application preferences</p>
@@ -2993,25 +2993,46 @@
 
         // Switch application panels
         // Switch application panels
+        let currentTab = 'dashboard';
+
         function switchTab(tabId) {
-            ['dashboard', 'reports', 'settings'].forEach(t => {
-                const panel = document.getElementById('panel-' + t);
-                const tabBtn = document.getElementById('tab-' + t);
-                if (panel && tabBtn) {
-                    if (t === tabId) {
-                        panel.classList.remove('hidden');
-                        tabBtn.className = "border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active";
-                    } else {
-                        panel.classList.add('hidden');
-                        tabBtn.className = "border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all";
-                    }
+            const validTabs = [
+                'dashboard',
+                'reports',
+                'settings'
+            ];
+        
+            if (!validTabs.includes(tabId)) {
+                tabId = 'dashboard';
+            }
+        
+            currentTab = tabId;
+        
+            validTabs.forEach(t => {
+                const panel = document.getElementById(
+                    'panel-' + t
+                );
+        
+                const tabBtn = document.getElementById(
+                    'tab-' + t
+                );
+        
+                if (panel) {
+                    panel.classList.toggle(
+                        'hidden',
+                        t !== tabId
+                    );
+                }
+        
+                if (tabBtn) {
+                    tabBtn.className =
+                        t === tabId
+                            ? "border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active"
+                            : "border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all";
                 }
             });
+        
             if (tabId === 'reports') {
-                // Wait until the now-visible Reports panel has completed layout
-                // before creating the chart. This is important on desktop, where
-                // a chart initialized while display:none can otherwise skip its
-                // entrance animation.
                 requestAnimationFrame(() => {
                     requestAnimationFrame(() => {
                         renderReportsAnalytics();
@@ -8159,10 +8180,19 @@ function archiveProfile(
             }
         }
 
+            // Force Dashboard to be the initial screen every time
+            // the application starts.
+            switchTab('dashboard');
+            
             toggleTypeUI('Receive');
             renderProfileManager();
             applyDateValueOverlays();
-            switchTab('dashboard');
+            
+            // Run it again after all startup rendering is complete
+            // so no later initialization can leave Settings visible.
+            requestAnimationFrame(() => {
+                switchTab('dashboard');
+            });
 
             // The dashboard is the app's first screen. Paint the local snapshot
             // and dismiss the startup splash immediately; Google authentication
