@@ -2852,48 +2852,224 @@
 
         // Show all time data - Dashboard
         function showAllTimeData() {
-            const filterMonth = document.getElementById('filter-month');
-            const filterYear = document.getElementById('filter-year');
-            const monthYearFilter = document.getElementById('month-year-filter');
-            const dateRangeFilter = document.getElementById('date-range-filter');
-
-            // Show month/year filter, hide date range
-            if (monthYearFilter) monthYearFilter.classList.remove('hidden');
-            if (dateRangeFilter) dateRangeFilter.classList.add('hidden');
-
-            // Reset filter mode button text
-            const filterModeText = document.getElementById('filter-mode-text');
-            if (filterModeText) filterModeText.innerText = 'Date Range';
-
-            // Set to all time
-            if (filterMonth) filterMonth.value = 'all';
-            if (filterYear) filterYear.value = '';
-
+            const filterMonth =
+                document.getElementById('filter-month');
+        
+            const filterYear =
+                document.getElementById('filter-year');
+        
+            const monthYearFilter =
+                document.getElementById('month-year-filter');
+        
+            const dateRangeFilter =
+                document.getElementById('date-range-filter');
+        
+            const filterModeText =
+                document.getElementById('filter-mode-text');
+        
+            const isCurrentlyAllTime =
+                filterMonth &&
+                filterMonth.value === 'all';
+        
+            // Show month/year filter and hide date range.
+            if (monthYearFilter) {
+                monthYearFilter.classList.remove('hidden');
+            }
+        
+            if (dateRangeFilter) {
+                dateRangeFilter.classList.add('hidden');
+            }
+        
+            if (filterModeText) {
+                filterModeText.innerText = 'Date Range';
+            }
+        
+            if (isCurrentlyAllTime) {
+                /*
+                 * Second click:
+                 * Show the current month and current year.
+                 */
+                const now = new Date();
+        
+                const currentMonth =
+                    String(now.getMonth());
+        
+                const currentYear =
+                    String(now.getFullYear());
+        
+                if (filterMonth) {
+                    filterMonth.value =
+                        currentMonth;
+                }
+        
+                if (filterYear) {
+                    /*
+                     * The year dropdown may not contain the current year yet.
+                     */
+                    const yearExists =
+                        Array.from(filterYear.options)
+                            .some(
+                                option =>
+                                    option.value === currentYear
+                            );
+        
+                    if (!yearExists) {
+                        const option =
+                            document.createElement('option');
+        
+                        option.value =
+                            currentYear;
+        
+                        option.textContent =
+                            currentYear;
+        
+                        filterYear.appendChild(
+                            option
+                        );
+                    }
+        
+                    filterYear.value =
+                        currentYear;
+                }
+            } else {
+                /*
+                 * First click:
+                 * Show all-time data.
+                 */
+                if (filterMonth) {
+                    filterMonth.value =
+                        'all';
+                }
+        
+                if (filterYear) {
+                    filterYear.value =
+                        '';
+                }
+            }
+        
             renderApp();
         }
 
         // Show all time data - Reports
         function showReportAllTimeData() {
-            const reportFilterMonth = document.getElementById('report-filter-month');
-            const reportFilterYear = document.getElementById('report-filter-year');
-            const monthYearFilter = document.getElementById('report-month-year-filter');
-            const dateRangeFilter = document.getElementById('report-date-range-filter');
-
-            // Show month/year filter, hide date range
-            if (monthYearFilter) monthYearFilter.classList.remove('hidden');
-            if (dateRangeFilter) dateRangeFilter.classList.add('hidden');
-
-            // Reset filter mode button text
-            const filterModeText = document.getElementById('report-filter-mode-text');
-            if (filterModeText) filterModeText.innerText = 'Date Range';
-
-            // Set to all time
-            if (reportFilterMonth) reportFilterMonth.value = 'all';
-            if (reportFilterYear) reportFilterYear.value = '';
-
+            const reportFilterMonth =
+                document.getElementById(
+                    'report-filter-month'
+                );
+        
+            const reportFilterYear =
+                document.getElementById(
+                    'report-filter-year'
+                );
+        
+            const monthYearFilter =
+                document.getElementById(
+                    'report-month-year-filter'
+                );
+        
+            const dateRangeFilter =
+                document.getElementById(
+                    'report-date-range-filter'
+                );
+        
+            const filterModeText =
+                document.getElementById(
+                    'report-filter-mode-text'
+                );
+        
+            const isCurrentlyAllTime =
+                reportFilterMonth &&
+                reportFilterMonth.value === 'all';
+        
+            // Show month/year filter and hide date range.
+            if (monthYearFilter) {
+                monthYearFilter.classList.remove(
+                    'hidden'
+                );
+            }
+        
+            if (dateRangeFilter) {
+                dateRangeFilter.classList.add(
+                    'hidden'
+                );
+            }
+        
+            if (filterModeText) {
+                filterModeText.innerText =
+                    'Date Range';
+            }
+        
+            if (isCurrentlyAllTime) {
+                /*
+                 * Second click:
+                 * Show the current month and current year.
+                 */
+                const now =
+                    new Date();
+        
+                const currentMonth =
+                    String(
+                        now.getMonth()
+                    );
+        
+                const currentYear =
+                    String(
+                        now.getFullYear()
+                    );
+        
+                if (reportFilterMonth) {
+                    reportFilterMonth.value =
+                        currentMonth;
+                }
+        
+                if (reportFilterYear) {
+                    const yearExists =
+                        Array.from(
+                            reportFilterYear.options
+                        ).some(
+                            option =>
+                                option.value ===
+                                currentYear
+                        );
+        
+                    if (!yearExists) {
+                        const option =
+                            document.createElement(
+                                'option'
+                            );
+        
+                        option.value =
+                            currentYear;
+        
+                        option.textContent =
+                            currentYear;
+        
+                        reportFilterYear.appendChild(
+                            option
+                        );
+                    }
+        
+                    reportFilterYear.value =
+                        currentYear;
+                }
+            } else {
+                /*
+                 * First click:
+                 * Show all-time data.
+                 */
+                if (reportFilterMonth) {
+                    reportFilterMonth.value =
+                        'all';
+                }
+        
+                if (reportFilterYear) {
+                    reportFilterYear.value =
+                        '';
+                }
+            }
+        
             renderReportsAnalytics();
         }
-
         // Handle search input and show/hide clear button
         function handleSearchInput() {
             const searchInput = document.getElementById('search-tx');
