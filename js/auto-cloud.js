@@ -1585,25 +1585,71 @@ async function startupSync() {
     handleMissingTab: () => false
   });
 
-window.addEventListener('load', () => {
-  populateAccountUI();
-  showAuthGate(false);
+function startLedgerFlowCloudOnce() {
+  if (window.__ledgerFlowCloudStartupStarted) {
+    return;
+  }
 
-  // Start cloud synchronization only after this file has replaced the
-  // legacy inline synchronization functions. Any cloud failure remains
-  // background-only and must never block the LedgerFlow interface.
-  window.setTimeout(() => {
-    Promise.resolve()
-      .then(() => startupSync())
-      .catch(error => {
-        console.warn('Background cloud startup synchronization failed:', error);
-        updateStatus(
-          'offline',
-          Array.isArray(state?.transactions) && state.transactions.length
-            ? 'Using cached data'
-            : 'Offline'
+  window.__ledgerFlowCloudStartupStarted =
+    true;
+
+  populateAccountUI();
+
+  showAuthGate(
+    false
+  );
+
+  /*
+   * Never wait for the browser's complete window load event.
+   *
+   * External Google scripts, fonts, cached resources, or a slow network
+   * resource can delay the load event. The application interface is already
+   * available because this file is loaded at the bottom of index.html.
+   */
+  window.setTimeout(
+    () => {
+      Promise.resolve()
+        .then(
+          () =>
+            startupSync()
+        )
+        .catch(
+          error => {
+            console.warn(
+              'Background cloud startup synchronization failed:',
+              error
+            );
+
+            updateStatus(
+              'offline',
+              Array.isArray(
+                state?.transactions
+              ) &&
+              state.transactions.length
+                ? 'Using cached data'
+                : 'Offline'
+            );
+          }
         );
-      });
-  }, 0);
-}, { once: true });
+    },
+    0
+  );
+}
+
+if (
+  document.readyState ===
+  'loading'
+) {
+  document.addEventListener(
+    'DOMContentLoaded',
+    startLedgerFlowCloudOnce,
+    {
+      once:
+        true
+    }
+  );
+} else {
+  startLedgerFlowCloudOnce();
+}
+
 })();
