@@ -1585,8 +1585,25 @@ async function startupSync() {
     handleMissingTab: () => false
   });
 
-  window.addEventListener('load', () => {
-    populateAccountUI();
-    showAuthGate(false);
-  }, { once: true });
+window.addEventListener('load', () => {
+  populateAccountUI();
+  showAuthGate(false);
+
+  // Start cloud synchronization only after this file has replaced the
+  // legacy inline synchronization functions. Any cloud failure remains
+  // background-only and must never block the LedgerFlow interface.
+  window.setTimeout(() => {
+    Promise.resolve()
+      .then(() => startupSync())
+      .catch(error => {
+        console.warn('Background cloud startup synchronization failed:', error);
+        updateStatus(
+          'offline',
+          Array.isArray(state?.transactions) && state.transactions.length
+            ? 'Using cached data'
+            : 'Offline'
+        );
+      });
+  }, 0);
+}, { once: true });
 })();
