@@ -8,6 +8,11 @@
   const originalFetch = window.fetch.bind(window);
   const accountKey = 'lf_google_account';
 
+  const SESSION_CACHE_MS = 30000;
+  let sessionReadyUntil = 0;
+  let sessionCheckPromise = null;
+  const provisionPromises = new Map();
+  let uploadPromise = null;
 
   function getAccount() {
     try {
@@ -214,10 +219,60 @@ async function refreshAccountFromServer() {
   }
 
   async function ensureGoogleSession({ allowInteractive = false } = {}) {
-    const connected = await establishGoogleSession({ interactive: false });
-    if (connected) return true;
-    if (!allowInteractive) { updateStatus('offline', getAccount() ? 'Using cached data' : 'Offline'); return false; }
-    return establishGoogleSession({ interactive: true });
+    if (isSignedIn() && Date.now() < sessionReadyUntil) {
+      return true;
+    }
+
+    if (!sessionCheckPromise) {
+      sessionCheckPromise =
+        establishGoogleSession({
+          interactive: false
+        })
+          .then(connected => {
+            if (connected) {
+              sessionReadyUntil =
+                Date.now() +
+                SESSION_CACHE_MS;
+            }
+
+            return connected;
+          })
+          .finally(() => {
+            sessionCheckPromise =
+              null;
+          });
+    }
+
+    const connected =
+      await sessionCheckPromise;
+
+    if (connected) {
+      return true;
+    }
+
+    if (!allowInteractive) {
+      updateStatus(
+        'offline',
+        getAccount()
+          ? 'Using cached data'
+          : 'Offline'
+      );
+
+      return false;
+    }
+
+    const interactiveConnected =
+      await establishGoogleSession({
+        interactive: true
+      });
+
+    if (interactiveConnected) {
+      sessionReadyUntil =
+        Date.now() +
+        SESSION_CACHE_MS;
+    }
+
+    return interactiveConnected;
   }
 
   function clearLocalWorkspace() {
@@ -412,114 +467,180 @@ async function apiRequest(
 
   async function provisionProfileTab(profileId) {
     const resolvedProfileId =
-      profileId || state.activeProfileId;
+      profileId ||
+      state.activeProfileId;
 
     const profile =
       resolvedProfileId
         ? getProfiles().find(
-            p => p.id === resolvedProfileId
+            item =>
+              item.id ===
+              resolvedProfileId
           )
         : getActiveProfile();
 
-    if (!profile || !resolvedProfileId) {
+    if (
+      !profile ||
+      !resolvedProfileId
+    ) {
       return null;
     }
-
-    const profileName =
-      (profile.name || 'Personal').slice(0, 40);
 
     const existingBlob =
-      loadProfileData(resolvedProfileId);
+      loadProfileData(
+        resolvedProfileId
+      );
 
     const existingTab =
-      existingBlob.tabName || '';
-
-    try {
-      /*
-       * The profile ID is the permanent cloud identity.
-       *
-       * The name is only the human-readable name of the profile.
-       * This prevents a renamed profile and a newly-created profile
-       * using the old name from sharing the same Google Sheets tab.
-       */
-      const result = await apiRequest(
-        'provision',
-        {
-          query: {
-            name: profileName,
-            profileId: resolvedProfileId,
-            existingTab
-          }
-        }
-      );
-
-      const blob =
-        loadProfileData(resolvedProfileId);
-
-      blob.tabName =
-        result.tabName || '';
-
-      blob.sheetId =
-        result.sheetId || '';
-
-      blob.sheetUrl =
-        result.url ||
-        result.databaseUrl ||
-        '';
-
-      saveProfileData(
-        resolvedProfileId,
-        blob
-      );
-
-      if (
-        resolvedProfileId ===
-        state.activeProfileId
-      ) {
-        state.tabName =
-          blob.tabName;
-
-        state.sheetId =
-          blob.sheetId;
-
-        state.sheetUrl =
-          blob.sheetUrl;
-      }
-
-      localStorage.setItem(
-        'lf_sheet_url',
-        result.databaseUrl ||
-        result.url ||
+      String(
+        existingBlob.tabName ||
         ''
-      );
+      ).trim();
 
-      if (result.sheetId) {
-        localStorage.setItem(
-          'lf_database_id',
-          result.sheetId
-        );
-      }
-
-      updateDatabaseStatus(result);
-
-      return blob.tabName;
-    } catch (error) {
-      console.error(
-        'Profile provisioning failed:',
-        error
-      );
-
-      window.__ledgerFlowLastCloudError =
-        error?.message ||
-        'Profile provisioning failed.';
-
-      updateStatus(
-        'offline',
-        'Cloud setup failed'
-      );
-
-      return null;
+    /*
+     * A profile that already knows its tab does not need another
+     * provisioning request.
+     */
+    if (existingTab) {
+      return existingTab;
     }
+
+    /*
+     * Prevent two simultaneous calls from provisioning the same profile.
+     */
+    if (
+      provisionPromises.has(
+        resolvedProfileId
+      )
+    ) {
+      return provisionPromises.get(
+        resolvedProfileId
+      );
+    }
+
+    const task =
+      (async () => {
+        try {
+          const result =
+            await apiRequest(
+              'provision',
+              {
+                query: {
+                  name:
+                    String(
+                      profile.name ||
+                      'Personal'
+                    ).slice(
+                      0,
+                      40
+                    ),
+
+                  profileId:
+                    resolvedProfileId,
+
+                  existingTab
+                }
+              }
+            );
+
+          const blob =
+            loadProfileData(
+              resolvedProfileId
+            );
+
+          blob.tabName =
+            result.tabName ||
+            '';
+
+          blob.sheetId =
+            result.sheetId ||
+            blob.sheetId ||
+            '';
+
+          blob.sheetUrl =
+            result.url ||
+            result.databaseUrl ||
+            blob.sheetUrl ||
+            '';
+
+          blob.cloudDirty =
+            blob.cloudDirty ===
+            true;
+
+          saveProfileData(
+            resolvedProfileId,
+            blob
+          );
+
+          if (
+            resolvedProfileId ===
+            state.activeProfileId
+          ) {
+            state.tabName =
+              blob.tabName;
+
+            state.sheetId =
+              blob.sheetId;
+
+            state.sheetUrl =
+              blob.sheetUrl;
+          }
+
+          if (
+            result.databaseUrl ||
+            result.url
+          ) {
+            localStorage.setItem(
+              'lf_sheet_url',
+              result.databaseUrl ||
+              result.url
+            );
+          }
+
+          if (result.sheetId) {
+            localStorage.setItem(
+              'lf_database_id',
+              result.sheetId
+            );
+          }
+
+          updateDatabaseStatus(
+            result
+          );
+
+          return (
+            blob.tabName ||
+            null
+          );
+        } catch (error) {
+          console.error(
+            'Profile provisioning failed:',
+            error
+          );
+
+          window.__ledgerFlowLastCloudError =
+            error?.message ||
+            'Profile provisioning failed.';
+
+          updateStatus(
+            'offline',
+            'Cloud unavailable'
+          );
+
+          return null;
+        } finally {
+          provisionPromises.delete(
+            resolvedProfileId
+          );
+        }
+      })();
+
+    provisionPromises.set(
+      resolvedProfileId,
+      task
+    );
+
+    return task;
   }
 
   function resolveSyncTarget() {
@@ -670,11 +791,129 @@ async function apiRequest(
     if (cloudProfiles.length && typeof adoptCloudProfiles === 'function') await adoptCloudProfiles(cloudProfiles);
   }
 
+  function transactionSignature(list) {
+    return JSON.stringify(
+      sanitizeTransactions(
+        list ||
+        []
+      )
+        .map(
+          tx => ({
+            id:
+              String(
+                tx.id ||
+                ''
+              ),
+
+            date:
+              String(
+                tx.date ||
+                ''
+              ),
+
+            type:
+              String(
+                tx.type ||
+                ''
+              ),
+
+            description:
+              String(
+                tx.description ||
+                ''
+              ),
+
+            amount:
+              Number(
+                tx.amount ||
+                0
+              ),
+
+            timestamp:
+              Number(
+                tx.timestamp ||
+                0
+              )
+          })
+        )
+        .sort(
+          (a, b) =>
+            a.id.localeCompare(
+              b.id
+            )
+        )
+    );
+  }
+
+  function settingsSignature(
+    settings = {}
+  ) {
+    return JSON.stringify({
+      profileName:
+        String(
+          settings.profileName ||
+          ''
+        ),
+
+      profileColor:
+        Number(
+          settings.profileColor ||
+          0
+        ),
+
+      archived:
+        normalizeBooleanSetting(
+          settings.archived,
+          false
+        ),
+
+      archivedAt:
+        settings.archivedAt
+          ? Number(
+              settings.archivedAt
+            )
+          : null,
+
+      updatedAt:
+        Number(
+          settings.updatedAt ||
+          0
+        ),
+
+      reconcileDate:
+        normalizeReconcileDate(
+          settings.reconcileDate
+        ) ||
+        '',
+
+      reconcileEnabled:
+        normalizeBooleanSetting(
+          settings.reconcileEnabled,
+          true
+        )
+    });
+  }
+
   async function syncProfile(profile) {
-    let tab =
-      await provisionProfileTab(
+    const originalBlob =
+      loadProfileData(
         profile.id
       );
+
+    const alreadyProvisioned =
+      !!String(
+        originalBlob.tabName ||
+        ''
+      ).trim();
+
+    const tab =
+      alreadyProvisioned
+        ? String(
+            originalBlob.tabName
+          ).trim()
+        : await provisionProfileTab(
+            profile.id
+          );
 
     if (!tab) {
       return {
@@ -697,10 +936,12 @@ async function apiRequest(
         profile.id
       );
 
+    const localWasDirty =
+      blob.cloudDirty ===
+      true ||
+      !alreadyProvisioned;
+
     try {
-      /*
-       * Always read Google Sheets before writing anything.
-       */
       const result =
         await apiRequest(
           'read',
@@ -711,7 +952,7 @@ async function apiRequest(
           }
         );
 
-      const cloudList =
+      const cloudTransactions =
         (
           result.data?.transactions ||
           []
@@ -720,10 +961,13 @@ async function apiRequest(
             ...transaction,
 
             timestamp:
-              transaction.timestamp ||
-              new Date(
-                transaction.date
-              ).getTime()
+              Number(
+                transaction.timestamp ||
+                new Date(
+                  transaction.date
+                ).getTime() ||
+                0
+              )
           })
         );
 
@@ -732,42 +976,45 @@ async function apiRequest(
         {};
 
       /*
-       * Google Sheets is loaded first.
+       * A clean local profile always accepts Google Sheets data.
        */
+      if (localWasDirty) {
+        blob.transactions =
+          mergeWithCloud(
+            blob.transactions ||
+            [],
+            cloudTransactions
+          );
+      } else {
+        blob.transactions =
+          sanitizeTransactions(
+            cloudTransactions
+          );
+      }
+
       if (
+        !localWasDirty ||
         cloudSettings.reconcileDate !==
         undefined
       ) {
         blob.reconcileDate =
           normalizeReconcileDate(
             cloudSettings.reconcileDate
-          ) || '';
+          ) ||
+          '';
       }
 
       if (
+        !localWasDirty ||
         cloudSettings.reconcileEnabled !==
-        undefined &&
-        cloudSettings.reconcileEnabled !==
-        ''
+        undefined
       ) {
         blob.reconcileEnabled =
           normalizeBooleanSetting(
             cloudSettings.reconcileEnabled,
             true
           );
-      } else {
-        blob.reconcileEnabled =
-          normalizeBooleanSetting(
-            blob.reconcileEnabled,
-            true
-          );
       }
-
-      blob.transactions =
-        mergeWithCloud(
-          blob.transactions || [],
-          cloudList
-        );
 
       blob.tabName =
         tab;
@@ -775,6 +1022,9 @@ async function apiRequest(
       blob.sheetId =
         result.sheetId ||
         blob.sheetId ||
+        localStorage.getItem(
+          'lf_database_id'
+        ) ||
         '';
 
       blob.sheetUrl =
@@ -783,56 +1033,125 @@ async function apiRequest(
         '';
 
       /*
-       * Cloud metadata is authoritative when it already exists.
+       * Google Sheets controls profile details when there are no
+       * unsynchronized local changes.
        */
-      if (
-        cloudSettings.profileName !==
-        undefined &&
-        String(
-          cloudSettings.profileName
-        ).trim()
-      ) {
-        profile.name =
+      if (!localWasDirty) {
+        if (
           String(
-            cloudSettings.profileName
-          )
-            .trim()
-            .slice(0, 40);
-      }
-
-      if (
-        cloudSettings.profileColor !==
-        undefined &&
-        cloudSettings.profileColor !==
-        ''
-      ) {
-        profile.color =
-          Number(
-            cloudSettings.profileColor
-          );
-      }
-
-      if (
-        cloudSettings.archived !==
-        undefined
-      ) {
-        profile.archived =
-          normalizeBooleanSetting(
-            cloudSettings.archived,
-            false
-          );
-      }
-
-      profile.archivedAt =
-        cloudSettings.archivedAt
-          ? Number(
-              cloudSettings.archivedAt
+            cloudSettings.profileName ||
+            ''
+          ).trim()
+        ) {
+          profile.name =
+            String(
+              cloudSettings.profileName
             )
-          : null;
+              .trim()
+              .slice(
+                0,
+                40
+              );
+        }
+
+        if (
+          cloudSettings.profileColor !==
+          undefined &&
+          cloudSettings.profileColor !==
+          ''
+        ) {
+          profile.color =
+            Number(
+              cloudSettings.profileColor
+            );
+        }
+
+        if (
+          cloudSettings.archived !==
+          undefined
+        ) {
+          profile.archived =
+            normalizeBooleanSetting(
+              cloudSettings.archived,
+              false
+            );
+
+          profile.archivedAt =
+            cloudSettings.archivedAt
+              ? Number(
+                  cloudSettings.archivedAt
+                )
+              : null;
+        }
+
+        if (
+          cloudSettings.updatedAt !==
+          undefined
+        ) {
+          profile.updatedAt =
+            Number(
+              cloudSettings.updatedAt ||
+              profile.updatedAt ||
+              0
+            );
+        }
+      }
+
+      const localPayload =
+        syncWriteBody(
+          {
+            tab
+          },
+          profile,
+          blob
+        );
+
+      const mergedTransactionsChanged =
+        transactionSignature(
+          blob.transactions
+        ) !==
+        transactionSignature(
+          cloudTransactions
+        );
+
+      const localSettings =
+        localPayload.data.settings;
+
+      const settingsChanged =
+        settingsSignature(
+          localSettings
+        ) !==
+        settingsSignature(
+          cloudSettings
+        );
+
+      const shouldWrite =
+        localWasDirty &&
+        (
+          mergedTransactionsChanged ||
+          settingsChanged ||
+          !alreadyProvisioned
+        );
 
       /*
-       * Save the cloud-first result locally.
+       * Startup no longer writes every profile back to Google Sheets.
        */
+      if (shouldWrite) {
+        await apiRequest(
+          'write',
+          {
+            method:
+              'POST',
+
+            body:
+              localPayload
+          }
+        );
+      }
+
+      blob.cloudDirty =
+        false;
+
       blob.lastSyncTime =
         new Date()
           .toLocaleTimeString(
@@ -856,26 +1175,6 @@ async function apiRequest(
       saveProfileData(
         profile.id,
         blob
-      );
-
-      /*
-       * Write only after the cloud data has been fetched and merged.
-       */
-      await apiRequest(
-        'write',
-        {
-          method:
-            'POST',
-
-          body:
-            syncWriteBody(
-              {
-                tab
-              },
-              profile,
-              blob
-            )
-        }
       );
 
       return {
@@ -905,7 +1204,8 @@ async function apiRequest(
           false,
 
         reason:
-          error.message
+          error?.message ||
+          'Cloud request failed'
       };
     }
   }
@@ -1534,37 +1834,226 @@ async function startupSync() {
   }
 }
 
-  async function autoUpload() {
-    if (!isSignedIn()) return;
-    if (!(await ensureGoogleSession({ allowInteractive: false }))) {
-      // Do not interrupt the user with OAuth. The transaction remains in the
-      // local cache and will be uploaded after the next successful connection.
-      updateStatus('offline', 'Saved locally • Google sync paused');
+  function markProfileDirty(
+    profileId =
+      state.activeProfileId
+  ) {
+    if (!profileId) {
       return;
     }
-    const target = resolveSyncTarget();
-    if (!target || !(await ensureProvisioned(target))) return;
-    state.syncPending = true;
-    updateStatus('syncing', 'Syncing…');
+
+    const blob =
+      loadProfileData(
+        profileId
+      );
+
+    blob.cloudDirty =
+      true;
+
+    saveProfileData(
+      profileId,
+      blob
+    );
+  }
+
+  async function autoUpload() {
+    if (uploadPromise) {
+      return uploadPromise;
+    }
+
+    uploadPromise =
+      (async () => {
+        if (!isSignedIn()) {
+          return;
+        }
+
+        /*
+         * Never upload while the startup cloud read is still running.
+         */
+        if (
+          window.__ledgerFlowStartupSyncPromise
+        ) {
+          try {
+            await window.__ledgerFlowStartupSyncPromise;
+          } catch (_) {}
+        }
+
+        if (
+          !(
+            await ensureGoogleSession(
+              {
+                allowInteractive:
+                  false
+              }
+            )
+          )
+        ) {
+          updateStatus(
+            'offline',
+            'Saved locally • Google sync paused'
+          );
+
+          return;
+        }
+
+        const profile =
+          getProfiles().find(
+            item =>
+              item.id ===
+              state.activeProfileId
+          );
+
+        if (!profile) {
+          return;
+        }
+
+        const target =
+          resolveSyncTarget();
+
+        if (!target) {
+          return;
+        }
+
+        if (!target.tab) {
+          target.tab =
+            await provisionProfileTab(
+              profile.id
+            );
+        }
+
+        if (!target.tab) {
+          return;
+        }
+
+        state.syncPending =
+          true;
+
+        updateStatus(
+          'syncing',
+          'Syncing…'
+        );
+
+        try {
+          const blob =
+            loadProfileData(
+              profile.id
+            );
+
+          await apiRequest(
+            'write',
+            {
+              method:
+                'POST',
+
+              body:
+                syncWriteBody(
+                  {
+                    tab:
+                      target.tab
+                  },
+                  profile,
+                  blob
+                )
+            }
+          );
+
+          blob.cloudDirty =
+            false;
+
+          blob.lastSyncTime =
+            new Date()
+              .toLocaleTimeString(
+                'en-IN',
+                {
+                  hour:
+                    '2-digit',
+
+                  minute:
+                    '2-digit',
+
+                  second:
+                    '2-digit'
+                }
+              ) +
+            ', Today';
+
+          blob.lastSyncTimestamp =
+            Date.now();
+
+          saveProfileData(
+            profile.id,
+            blob
+          );
+
+          if (
+            profile.id ===
+            state.activeProfileId
+          ) {
+            state.lastSyncTime =
+              blob.lastSyncTime;
+
+            state.lastSyncTimestamp =
+              blob.lastSyncTimestamp;
+
+            saveState();
+          }
+
+          updateStatus(
+            'connected',
+            'Cloud Connected'
+          );
+
+          updateDatabaseStatus(
+            {
+              lastSyncTime:
+                blob.lastSyncTime
+            }
+          );
+        } catch (error) {
+          console.warn(
+            'Automatic upload failed:',
+            error
+          );
+
+          updateStatus(
+            'offline',
+            error?.status === 429
+              ? 'Cloud busy • retrying later'
+              : 'Cloud unavailable'
+          );
+        } finally {
+          state.syncPending =
+            false;
+
+          renderApp();
+        }
+      })();
+
     try {
-      await apiRequest('write', { method: 'POST', body: syncWriteBody(target) });
-      state.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
-      state.lastSyncTimestamp = Date.now();
-      saveState();
-      updateStatus('connected', 'Cloud Connected');
-      updateDatabaseStatus({ lastSyncTime: state.lastSyncTime });
-    } catch (error) {
-      console.warn('Automatic upload failed:', error);
-      updateStatus('offline', 'Cloud unavailable');
+      return await uploadPromise;
     } finally {
-      state.syncPending = false;
-      renderApp();
+      uploadPromise =
+        null;
     }
   }
 
   function scheduleUpload() {
-    if (window.__ledgerFlowUploadTimer) clearTimeout(window.__ledgerFlowUploadTimer);
-    window.__ledgerFlowUploadTimer = setTimeout(() => void autoUpload(), 800);
+    markProfileDirty();
+
+    if (
+      window.__ledgerFlowUploadTimer
+    ) {
+      clearTimeout(
+        window.__ledgerFlowUploadTimer
+      );
+    }
+
+    window.__ledgerFlowUploadTimer =
+      setTimeout(
+        () =>
+          void autoUpload(),
+        1200
+      );
   }
 
   async function triggerImmediateSync() {
