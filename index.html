@@ -3814,8 +3814,9 @@ async function adoptCloudProfiles(
             return syncRemainingProfiles(excludeId);
         }
 
-        // Startup Sync
-    async function startupSync() {
+    // Legacy startup sync implementation.
+    // Cloud startup synchronization is handled exclusively by js/auto-cloud.js.
+    async function legacyStartupSync() {
         updateStatus('syncing', 'Syncing...');
 
         state.selectedYear = String(new Date().getFullYear());
@@ -5052,10 +5053,23 @@ async function adoptCloudProfiles(
         // Save sync settings
         function saveSyncSettings() {
             const masterUrlInput = document.getElementById('master-url-input');
-            if (masterUrlInput) setMasterUrl(masterUrlInput.value.trim());
+        
+            if (masterUrlInput) {
+                setMasterUrl(masterUrlInput.value.trim());
+            }
+        
             saveState();
-            showModal('success', 'Sync Settings Saved', 'Your connection settings have been saved.');
-            startupSync();
+        
+            showModal(
+                'success',
+                'Sync Settings Saved',
+                'Your connection settings have been saved.'
+            );
+        
+            if (typeof window.startupSync === 'function') {
+                void window.startupSync();
+            }
+        
             switchTab('dashboard');
         }
 
@@ -5128,27 +5142,74 @@ async function adoptCloudProfiles(
         // account's namespace, then re-sync so every profile appears here.
         async function adoptAccountWorkspace(acc, oldUid) {
             saveAccount(acc);
-            if (getMasterUrl() && oldUid && oldUid !== acc.uid) {
+        
+            if (
+                getMasterUrl() &&
+                oldUid &&
+                oldUid !== acc.uid
+            ) {
                 try {
-                    await fetch(`${getMasterUrl()}?action=claim&uid=${acc.uid}&from=${oldUid}${authQuery()}`);
-                } catch (err) { console.warn('Account tab adoption failed:', err); }
+                    await fetch(
+                        `${getMasterUrl()}?action=claim&uid=${acc.uid}&from=${oldUid}${authQuery()}`
+                    );
+                } catch (err) {
+                    console.warn(
+                        'Account tab adoption failed:',
+                        err
+                    );
+                }
             }
+        
             populateAccountUI();
-            showModal('success', 'Signed In', 'You are signed in as ' + acc.email + '. All your profiles now sync automatically across every device signed in to this account.');
-            startupSync();
+        
+            showModal(
+                'success',
+                'Signed In',
+                'You are signed in as ' +
+                    acc.email +
+                    '. All your profiles now sync automatically across every device signed in to this account.'
+            );
+        
+            if (typeof window.startupSync === 'function') {
+                void window.startupSync();
+            }
         }
-
         function logOut() {
             const acc = getAccount();
+        
             if (acc && getMasterUrl()) {
-                try { fetch(`${getMasterUrl()}?action=logout&email=${encodeURIComponent(acc.email)}&token=${encodeURIComponent(acc.token)}`); } catch (err) {}
+                try {
+                    fetch(
+                        `${getMasterUrl()}?action=logout&email=${encodeURIComponent(
+                            acc.email
+                        )}&token=${encodeURIComponent(
+                            acc.token
+                        )}`
+                    );
+                } catch (err) {
+                    console.warn(
+                        'Cloud logout request failed:',
+                        err
+                    );
+                }
             }
+        
             saveAccount(null);
+        
             // Fresh anonymous namespace so this shared device starts clean.
             localStorage.removeItem('lf_uid');
+        
             populateAccountUI();
-            showModal('success', 'Signed Out', 'This device is now using a private anonymous workspace. Sign in again to reconnect your profiles.');
-            startupSync();
+        
+            showModal(
+                'success',
+                'Signed Out',
+                'This device is now using a private anonymous workspace. Sign in again to reconnect your profiles.'
+            );
+        
+            if (typeof window.startupSync === 'function') {
+                void window.startupSync();
+            }
         }
 
         // If the backend says our credentials are no longer valid (e.g. the
@@ -6402,9 +6463,11 @@ function archiveProfile(
                 typeof syncProfile ===
                 'function'
             ) {
-                void syncProfile(
-                    target
-                );
+                if (typeof window.syncProfile === 'function') {
+                    void window.syncProfile(
+                        profile
+                    );
+                }
             }
 
             if (
@@ -6474,7 +6537,11 @@ function archiveProfile(
                 typeof syncProfile ===
                 'function'
             ) {
-                void syncProfile(target);
+                if (typeof window.syncProfile === 'function') {
+                    void window.syncProfile(
+                        target
+                    );
+                }
             }
 
         function deleteProfile(profile) {
@@ -7209,7 +7276,7 @@ function archiveProfile(
         });
     </script>
 
-    <script src="./js/auto-cloud.js?v=26"></script>
+    <script src="./js/auto-cloud.js?v=27"></script>
 
     <!-- Service Worker Registration -->
     <script>
