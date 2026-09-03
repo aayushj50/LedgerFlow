@@ -7111,11 +7111,25 @@ function archiveProfile(
                 document.body.classList.remove('lf-splashing');
             };
 
-            try {
-                startupSync();
-            } catch (error) {
-                console.warn('Background startup sync could not start:', error);
-            }
+                        /*
+             * auto-cloud.js is loaded immediately after this inline script.
+             *
+             * Delay startup synchronization until the current JavaScript
+             * execution finishes so the newer cloud synchronization functions
+             * from auto-cloud.js replace the old inline synchronization
+             * functions before startupSync() is called.
+             */
+            setTimeout(() => {
+                Promise.resolve()
+                    .then(() => startupSync())
+                    .catch(error => {
+                        console.warn(
+                            'Background startup sync could not start:',
+                            error
+                        );
+                    });
+            }, 0);
+
             finishStartupSplash();
 
             // Task #7: enable the 3D tilt cards (desktop only, auto-skipped on
