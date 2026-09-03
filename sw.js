@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ledgerflow-cache-v28';
+const CACHE_NAME = 'ledgerflow-cache-v29';
 const ASSETS = [
   './',
   'index.html',
@@ -51,10 +51,17 @@ self.addEventListener('fetch', event => {
   // must always reach Vercel Functions so a stale service-worker response
   // can never turn a healthy backend into a cached 404.
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin === self.location.origin &&
-      (requestUrl.pathname.startsWith('/api/') ||
-       requestUrl.pathname.startsWith('/api/'))) {
-    event.respondWith(fetch(request));
+  
+  if (
+    requestUrl.origin === self.location.origin &&
+    requestUrl.pathname.startsWith('/api/')
+  ) {
+    event.respondWith(
+      fetch(request, {
+        cache: 'no-store'
+      })
+    );
+  
     return;
   }
 
