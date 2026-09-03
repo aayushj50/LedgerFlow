@@ -468,47 +468,480 @@ function normalizeTabName(name) {
   return cleaned || 'Personal';
 }
 
-async function ensureProfileTab(token, database, requestedName) {
-  const spreadsheet = await getSpreadsheet(token, database.id);
-  const existing = spreadsheet.sheets?.find(s => s.properties?.title === requestedName);
-  if (existing) {
-    await ensureProfileHeader(token, database.id, requestedName);
-    return {
-      tabName: requestedName,
-      sheetId: String(existing.properties.sheetId),
-      url: `${database.url}#gid=${existing.properties.sheetId}`,
-      name: requestedName
-    };
+async function getProfileIdMappings(
+  token,
+  database
+) {
+  const rows =
+    await readValues(
+      token,
+      database.id,
+      'ProfileSettings!A1:C'
+    );
+
+  const byProfileId =
+    new Map();
+
+  const byTabName =
+    new Map();
+
+  for (
+    const row of rows.slice(1)
+  ) {
+    const tabName =
+      String(row[0] || '');
+
+    const key =
+      String(row[1] || '');
+
+    const value =
+      String(row[2] || '');
+
+    if (
+      !tabName ||
+      key !== 'profileId' ||
+      !value
+    ) {
+      continue;
+    }
+
+    byProfileId.set(
+      value,
+      tabName
+    );
+
+    byTabName.set(
+      tabName,
+      value
+    );
   }
 
-  const safeName = normalizeTabName(requestedName);
-  const conflict = spreadsheet.sheets?.find(s => s.properties?.title.toLowerCase() === safeName.toLowerCase());
-  if (conflict) {
-    await ensureProfileHeader(token, database.id, conflict.properties.title);
-    return {
-      tabName: conflict.properties.title,
-      sheetId: String(conflict.properties.sheetId),
-      url: `${database.url}#gid=${conflict.properties.sheetId}`,
-      name: conflict.properties.title
-    };
-  }
-
-  const result = await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {
-    token,
-    method: 'POST',
-    body: { requests: [{ addSheet: { properties: { title: safeName } } }] }
-  });
-  const properties = result.replies?.[0]?.addSheet?.properties;
-  if (!properties?.title) throw new Error('Google Sheets did not return the new profile tab.');
-  await ensureProfileHeader(token, database.id, properties.title);
   return {
-    tabName: properties.title,
-    sheetId: String(properties.sheetId),
-    url: `${database.url}#gid=${properties.sheetId}`,
-    name: properties.title
+    rows,
+    byProfileId,
+    byTabName
   };
 }
 
+async function saveProfileIdMapping(
+  token,
+  database,
+  tabName,
+  profileId
+) {
+  if (!profileId) {
+    return;
+  }
+
+  const range =
+    'ProfileSettings!A1:C';
+
+  const rows =
+    await readValues(
+      token,
+      database.id,
+      range
+    );
+
+  const kept =
+    rows.length
+      ? [rows[0]]
+      : [
+          [
+            'Profile',
+            'Key',
+            'Value'
+          ]
+        ];
+
+  /*
+   * Keep all existing settings except an older profileId
+   * mapping belonging to this tab or this profile.
+   */
+  for (
+    const row of rows.slice(1)
+  ) {
+    const rowTab =
+      String(row[0] || '');
+
+    const rowKey =
+      String(row[1] || '');
+
+    const rowValue =
+      String(row[2] || '');
+
+    if (
+      rowKey === 'profileId' &&
+      (
+        rowTab === tabName ||
+        rowValue === String(profileId)
+      )
+    ) {
+      continue;
+    }
+
+    kept.push(row);
+  }
+
+  kept.push([
+    tabName,
+    'profileId',
+    String(profileId)
+  ]);
+
+  await clearValues(
+    token,
+    database.id,
+    range
+  );
+
+  await writeValues(
+    token,
+    database.id,
+    range,
+    kept
+  );
+}
+
+function getUniqueTabName(
+  requestedName,
+  spreadsheet
+) {
+  const baseName =
+    normalizeTabName(
+      requestedName
+    );
+
+  const existingNames =
+    new Set(
+      (spreadsheet.sheets || [])
+        .map(
+          sheet =>
+            String(
+              sheet.properties?.title ||
+              ''
+            ).toLowerCase()
+        )
+    );
+
+  if (
+    !existingNames.has(
+      baseName.toLowerCase()
+    )
+  ) {
+    return baseName;
+  }
+
+  let number = 2;
+
+  while (true) {
+    const suffix =
+      ` (${number})`;
+
+    const maxBaseLength =
+      Math.max(
+        1,
+        100 - suffix.length
+      );
+
+    const candidate =
+      baseName
+        .slice(
+          0,
+          maxBaseLength
+        ) +
+      suffix;
+
+    if (
+      !existingNames.has(
+        candidate.toLowerCase()
+      )
+    ) {
+      return candidate;
+    }
+
+    number += 1;
+  }
+}
+
+async function ensureProfileTab(
+  token,
+  database,
+  requestedName,
+  profileId = '',
+  existingTab = ''
+) {
+  const spreadsheet =
+    await getSpreadsheet(
+      token,
+      database.id
+    );
+
+  const sheets =
+    spreadsheet.sheets || [];
+
+  const mappings =
+    await getProfileIdMappings(
+      token,
+      database
+    );
+
+  const requestedProfileId =
+    String(profileId || '');
+
+  /*
+   * 1. A permanent profile ID already owns a tab.
+   *
+   * This is the most important check. Once a profile has been linked,
+   * its tab remains its own even if the visible profile name changes.
+   */
+  if (requestedProfileId) {
+    const mappedTab =
+      mappings.byProfileId.get(
+        requestedProfileId
+      );
+
+    if (mappedTab) {
+      const mappedSheet =
+        sheets.find(
+          sheet =>
+            sheet.properties?.title ===
+            mappedTab
+        );
+
+      if (mappedSheet) {
+        await ensureProfileHeader(
+          token,
+          database.id,
+          mappedTab
+        );
+
+        return {
+          tabName:
+            mappedTab,
+
+          sheetId:
+            String(
+              mappedSheet.properties.sheetId
+            ),
+
+          url:
+            `${database.url}#gid=${mappedSheet.properties.sheetId}`,
+
+          name:
+            mappedTab
+        };
+      }
+    }
+  }
+
+  /*
+   * 2. Existing local cloud link.
+   *
+   * This migrates profiles created before permanent IDs were added.
+   * The current profile claims its existing tab before any name-based
+   * lookup is performed.
+   */
+  const normalizedExistingTab =
+    String(existingTab || '')
+      .trim();
+
+  if (
+    requestedProfileId &&
+    normalizedExistingTab
+  ) {
+    const existingSheet =
+      sheets.find(
+        sheet =>
+          sheet.properties?.title ===
+          normalizedExistingTab
+      );
+
+    if (existingSheet) {
+      const existingOwner =
+        mappings.byTabName.get(
+          normalizedExistingTab
+        );
+
+      if (
+        !existingOwner ||
+        existingOwner ===
+          requestedProfileId
+      ) {
+        await ensureProfileHeader(
+          token,
+          database.id,
+          normalizedExistingTab
+        );
+
+        await saveProfileIdMapping(
+          token,
+          database,
+          normalizedExistingTab,
+          requestedProfileId
+        );
+
+        return {
+          tabName:
+            normalizedExistingTab,
+
+          sheetId:
+            String(
+              existingSheet.properties.sheetId
+            ),
+
+          url:
+            `${database.url}#gid=${existingSheet.properties.sheetId}`,
+
+          name:
+            normalizedExistingTab
+        };
+      }
+    }
+  }
+
+  const safeName =
+    normalizeTabName(
+      requestedName
+    );
+
+  /*
+   * 3. A tab with the requested name already exists.
+   *
+   * It can only be reused when it belongs to this same profile ID or
+   * when it is an old unclaimed tab being migrated.
+   */
+  const sameNameSheet =
+    sheets.find(
+      sheet =>
+        sheet.properties?.title
+          ?.toLowerCase() ===
+        safeName.toLowerCase()
+    );
+
+  if (sameNameSheet) {
+    const actualTabName =
+      sameNameSheet.properties.title;
+
+    const currentOwner =
+      mappings.byTabName.get(
+        actualTabName
+      );
+
+    if (
+      !currentOwner ||
+      currentOwner ===
+        requestedProfileId
+    ) {
+      await ensureProfileHeader(
+        token,
+        database.id,
+        actualTabName
+      );
+
+      if (requestedProfileId) {
+        await saveProfileIdMapping(
+          token,
+          database,
+          actualTabName,
+          requestedProfileId
+        );
+      }
+
+      return {
+        tabName:
+          actualTabName,
+
+        sheetId:
+          String(
+            sameNameSheet.properties.sheetId
+          ),
+
+        url:
+          `${database.url}#gid=${sameNameSheet.properties.sheetId}`,
+
+        name:
+          actualTabName
+      };
+    }
+  }
+
+  /*
+   * 4. Create a completely separate tab.
+   *
+   * If another profile owns the requested name, a unique tab name such
+   * as "Personal (2)" is generated automatically instead of allowing
+   * two profiles to share data.
+   */
+  const uniqueTabName =
+    getUniqueTabName(
+      safeName,
+      spreadsheet
+    );
+
+  const result =
+    await googleRequest(
+      `${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`,
+      {
+        token,
+        method: 'POST',
+        body: {
+          requests: [
+            {
+              addSheet: {
+                properties: {
+                  title:
+                    uniqueTabName
+                }
+              }
+            }
+          ]
+        }
+      }
+    );
+
+  const properties =
+    result.replies?.[0]
+      ?.addSheet
+      ?.properties;
+
+  if (!properties?.title) {
+    throw new Error(
+      'Google Sheets did not return the new profile tab.'
+    );
+  }
+
+  await ensureProfileHeader(
+    token,
+    database.id,
+    properties.title
+  );
+
+  if (requestedProfileId) {
+    await saveProfileIdMapping(
+      token,
+      database,
+      properties.title,
+      requestedProfileId
+    );
+  }
+
+  return {
+    tabName:
+      properties.title,
+
+    sheetId:
+      String(
+        properties.sheetId
+      ),
+
+    url:
+      `${database.url}#gid=${properties.sheetId}`,
+
+    name:
+      properties.title
+  };
+}
 async function ensureProfileHeader(token, spreadsheetId, tabName) {
   const values = await readValues(token, spreadsheetId, `${quoteSheet(tabName)}!A1:F1`);
   if (!values.length || values[0].join('|') !== 'ID|Date|Type|Description|Amount|Timestamp') {
@@ -571,11 +1004,28 @@ async function upsertProfileSettings(token, database, tabName, settings) {
   // Preserve settings belonging to every OTHER profile.
   // Theme is intentionally removed everywhere because it is device-local.
   for (const row of rows.slice(1)) {
-    const profile = String(row[0] || '');
-    const key = String(row[1] || '');
+    const profile =
+      String(row[0] || '');
 
-    if (profile === tabName) continue;
-    if (key === 'theme') continue;
+    const key =
+      String(row[1] || '');
+
+    /*
+     * Keep the permanent cloud identity mapping.
+     *
+     * Normal settings for the current profile are replaced below,
+     * but profileId must survive every synchronization.
+     */
+    if (
+      profile === tabName &&
+      key !== 'profileId'
+    ) {
+      continue;
+    }
+
+    if (key === 'theme') {
+      continue;
+    }
 
     kept.push(row);
   }
@@ -584,13 +1034,25 @@ async function upsertProfileSettings(token, database, tabName, settings) {
 
   // Read the current profile's existing values before replacing them.
   for (const row of rows.slice(1)) {
-    const profile = String(row[0] || '');
-    const key = String(row[1] || '');
+    const profile =
+      String(row[0] || '');
 
-    if (profile !== tabName) continue;
-    if (key === 'theme') continue;
+    const key =
+      String(row[1] || '');
 
-    existingProfileSettings[key] = row[2] ?? '';
+    if (profile !== tabName) {
+      continue;
+    }
+
+    if (
+      key === 'theme' ||
+      key === 'profileId'
+    ) {
+      continue;
+    }
+
+    existingProfileSettings[key] =
+      row[2] ?? '';
   }
 
   const incomingSettings = settings && typeof settings === 'object'
@@ -824,9 +1286,44 @@ async function handle(request) {
   }
 
   if (action === 'provision') {
-    const name = body.name || url.searchParams.get('name') || 'Personal';
-    const profile = await ensureProfileTab(token, database, name);
-    return finish(json({ status: 'success', ...profile, sheetId: database.id, url: profile.url, databaseUrl: database.url }), request, session);
+    const name =
+      body.name ||
+      url.searchParams.get('name') ||
+      'Personal';
+
+    const profileId =
+      body.profileId ||
+      url.searchParams.get('profileId') ||
+      '';
+
+    const existingTab =
+      body.existingTab ||
+      url.searchParams.get('existingTab') ||
+      '';
+
+    const profile =
+      await ensureProfileTab(
+        token,
+        database,
+        name,
+        profileId,
+        existingTab
+      );
+
+    return finish(
+      json({
+        status: 'success',
+        ...profile,
+        sheetId:
+          database.id,
+        url:
+          profile.url,
+        databaseUrl:
+          database.url
+      }),
+      request,
+      session
+    );
   }
 
   if (action === 'read') {
