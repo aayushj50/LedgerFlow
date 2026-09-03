@@ -4467,20 +4467,34 @@
                 scheduleUpload();
             }
         }
-        // Update reconcile date
-        function updateReconcileDate(dateStr) {
-            state.lastCheckedDate = dateStr;
-            saveState();
 
-            // Force update the input immediately
-            const reconcileInput = document.getElementById("reconcile-date");
-            if (reconcileInput) {
-                reconcileInput.value = dateStr;
-                reconcileInput.setAttribute('value', dateStr);
-            }
+    // Update reconcile date
+    function updateReconcileDate(dateStr) {
+        const today = new Date().toISOString().split('T')[0];
 
-            if (state.autoSync && resolveSyncTarget()) { renderApp(); scheduleUpload(); } else { renderApp(); }
+        // Never allow a future reconciliation date.
+        if (dateStr && dateStr > today) {
+            dateStr = today;
         }
+
+        state.lastCheckedDate = dateStr;
+        saveState();
+
+        // Force update the input immediately
+        const reconcileInput = document.getElementById("reconcile-date");
+        if (reconcileInput) {
+            reconcileInput.value = dateStr;
+            reconcileInput.setAttribute('value', dateStr);
+            reconcileInput.max = today;
+        }
+
+        if (state.autoSync && resolveSyncTarget()) {
+            renderApp();
+            scheduleUpload();
+        } else {
+            renderApp();
+        }
+    }
 
         // Save sync settings
         function saveSyncSettings() {
@@ -5632,36 +5646,94 @@
             });
         }
 
-        window.addEventListener('load', () => {
-            const today = new Date().toISOString().split('T')[0];
-            const txDateInput = document.getElementById('tx-date');
-            if (txDateInput) {
-                txDateInput.value = today;
-                txDateInput.max = today; // Prevent future dates (requirement #4)
+    window.addEventListener('load', () => {
+        const today = new Date().toISOString().split('T')[0];
+
+        /*
+         * Prevent future dates across the entire application.
+         *
+         * This automatically applies to:
+         * - Add Transaction date
+         * - Bank Reconcile date
+         * - Dashboard From date
+         * - Dashboard To date
+         * - Reports From date
+         * - Reports To date
+         * - Export From date
+         * - Export To date
+         * - Any future input[type="date"] added to the application
+         */
+        const restrictFutureDates = () => {
+            document.querySelectorAll('input[type="date"]').forEach((input) => {
+                input.max = today;
+
+                // If a future date already exists, replace it with today.
+                if (input.value && input.value > today) {
+                    input.value = today;
+                }
+
+                const preventFutureDate = () => {
+                    if (input.value && input.value > today) {
+                        input.value = today;
+
+                        // Trigger existing change handlers after correcting
+                        // a manually entered future date.
+                        input.dispatchEvent(
+                            new Event('change', { bubbles: true })
+                        );
+                    }
+                };
+
+                // Prevent manual typing or programmatic future-date input.
+                input.addEventListener('input', preventFutureDate);
+                input.addEventListener('change', preventFutureDate);
+            });
+        };
+
+        restrictFutureDates();
+
+        const txDateInput = document.getElementById('tx-date');
+        if (txDateInput) {
+            txDateInput.value = today;
+            txDateInput.max = today;
+        }
+
+        // Explicitly constrain the Bank Reconcile date.
+        const reconcileDateInput = document.getElementById('reconcile-date');
+        if (reconcileDateInput) {
+            reconcileDateInput.max = today;
+        }
+
+        // Automatically follow the device's default color scheme preference.
+        // Theme is local-only and is never stored or synchronized.
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', prefersDark);
+
+        // Profile bootstrap: migrate any legacy single-ledger data into a
+        // default 'Personal' profile, then restore the active profile.
+        migrateLegacyData();
+        state.activeProfileId = localStorage.getItem('lf_active_profile');
+        const profiles = getProfiles();
+        if (!state.activeProfileId || !profiles.some(p => p.id === state.activeProfileId)) {
+            state.activeProfileId = profiles.length ? profiles[0].id : null;
+            if (state.activeProfileId) localStorage.setItem('lf_active_profile', state.activeProfileId);
+        }
+        loadActiveProfileIntoState();
+
+        const reconcileDateEl = document.getElementById('reconcile-date');
+        if (reconcileDateEl) {
+            reconcileDateEl.value = state.lastCheckedDate;
+
+            // Ensure a future date restored from saved data cannot remain.
+            if (
+                reconcileDateEl.value &&
+                reconcileDateEl.value > today
+            ) {
+                reconcileDateEl.value = today;
+                state.lastCheckedDate = today;
+                saveState();
             }
-
-            // Also constrain reconcile date
-            const reconcileDateInput = document.getElementById('reconcile-date');
-            if (reconcileDateInput) reconcileDateInput.max = today;
-
-            // Automatically follow the device's default color scheme preference.
-            // Theme is local-only and is never stored or synchronized.
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            document.documentElement.classList.toggle('dark', prefersDark);
-
-            // Profile bootstrap: migrate any legacy single-ledger data into a
-            // default 'Personal' profile, then restore the active profile.
-            migrateLegacyData();
-            state.activeProfileId = localStorage.getItem('lf_active_profile');
-            const profiles = getProfiles();
-            if (!state.activeProfileId || !profiles.some(p => p.id === state.activeProfileId)) {
-                state.activeProfileId = profiles.length ? profiles[0].id : null;
-                if (state.activeProfileId) localStorage.setItem('lf_active_profile', state.activeProfileId);
-            }
-            loadActiveProfileIntoState();
-
-            const reconcileDateEl = document.getElementById('reconcile-date');
-            if (reconcileDateEl) reconcileDateEl.value = state.lastCheckedDate;
+        }
 
             toggleTypeUI('Receive');
             renderProfileManager();
