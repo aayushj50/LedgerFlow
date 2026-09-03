@@ -786,11 +786,11 @@
 
         table.lf-tbl {
             width: 100% !important;
-            max-width: 100% !important;
             min-width: 0 !important;
+            max-width: 100% !important;
             table-layout: fixed !important;
-            border-collapse: collapse !important;
-            text-align: center !important;
+            display: table !important;
+            overflow: hidden !important;
         }
 
         /* Generous vertical row padding on desktop */
@@ -847,18 +847,34 @@
             text-align: center !important;
         }
 
-        table.lf-tbl td.lf-tbl-action .lf-icon-btn {
-            display: inline-flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            width: 28px !important;
-            height: 28px !important;
-            padding: 4px !important;
-        }
+    table.lf-tbl td.lf-tbl-action .lf-icon-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 28px !important;
+        height: 28px !important;
+        padding: 4px !important;
+    }
 
-        /* ══════════════════════════════════════════════════════════════════
-           MOBILE TRANSACTION TABLE (STRICT 3 COLUMNS: TICK | DATE | AMOUNT)
-           ══════════════════════════════════════════════════════════════════ */
+    /* Prevent large transaction amounts from overlapping other columns */
+    table.lf-tbl td.lf-tbl-amount {
+        min-width: 0 !important;
+        overflow: hidden !important;
+    }
+
+    table.lf-tbl td.lf-tbl-amount > span {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        text-align: center !important;
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+       MOBILE TRANSACTION TABLE (STRICT 3 COLUMNS: TICK | DATE | AMOUNT)
+       ══════════════════════════════════════════════════════════════════ */
         @media (max-width: 767px) {
             table.lf-tbl {
                 width: 100% !important;
@@ -918,39 +934,43 @@
                 text-align: center !important;
             }
 
-            /* 3. AMOUNT (Centered Column) - Identical in ON and OFF */
-            table.lf-tbl th.lf-tbl-amount,
-            table.lf-tbl td.lf-tbl-amount,
-            table.lf-tbl th[data-sort="amount"],
-            table.lf-tbl td[data-sort="amount"],
-            table.lf-tbl.lf-reconcile-on th.lf-tbl-amount,
-            table.lf-tbl.lf-reconcile-on td.lf-tbl-amount,
-            table.lf-tbl.lf-reconcile-off th.lf-tbl-amount,
-            table.lf-tbl.lf-reconcile-off td.lf-tbl-amount {
-                display: table-cell !important;
-                width: 130px !important;
-                min-width: 130px !important;
-                max-width: 140px !important;
-                padding: 14px 6px !important;
-                text-align: center !important;
-                vertical-align: middle !important;
-                font-size: 13px !important;
-                font-weight: 700 !important;
-                white-space: nowrap !important;
-            }
+        /* 3. AMOUNT (Centered Column) - Identical in ON and OFF */
+        table.lf-tbl th.lf-tbl-amount,
+        table.lf-tbl td.lf-tbl-amount,
+        table.lf-tbl th[data-sort="amount"],
+        table.lf-tbl td[data-sort="amount"],
+        table.lf-tbl.lf-reconcile-on th.lf-tbl-amount,
+        table.lf-tbl.lf-reconcile-on td.lf-tbl-amount,
+        table.lf-tbl.lf-reconcile-off th.lf-tbl-amount,
+        table.lf-tbl.lf-reconcile-off td.lf-tbl-amount {
+            display: table-cell !important;
+            width: 38% !important;
+            min-width: 0 !important;
+            max-width: 38% !important;
+            padding: 14px 6px !important;
+            overflow: hidden !important;
+            text-align: center !important;
+            vertical-align: middle !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            white-space: nowrap !important;
+        }
 
-            table.lf-tbl th.lf-tbl-amount > span,
-            table.lf-tbl td.lf-tbl-amount > span,
-            table.lf-tbl th[data-sort="amount"] > span,
-            table.lf-tbl td[data-sort="amount"] > span {
-                display: inline-flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                width: 100% !important;
-                text-align: center !important;
-                margin: 0 auto !important;
-                transform: none !important;
-            }
+        table.lf-tbl th.lf-tbl-amount > span,
+        table.lf-tbl td.lf-tbl-amount > span,
+        table.lf-tbl th[data-sort="amount"] > span,
+        table.lf-tbl td[data-sort="amount"] > span {
+            display: block !important;
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
+            text-align: center !important;
+            margin: 0 !important;
+            transform: none !important;
+        }
 
             /* 4. Hide all extra columns on mobile */
             table.lf-tbl th.lf-tbl-status,
