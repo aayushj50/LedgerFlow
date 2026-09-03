@@ -1813,17 +1813,45 @@
             </div>
 
             <!-- Profile Manager -->
-            <div id="profile-manager" class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300">
+            <div id="profile-manager" class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300">
                 <div class="mb-4">
                     <h3 class="text-lg font-bold text-slate-900 dark:text-white">Profile Manager</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Create and manage separate ledgers — each with its own transactions, settings, and sync.</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Create and manage separate ledgers. Archived profiles remain safely stored but are hidden from the active profile switcher.</p>
                 </div>
+
+                <!-- Active Profiles -->
                 <div id="profile-manager-list" class="space-y-2"></div>
-                <div id="profile-manager-empty" class="hidden text-sm text-slate-400 py-6 text-center">No profiles yet.</div>
-                <form onsubmit="createProfile(event)" class="mt-4 flex flex-col sm:flex-row gap-3">
+                <div id="profile-manager-empty" class="hidden text-sm text-slate-400 py-6 text-center">
+                    No active profiles yet.
+                </div>
+
+                <!-- Archived Profiles -->
+                <div id="profile-manager-archive-section" class="hidden mt-6 pt-5 border-t border-slate-200 dark:border-slate-700">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-700 dark:text-slate-200">
+                                Archived Profiles
+                            </h4>
+                            <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                                Archived profiles and their data are kept safely and can be restored anytime.
+                            </p>
+                        </div>
+
+                        <span id="profile-archive-count" class="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300">
+                            0
+                        </span>
+                    </div>
+
+                    <div id="profile-manager-archive-list" class="space-y-2"></div>
+                </div>
+
+                <form onsubmit="createProfile(event)" class="mt-6 flex flex-col sm:flex-row gap-3">
                     <input type="text" id="new-profile-name" placeholder="New profile name (e.g. Business, Travel, Family)" maxlength="40" required class="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
+
                     <button type="submit" class="lf-cta bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-5 rounded-xl transition-all text-sm flex items-center justify-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
                         Create Profile
                     </button>
                 </form>
@@ -2184,7 +2212,37 @@
         const PROFILE_COLORS = ['#059669', '#2563eb', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
 
         function getProfiles() {
-            try { return JSON.parse(localStorage.getItem('lf_profiles') || '[]'); } catch (e) { return []; }
+            try {
+                const profiles = JSON.parse(
+                    localStorage.getItem('lf_profiles') || '[]'
+                );
+
+                return Array.isArray(profiles)
+                    ? profiles.map(profile => ({
+                        ...profile,
+                        archived: profile.archived === true,
+                        archivedAt: profile.archivedAt || null
+                    }))
+                    : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function getActiveProfiles() {
+            return getProfiles().filter(profile => profile.archived !== true);
+        }
+
+        function getArchivedProfiles() {
+            return getProfiles().filter(profile => profile.archived === true);
+        }
+
+        function isProfileArchived(profileId) {
+            const profile = getProfiles().find(
+                profile => profile.id === profileId
+            );
+
+            return !!(profile && profile.archived === true);
         }
 
         function saveProfiles(profiles) {
@@ -2427,28 +2485,88 @@
         // Shared builder for both the desktop dropdown and the mobile menu
         function populateProfileList(list) {
             if (!list) return;
+
             list.innerHTML = '';
-            getProfiles().forEach(p => {
+
+            getActiveProfiles().forEach(p => {
                 const isActive = p.id === state.activeProfileId;
-                const bal = profileNetBalance(loadProfileData(p.id));
+                const bal = profileNetBalance(
+                    loadProfileData(p.id)
+                );
+
                 const btn = document.createElement('button');
+
                 btn.type = 'button';
-                btn.onclick = () => { closeProfileMenu(); closeMobileMenu(); switchProfile(p.id); };
-                btn.className = "w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors" + (isActive ? " bg-emerald-50/60 dark:bg-emerald-950/30" : "");
+
+                btn.onclick = () => {
+                    closeProfileMenu();
+                    closeMobileMenu();
+                    switchProfile(p.id);
+                };
+
+                btn.className =
+                    "w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors" +
+                    (
+                        isActive
+                            ? " bg-emerald-50/60 dark:bg-emerald-950/30"
+                            : ""
+                    );
+
                 const avatar = document.createElement('span');
-                avatar.className = "w-6 h-6 rounded-full text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0";
-                avatar.style.background = PROFILE_COLORS[p.color % PROFILE_COLORS.length];
-                avatar.textContent = (p.name || '?').charAt(0).toUpperCase();
+
+                avatar.className =
+                    "w-6 h-6 rounded-full text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0";
+
+                avatar.style.background =
+                    PROFILE_COLORS[
+                        p.color % PROFILE_COLORS.length
+                    ];
+
+                avatar.textContent =
+                    (p.name || '?').charAt(0).toUpperCase();
+
                 const label = document.createElement('span');
-                label.className = "text-xs font-semibold text-slate-700 dark:text-slate-200 truncate flex-1";
+
+                label.className =
+                    "text-xs font-semibold text-slate-700 dark:text-slate-200 truncate flex-1";
+
                 label.textContent = p.name;
+
                 const balance = document.createElement('span');
-                balance.className = "text-[10px] font-bold whitespace-nowrap flex-shrink-0 " + (bal > 0 ? "text-emerald-600 dark:text-emerald-400" : (bal < 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-400 dark:text-slate-500"));
-                balance.textContent = formatNetBalance(bal);
+
+                balance.className =
+                    "text-[10px] font-bold whitespace-nowrap flex-shrink-0 " +
+                    (
+                        bal > 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : (
+                                bal < 0
+                                    ? "text-rose-600 dark:text-rose-400"
+                                    : "text-slate-400 dark:text-slate-500"
+                            )
+                    );
+
+                balance.textContent =
+                    formatNetBalance(bal);
+
                 const badge = document.createElement('span');
-                badge.className = "text-[10px] font-bold " + (isActive ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400");
-                badge.textContent = isActive ? '●' : '';
-                btn.appendChild(avatar); btn.appendChild(label); btn.appendChild(balance); btn.appendChild(badge);
+
+                badge.className =
+                    "text-[10px] font-bold " +
+                    (
+                        isActive
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-slate-400"
+                    );
+
+                badge.textContent =
+                    isActive ? '●' : '';
+
+                btn.appendChild(avatar);
+                btn.appendChild(label);
+                btn.appendChild(balance);
+                btn.appendChild(badge);
+
                 list.appendChild(btn);
             });
         }
@@ -2479,9 +2597,22 @@
         }
 
         function switchProfile(id) {
-            if (id === state.activeProfileId) { closeProfileMenu(); return; }
-            const target = getProfiles().find(p => p.id === id);
-            if (!target) return;
+            if (id === state.activeProfileId) {
+                closeProfileMenu();
+                return;
+            }
+
+            const target =
+                getProfiles().find(
+                    p => p.id === id
+                );
+
+            if (
+                !target ||
+                target.archived === true
+            ) {
+                return;
+            }
 
             saveState();
             state.activeProfileId = id;
@@ -3246,10 +3377,22 @@
         // throw, so one bad profile can't block the others.
         async function syncRemainingProfiles(excludeId) {
             const results = [];
-            for (const p of getProfiles()) {
-                if (p.id === excludeId) continue;
-                results.push(await syncProfile(p));
+
+            for (
+                const p of getProfiles()
+                    .filter(
+                        profile =>
+                            profile.id !== excludeId &&
+                            profile.archived !== true
+                    )
+            ) {
+                results.push(
+                    await syncProfile(p)
+                );
             }
+
+            return results;
+        }
             return results;
         }
 
@@ -5261,81 +5404,364 @@
         // ==========================================================
 
         function renderProfileManager() {
-            const list = document.getElementById('profile-manager-list');
-            const empty = document.getElementById('profile-manager-empty');
-            if (!list) return;
-            list.innerHTML = '';
-            const profiles = getProfiles();
-            if (empty) empty.classList.toggle('hidden', profiles.length > 0);
+            const activeList =
+                document.getElementById(
+                    'profile-manager-list'
+                );
 
-            profiles.forEach(p => {
-                const data = loadProfileData(p.id);
-                const isActive = p.id === state.activeProfileId;
-                const txCount = Array.isArray(data.transactions) ? data.transactions.length : 0;
+            const activeEmpty =
+                document.getElementById(
+                    'profile-manager-empty'
+                );
 
-                const row = document.createElement('div');
-                row.className = "flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl border transition-colors " +
-                    (isActive
-                        ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20"
-                        : "border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30");
+            const archiveSection =
+                document.getElementById(
+                    'profile-manager-archive-section'
+                );
 
-                const left = document.createElement('div');
-                left.className = "flex items-center gap-3 min-w-0 flex-1";
+            const archiveList =
+                document.getElementById(
+                    'profile-manager-archive-list'
+                );
 
-                const avatar = document.createElement('span');
-                avatar.className = "w-9 h-9 rounded-xl text-white flex items-center justify-center text-sm font-bold flex-shrink-0";
-                avatar.style.background = PROFILE_COLORS[p.color % PROFILE_COLORS.length];
-                avatar.textContent = (p.name || '?').charAt(0).toUpperCase();
+            const archiveCount =
+                document.getElementById(
+                    'profile-archive-count'
+                );
 
-                const meta = document.createElement('div');
+            if (!activeList) return;
+
+            activeList.innerHTML = '';
+
+            if (archiveList) {
+                archiveList.innerHTML = '';
+            }
+
+            const activeProfiles =
+                getActiveProfiles();
+
+            const archivedProfiles =
+                getArchivedProfiles();
+
+            if (activeEmpty) {
+                activeEmpty.classList.toggle(
+                    'hidden',
+                    activeProfiles.length > 0
+                );
+            }
+
+            if (archiveSection) {
+                archiveSection.classList.toggle(
+                    'hidden',
+                    archivedProfiles.length === 0
+                );
+            }
+
+            if (archiveCount) {
+                archiveCount.textContent =
+                    archivedProfiles.length;
+            }
+
+            function createProfileRow(
+                profile,
+                archived
+            ) {
+                const data =
+                    loadProfileData(profile.id);
+
+                const isActive =
+                    !archived &&
+                    profile.id === state.activeProfileId;
+
+                const txCount =
+                    Array.isArray(data.transactions)
+                        ? data.transactions.length
+                        : 0;
+
+                const row =
+                    document.createElement('div');
+
+                row.className =
+                    "flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl border transition-colors " +
+                    (
+                        archived
+                            ? "border-slate-200 dark:border-slate-700 bg-slate-100/50 dark:bg-slate-900/50 opacity-80"
+                            : (
+                                isActive
+                                    ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20"
+                                    : "border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30"
+                            )
+                    );
+
+                const left =
+                    document.createElement('div');
+
+                left.className =
+                    "flex items-center gap-3 min-w-0 flex-1";
+
+                const avatar =
+                    document.createElement('span');
+
+                avatar.className =
+                    "w-9 h-9 rounded-xl text-white flex items-center justify-center text-sm font-bold flex-shrink-0";
+
+                avatar.style.background =
+                    PROFILE_COLORS[
+                        profile.color %
+                        PROFILE_COLORS.length
+                    ];
+
+                avatar.textContent =
+                    (profile.name || '?')
+                        .charAt(0)
+                        .toUpperCase();
+
+                const meta =
+                    document.createElement('div');
+
                 meta.className = "min-w-0";
-                const nameRow = document.createElement('div');
-                nameRow.className = "flex items-center gap-2 flex-wrap";
-                const nameSpan = document.createElement('span');
-                nameSpan.className = "text-sm font-bold text-slate-800 dark:text-slate-100 truncate";
-                nameSpan.textContent = p.name;
+
+                const nameRow =
+                    document.createElement('div');
+
+                nameRow.className =
+                    "flex items-center gap-2 flex-wrap";
+
+                const nameSpan =
+                    document.createElement('span');
+
+                nameSpan.className =
+                    "text-sm font-bold text-slate-800 dark:text-slate-100 truncate";
+
+                nameSpan.textContent =
+                    profile.name;
+
                 nameRow.appendChild(nameSpan);
+
                 if (isActive) {
-                    const activeBadge = document.createElement('span');
-                    activeBadge.className = "text-[10px] font-bold text-white bg-emerald-600 px-2 py-0.5 rounded-full";
-                    activeBadge.textContent = "Active";
-                    nameRow.appendChild(activeBadge);
+                    const activeBadge =
+                        document.createElement('span');
+
+                    activeBadge.className =
+                        "text-[10px] font-bold text-white bg-emerald-600 px-2 py-0.5 rounded-full";
+
+                    activeBadge.textContent =
+                        "Active";
+
+                    nameRow.appendChild(
+                        activeBadge
+                    );
                 }
-                const sub = document.createElement('div');
-                sub.className = "text-[11px] text-slate-400 font-medium mt-0.5";
-                const syncLabel = data.tabName ? 'Auto tab ready' : (data.sheetId ? 'Legacy sheet linked' : 'No cloud sync');
-                sub.textContent = txCount + (txCount === 1 ? ' transaction' : ' transactions') + ' · ' + syncLabel;
-                const syncStatus = document.createElement('div');
-                syncStatus.className = "text-[11px] font-medium mt-0.5 " + (data.lastSyncTime ? "text-slate-500 dark:text-slate-400" : "text-amber-500 dark:text-amber-400");
-                syncStatus.textContent = data.lastSyncTime ? 'Last synced ' + data.lastSyncTime : 'Never synced';
+
+                if (archived) {
+                    const archivedBadge =
+                        document.createElement('span');
+
+                    archivedBadge.className =
+                        "text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded-full";
+
+                    archivedBadge.textContent =
+                        "Archived";
+
+                    nameRow.appendChild(
+                        archivedBadge
+                    );
+                }
+
+                const sub =
+                    document.createElement('div');
+
+                sub.className =
+                    "text-[11px] text-slate-400 font-medium mt-0.5";
+
+                const syncLabel =
+                    data.tabName
+                        ? 'Auto tab ready'
+                        : (
+                            data.sheetId
+                                ? 'Legacy sheet linked'
+                                : 'No cloud sync'
+                        );
+
+                sub.textContent =
+                    txCount +
+                    (
+                        txCount === 1
+                            ? ' transaction'
+                            : ' transactions'
+                    ) +
+                    ' · ' +
+                    syncLabel;
+
+                const syncStatus =
+                    document.createElement('div');
+
+                syncStatus.className =
+                    "text-[11px] font-medium mt-0.5 " +
+                    (
+                        data.lastSyncTime
+                            ? "text-slate-500 dark:text-slate-400"
+                            : "text-amber-500 dark:text-amber-400"
+                    );
+
+                syncStatus.textContent =
+                    archived
+                        ? (
+                            profile.archivedAt
+                                ? 'Archived ' +
+                                    new Date(
+                                        profile.archivedAt
+                                    ).toLocaleDateString(
+                                        'en-IN',
+                                        {
+                                            day: 'numeric',
+                                            month: 'short',
+                                            year: 'numeric'
+                                        }
+                                    )
+                                : 'Archived'
+                        )
+                        : (
+                            data.lastSyncTime
+                                ? 'Last synced ' +
+                                    data.lastSyncTime
+                                : 'Never synced'
+                        );
+
                 meta.appendChild(nameRow);
                 meta.appendChild(sub);
                 meta.appendChild(syncStatus);
-                if (data.sheetUrl) {
-                    const sheetLink = document.createElement('a');
-                    sheetLink.href = data.sheetUrl;
-                    sheetLink.target = '_blank';
-                    sheetLink.rel = 'noopener noreferrer';
-                    sheetLink.className = "text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:text-sky-500 inline-flex items-center gap-1 mt-0.5";
-                    sheetLink.textContent = 'Open sheet ↗';
-                    meta.appendChild(sheetLink);
+
+                if (
+                    data.sheetUrl &&
+                    !archived
+                ) {
+                    const sheetLink =
+                        document.createElement('a');
+
+                    sheetLink.href =
+                        data.sheetUrl;
+
+                    sheetLink.target =
+                        '_blank';
+
+                    sheetLink.rel =
+                        'noopener noreferrer';
+
+                    sheetLink.className =
+                        "text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:text-sky-500 inline-flex items-center gap-1 mt-0.5";
+
+                    sheetLink.textContent =
+                        'Open sheet ↗';
+
+                    meta.appendChild(
+                        sheetLink
+                    );
                 }
 
                 left.appendChild(avatar);
                 left.appendChild(meta);
                 row.appendChild(left);
 
-                const actions = document.createElement('div');
-                actions.className = "flex items-center gap-1.5 flex-wrap";
-                if (!isActive) {
-                    actions.appendChild(makeProfileActionBtn('Switch', 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40', () => switchProfile(p.id)));
+                const actions =
+                    document.createElement('div');
+
+                actions.className =
+                    "flex items-center gap-1.5 flex-wrap";
+
+                if (archived) {
+                    actions.appendChild(
+                        makeProfileActionBtn(
+                            'Restore',
+                            'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40',
+                            () => restoreProfile(profile)
+                        )
+                    );
+
+                    actions.appendChild(
+                        makeProfileActionBtn(
+                            'Delete',
+                            'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40',
+                            () => deleteProfile(profile)
+                        )
+                    );
+                } else {
+                    if (!isActive) {
+                        actions.appendChild(
+                            makeProfileActionBtn(
+                                'Switch',
+                                'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40',
+                                () => switchProfile(
+                                    profile.id
+                                )
+                            )
+                        );
+                    }
+
+                    actions.appendChild(
+                        makeProfileActionBtn(
+                            'Rename',
+                            'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700',
+                            () => renameProfile(
+                                profile
+                            )
+                        )
+                    );
+
+                    actions.appendChild(
+                        makeProfileActionBtn(
+                            'Duplicate',
+                            'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700',
+                            () => duplicateProfile(
+                                profile
+                            )
+                        )
+                    );
+
+                    actions.appendChild(
+                        makeProfileActionBtn(
+                            'Archive',
+                            'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40',
+                            () => archiveProfile(
+                                profile
+                            )
+                        )
+                    );
+
+                    actions.appendChild(
+                        makeProfileActionBtn(
+                            'Delete',
+                            'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40',
+                            () => deleteProfile(
+                                profile
+                            )
+                        )
+                    );
                 }
-                actions.appendChild(makeProfileActionBtn('Rename', 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700', () => renameProfile(p)));
-                actions.appendChild(makeProfileActionBtn('Duplicate', 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700', () => duplicateProfile(p)));
-                actions.appendChild(makeProfileActionBtn('Delete', 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40', () => deleteProfile(p)));
+
                 row.appendChild(actions);
 
-                list.appendChild(row);
+                return row;
+            }
+
+            activeProfiles.forEach(profile => {
+                activeList.appendChild(
+                    createProfileRow(
+                        profile,
+                        false
+                    )
+                );
+            });
+
+            archivedProfiles.forEach(profile => {
+                if (!archiveList) return;
+
+                archiveList.appendChild(
+                    createProfileRow(
+                        profile,
+                        true
+                    )
+                );
             });
         }
 
@@ -5403,7 +5829,9 @@
                 id: crypto.randomUUID(),
                 name: name.slice(0, 40),
                 color: profiles.length % PROFILE_COLORS.length,
-                createdAt: Date.now()
+                createdAt: Date.now(),
+                archived: false,
+                archivedAt: null
             };
             saveProfileData(newProfile.id, { transactions: [], reconcileDate: '', reconcileEnabled: true, sheetId: '', sheetUrl: '', tabName: '', autoSync: true, lastSyncTime: null, lastSyncTimestamp: 0 });
             profiles.push(newProfile);
@@ -5478,7 +5906,9 @@
                 id: crypto.randomUUID(),
                 name: newName.slice(0, 40),
                 color: profiles.length % PROFILE_COLORS.length,
-                createdAt: Date.now()
+                createdAt: Date.now(),
+                archived: false,
+                archivedAt: null
             };
             // Copy transactions/settings but NOT the sync link — every
             // profile must own its own tab, so the duplicate gets a
@@ -5504,6 +5934,127 @@
             renderProfileManager();
             renderProfileSwitcher();
             showModal('success', 'Profile Duplicated', 'Created "' + newName + '" from "' + profile.name + '".' + (provisioned ? ' Its own tab in the master sheet is ready.' : ''));
+        }
+
+        function archiveProfile(profile) {
+            const profiles = getProfiles();
+
+            const activeProfiles =
+                profiles.filter(
+                    item => item.archived !== true
+                );
+
+            if (
+                profile.archived === true ||
+                activeProfiles.length <= 1
+            ) {
+                showModal(
+                    'error',
+                    'Cannot Archive',
+                    'At least one active profile must remain.'
+                );
+
+                return;
+            }
+
+            const target =
+                profiles.find(
+                    item => item.id === profile.id
+                );
+
+            if (!target) return;
+
+            showModal(
+                'confirm',
+                'Archive Profile',
+                'Archive "' +
+                    profile.name +
+                    '"? Its transactions and data will be kept safely, but the profile will be removed from the active profile switcher. You can restore it anytime.',
+                'Archive',
+                () => {
+                    target.archived = true;
+                    target.archivedAt = Date.now();
+
+                    saveProfiles(profiles);
+
+                    if (
+                        state.activeProfileId ===
+                        profile.id
+                    ) {
+                        const nextProfile =
+                            profiles.find(
+                                item =>
+                                    item.id !==
+                                        profile.id &&
+                                    item.archived !==
+                                        true
+                            );
+
+                        if (nextProfile) {
+                            saveState();
+
+                            state.activeProfileId =
+                                nextProfile.id;
+
+                            localStorage.setItem(
+                                'lf_active_profile',
+                                nextProfile.id
+                            );
+
+                            loadActiveProfileIntoState();
+
+                            buildCalendarSelectors();
+                            renderApp();
+                            switchTab(
+                                'dashboard'
+                            );
+                        }
+                    }
+
+                    renderProfileManager();
+                    renderProfileSwitcher();
+
+                    showModal(
+                        'success',
+                        'Profile Archived',
+                        '"' +
+                            profile.name +
+                            '" has been moved to the archive.'
+                    );
+                }
+            );
+        }
+
+        function restoreProfile(profile) {
+            const profiles = getProfiles();
+
+            const target =
+                profiles.find(
+                    item => item.id === profile.id
+                );
+
+            if (
+                !target ||
+                target.archived !== true
+            ) {
+                return;
+            }
+
+            target.archived = false;
+            target.archivedAt = null;
+
+            saveProfiles(profiles);
+
+            renderProfileManager();
+            renderProfileSwitcher();
+
+            showModal(
+                'success',
+                'Profile Restored',
+                '"' +
+                    profile.name +
+                    '" is active again and available in the profile switcher.'
+            );
         }
 
         function deleteProfile(profile) {
@@ -6001,12 +6552,44 @@
         // Profile bootstrap: migrate any legacy single-ledger data into a
         // default 'Personal' profile, then restore the active profile.
         migrateLegacyData();
-        state.activeProfileId = localStorage.getItem('lf_active_profile');
+        state.activeProfileId =
+            localStorage.getItem(
+                'lf_active_profile'
+            );
+
         const profiles = getProfiles();
-        if (!state.activeProfileId || !profiles.some(p => p.id === state.activeProfileId)) {
-            state.activeProfileId = profiles.length ? profiles[0].id : null;
-            if (state.activeProfileId) localStorage.setItem('lf_active_profile', state.activeProfileId);
+
+        const activeProfiles =
+            profiles.filter(
+                profile =>
+                    profile.archived !== true
+            );
+
+        const currentProfile =
+            profiles.find(
+                profile =>
+                    profile.id ===
+                    state.activeProfileId
+            );
+
+        if (
+            !state.activeProfileId ||
+            !currentProfile ||
+            currentProfile.archived === true
+        ) {
+            state.activeProfileId =
+                activeProfiles.length
+                    ? activeProfiles[0].id
+                    : null;
+
+            if (state.activeProfileId) {
+                localStorage.setItem(
+                    'lf_active_profile',
+                    state.activeProfileId
+                );
+            }
         }
+
         loadActiveProfileIntoState();
 
         const reconcileDateEl = document.getElementById('reconcile-date');
