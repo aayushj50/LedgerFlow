@@ -1049,6 +1049,41 @@
 
         #mobile-tx-details-modal { pointer-events: auto !important; z-index: 2147483647 !important; }
         #tx-tbody tr.lf-tx-row, #tx-tbody tr.lf-tx-row > td { pointer-events: auto !important; position: relative !important; z-index: 3 !important; cursor: pointer !important; }
+        
+    /* Auto-scroll oversized dashboard metric amounts */
+    .metric-amount-scroll {
+        width: 100%;
+        min-width: 0;
+        overflow: hidden;
+    }
+    
+    .metric-amount {
+        display: inline-block;
+        white-space: nowrap;
+        transform: translateX(0);
+        will-change: transform;
+    }
+    
+    .metric-amount-scroll.is-overflowing .metric-amount {
+        animation: metricAmountAutoScroll 4s ease-in-out infinite alternate;
+    }
+    
+    @keyframes metricAmountAutoScroll {
+        from {
+            transform: translateX(0);
+        }
+    
+        to {
+            transform: translateX(var(--metric-scroll-distance, 0px));
+        }
+    }
+    
+    @media (prefers-reduced-motion: reduce) {
+        .metric-amount-scroll.is-overflowing .metric-amount {
+            animation: none;
+        }
+    }
+
     </style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
@@ -1311,18 +1346,23 @@
                     </div>
                 </div>
             </div>
-            
+        
         <!-- Metric Cards -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div id="received-card" data-tilt class="lf-card lf-requested-glow lf-tilt lf-tone-green bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700 flex items-center justify-between gap-4 overflow-hidden transition-colors duration-300">
                 <div class="min-w-0 flex-1">
                     <span class="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider" id="received-card-title">Received (This Month)</span>
-                    <h2 id="total-received" class="mt-2 w-full overflow-x-auto whitespace-nowrap font-bold text-slate-900 dark:text-white text-2xl md:text-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">₹ 0.00</h2>
+
+                    <div class="metric-amount-scroll mt-2">
+                        <h2 id="total-received" class="metric-amount text-2xl md:text-3xl font-bold text-slate-900 dark:text-white">₹ 0.00</h2>
+                    </div>
+
                     <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1 flex items-center gap-1">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-3.5 h-3.5 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5"></path></svg>
                         <span class="whitespace-nowrap">Incoming cash flow</span>
                     </p>
                 </div>
+
                 <div class="lf-chip shrink-0 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 p-4 rounded-xl">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path></svg>
                 </div>
@@ -1331,12 +1371,17 @@
             <div id="payments-card" data-tilt class="lf-card lf-requested-glow lf-tilt lf-tone-red bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700 flex items-center justify-between gap-4 overflow-hidden transition-colors duration-300">
                 <div class="min-w-0 flex-1">
                     <span class="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider" id="payments-card-title">Payments (This Month)</span>
-                    <h2 id="total-payments" class="mt-2 w-full overflow-x-auto whitespace-nowrap font-bold text-slate-900 dark:text-white text-2xl md:text-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">₹ 0.00</h2>
+
+                    <div class="metric-amount-scroll mt-2">
+                        <h2 id="total-payments" class="metric-amount text-2xl md:text-3xl font-bold text-slate-900 dark:text-white">₹ 0.00</h2>
+                    </div>
+
                     <p class="text-xs text-rose-600 dark:text-rose-400 font-medium mt-1 flex items-center gap-1">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-3.5 h-3.5 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"></path></svg>
                         <span class="whitespace-nowrap">Outgoing payments</span>
                     </p>
                 </div>
+
                 <div class="lf-chip shrink-0 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 p-4 rounded-xl">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"></path></svg>
                 </div>
@@ -1345,9 +1390,14 @@
             <div id="balance-card" data-tilt class="lf-card lf-requested-glow lf-tilt lf-tone-neutral bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700 text-slate-900 dark:text-white flex items-center justify-between gap-4 overflow-hidden transition-all duration-300">
                 <div class="min-w-0 flex-1">
                     <span class="text-sm font-semibold opacity-80 uppercase tracking-wider">Net Balance Left</span>
-                    <h2 id="total-balance" class="mt-2 w-full overflow-x-auto whitespace-nowrap font-bold text-2xl md:text-3xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">₹ 0.00</h2>
+
+                    <div class="metric-amount-scroll mt-2">
+                        <h2 id="total-balance" class="metric-amount text-2xl md:text-3xl font-bold">₹ 0.00</h2>
+                    </div>
+
                     <p id="balance-subtext" class="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">No balance yet</p>
                 </div>
+
                 <div class="lf-chip shrink-0 bg-white/10 p-4 rounded-xl">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0 0 12 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75Z"></path></svg>
                 </div>
@@ -5580,39 +5630,104 @@
 
         // Animated counter: smoothly counts from old value to new value.
         // Stores previous value per element ID so re-renders animate the diff.
-        const _animPrev = {};
-        function animateValue(el, target, suffix) {
-            if (!el) return;
-            const id = el.id || Math.random().toString(36);
-            const prev = _animPrev[id] ?? 0;
-            _animPrev[id] = target;
-            if (prev === target) {
-                // Still ensure final text is correct
-                el.textContent = (suffix === '%') ? target.toFixed(1) + '%' : formatCurrency(target);
+    const _animPrev = {};
+
+    function updateMetricAmountScrolling() {
+        const amountIds = [
+            'total-received',
+            'total-payments',
+            'total-balance'
+        ];
+
+        amountIds.forEach((id) => {
+            const amountElement = document.getElementById(id);
+
+            if (!amountElement) {
                 return;
             }
-            const duration = Math.min(700, Math.max(300, Math.abs(target - prev) * 0.3));
-            const start = performance.now();
-            const isNeg = target < 0;
-            const from = Math.abs(prev);
-            const to = Math.abs(target);
-            function tick(now) {
-                const p = Math.min((now - start) / duration, 1);
-                const eased = 1 - Math.pow(1 - p, 3); // ease-out cubic
-                const current = from + (to - from) * eased;
-                if (suffix === '%') {
-                    el.textContent = current.toFixed(1) + '%';
-                } else {
-                    el.textContent = formatCurrency(isNeg ? -current : current);
-                }
-                if (p < 1) requestAnimationFrame(tick);
-                else {
-                    el.textContent = (suffix === '%') ? target.toFixed(1) + '%' : formatCurrency(target);
-                    popStat(el);
-                }
+
+            const container = amountElement.parentElement;
+
+            if (!container || !container.classList.contains('metric-amount-scroll')) {
+                return;
             }
-            requestAnimationFrame(tick);
+
+            container.classList.remove('is-overflowing');
+            amountElement.style.removeProperty('--metric-scroll-distance');
+
+            const amountWidth = amountElement.scrollWidth;
+            const containerWidth = container.clientWidth;
+            const overflowWidth = amountWidth - containerWidth;
+
+            if (overflowWidth > 1) {
+                amountElement.style.setProperty(
+                    '--metric-scroll-distance',
+                    `-${overflowWidth}px`
+                );
+
+                container.classList.add('is-overflowing');
+            }
+        });
+    }
+
+    function animateValue(el, target, suffix) {
+        if (!el) return;
+
+        const id = el.id || Math.random().toString(36);
+        const prev = _animPrev[id] ?? 0;
+        _animPrev[id] = target;
+
+        if (prev === target) {
+            // Still ensure final text is correct
+            el.textContent = (suffix === '%')
+                ? target.toFixed(1) + '%'
+                : formatCurrency(target);
+
+            requestAnimationFrame(updateMetricAmountScrolling);
+            return;
         }
+
+        const duration = Math.min(
+            700,
+            Math.max(300, Math.abs(target - prev) * 0.3)
+        );
+
+        const start = performance.now();
+        const isNeg = target < 0;
+        const from = Math.abs(prev);
+        const to = Math.abs(target);
+
+        function tick(now) {
+            const p = Math.min((now - start) / duration, 1);
+            const eased = 1 - Math.pow(1 - p, 3);
+            const current = from + (to - from) * eased;
+
+            if (suffix === '%') {
+                el.textContent = current.toFixed(1) + '%';
+            } else {
+                el.textContent = formatCurrency(
+                    isNeg ? -current : current
+                );
+            }
+
+            if (p < 1) {
+                requestAnimationFrame(tick);
+            } else {
+                el.textContent = (suffix === '%')
+                    ? target.toFixed(1) + '%'
+                    : formatCurrency(target);
+
+                popStat(el);
+                requestAnimationFrame(updateMetricAmountScrolling);
+            }
+        }
+
+        requestAnimationFrame(tick);
+    }
+
+    window.addEventListener('resize', () => {
+        requestAnimationFrame(updateMetricAmountScrolling);
+    });
 
         // 3D card tilt: cursor-following rotateX/rotateY with a glare that
         // tracks the pointer. Desktop-only (hover+fine pointer) and skipped
