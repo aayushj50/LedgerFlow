@@ -4029,58 +4029,128 @@ async function adoptCloudProfiles(
 
             profilesChanged =
                 true;
-        } else {
-            const localUpdatedAt =
-                Number(
-                    localProfile.updatedAt ||
-                    0
-                );
-
-            const cloudUpdatedAt =
-                Number(
-                    cloudProfile.updatedAt ||
-                    0
-                );
-
-            if (
-                cloudUpdatedAt >=
-                localUpdatedAt
-            ) {
-                localProfile.name =
-                    String(
-                        cloudProfile.name ||
-                        localProfile.name
-                    ).slice(
-                        0,
-                        40
-                    );
-
-                localProfile.color =
-                    Number(
-                        cloudProfile.color ??
-                        localProfile.color ??
-                        0
-                    );
-
-                localProfile.archived =
-                    cloudProfile.archived ===
-                    true;
-
-                localProfile.archivedAt =
-                    cloudProfile.archivedAt
-                        ? Number(
-                            cloudProfile.archivedAt
+                } else {
+                    const localUpdatedAt =
+                        Number(
+                            localProfile.updatedAt ||
+                            0
+                        );
+        
+                    const cloudUpdatedAt =
+                        Number(
+                            cloudProfile.updatedAt ||
+                            0
+                        );
+        
+                    /*
+                     * Archive status is always authoritative from Google Sheets.
+                     *
+                     * This is intentionally outside the updatedAt comparison because
+                     * a new device can create or migrate a local profile with a newer
+                     * local timestamp before cloud discovery finishes.
+                     *
+                     * In that situation, the old logic skipped this entire block and
+                     * incorrectly left an archived cloud profile as active locally.
+                     */
+                    if (
+                        Object.prototype.hasOwnProperty.call(
+                            cloudProfile,
+                            'archived'
                         )
-                        : null;
-
-                localProfile.updatedAt =
-                    cloudUpdatedAt ||
-                    Date.now();
-
-                profilesChanged =
-                    true;
-            }
-        }
+                    ) {
+                        const cloudArchived =
+                            cloudProfile.archived ===
+                            true;
+        
+                        const cloudArchivedAt =
+                            cloudProfile.archivedAt
+                                ? Number(
+                                    cloudProfile.archivedAt
+                                )
+                                : null;
+        
+                        if (
+                            localProfile.archived !==
+                            cloudArchived
+                        ) {
+                            localProfile.archived =
+                                cloudArchived;
+        
+                            profilesChanged =
+                                true;
+                        }
+        
+                        if (
+                            localProfile.archivedAt !==
+                            cloudArchivedAt
+                        ) {
+                            localProfile.archivedAt =
+                                cloudArchivedAt;
+        
+                            profilesChanged =
+                                true;
+                        }
+                    }
+        
+                    /*
+                     * Other profile properties continue to use timestamps to prevent
+                     * an older cloud record from overwriting a newer local rename or
+                     * colour change.
+                     */
+                    if (
+                        cloudUpdatedAt >=
+                        localUpdatedAt
+                    ) {
+                        const cloudName =
+                            String(
+                                cloudProfile.name ||
+                                localProfile.name
+                            ).slice(
+                                0,
+                                40
+                            );
+        
+                        const cloudColor =
+                            Number(
+                                cloudProfile.color ??
+                                localProfile.color ??
+                                0
+                            );
+        
+                        if (
+                            localProfile.name !==
+                            cloudName
+                        ) {
+                            localProfile.name =
+                                cloudName;
+        
+                            profilesChanged =
+                                true;
+                        }
+        
+                        if (
+                            localProfile.color !==
+                            cloudColor
+                        ) {
+                            localProfile.color =
+                                cloudColor;
+        
+                            profilesChanged =
+                                true;
+                        }
+        
+                        if (
+                            cloudUpdatedAt >
+                            localUpdatedAt
+                        ) {
+                            localProfile.updatedAt =
+                                cloudUpdatedAt;
+        
+                            profilesChanged =
+                                true;
+                        }
+                    }
+                }
 
         const blob =
             loadProfileData(
