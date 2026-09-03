@@ -1347,22 +1347,46 @@ async function writeProfile(
   data,
   profileId = ''
 ) {
-  const safeTab =
+  const resolvedTab =
     normalizeTabName(
       tabName
     );
 
-  const resolvedProfile =
-    await ensureProfileTab(
+  /*
+   * The client provisions the profile tab before writing.
+   *
+   * Do not run ensureProfileTab() again here because doing so creates
+   * duplicate Google Sheets reads and provisioning requests.
+   */
+  const spreadsheet =
+    await getSpreadsheet(
       token,
-      database,
-      safeTab,
-      profileId,
-      safeTab
+      database.id
     );
 
-  const resolvedTab =
-    resolvedProfile.tabName;
+  const resolvedSheet =
+    (
+      spreadsheet.sheets ||
+      []
+    ).find(
+      sheet =>
+        sheet.properties?.title ===
+        resolvedTab
+    );
+
+  if (
+    !resolvedSheet?.properties
+  ) {
+    throw new Error(
+      `Profile tab "${resolvedTab}" does not exist. Provision it before writing.`
+    );
+  }
+
+  await ensureProfileHeader(
+    token,
+    database.id,
+    resolvedTab
+  );
 
   const rows = [
     [
@@ -1395,19 +1419,23 @@ async function writeProfile(
       ),
 
       String(
-        tx.date || ''
+        tx.date ||
+        ''
       ),
 
       String(
-        tx.type || ''
+        tx.type ||
+        ''
       ),
 
       String(
-        tx.description || ''
+        tx.description ||
+        ''
       ),
 
       Number(
-        tx.amount || 0
+        tx.amount ||
+        0
       ),
 
       Number(
@@ -1435,7 +1463,11 @@ async function writeProfile(
     database,
     resolvedTab,
     {
-      ...(data?.settings || {}),
+      ...(
+        data?.settings ||
+        {}
+      ),
+
       profileId
     }
   );
@@ -1448,10 +1480,12 @@ async function writeProfile(
       resolvedTab,
 
     sheetId:
-      resolvedProfile.sheetId,
+      String(
+        resolvedSheet.properties.sheetId
+      ),
 
     url:
-      resolvedProfile.url
+      `${database.url}#gid=${resolvedSheet.properties.sheetId}`
   };
 }
 
