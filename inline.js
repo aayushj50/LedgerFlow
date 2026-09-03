@@ -338,33 +338,154 @@
         // One-time migration: turn any existing single-ledger data into a
         // default 'Personal' profile, then drop the legacy keys.
         function migrateLegacyData() {
-            if (localStorage.getItem('lf_profiles')) return;
-
-            const legacyTx = localStorage.getItem('accounting_transactions');
+            if (localStorage.getItem('lf_profiles')) {
+                return false;
+            }
+        
+            const legacyTx =
+                localStorage.getItem(
+                    'accounting_transactions'
+                );
+        
+            const legacyReconcileDate =
+                localStorage.getItem(
+                    'accounting_reconcile_date'
+                );
+        
+            const legacyAutoSync =
+                localStorage.getItem(
+                    'accounting_auto_sync'
+                );
+        
+            const legacyLastSync =
+                localStorage.getItem(
+                    'accounting_last_sync'
+                );
+        
+            const legacyLastSyncTimestamp =
+                localStorage.getItem(
+                    'accounting_last_sync_timestamp'
+                );
+        
+            const hasLegacyData =
+                legacyTx !== null ||
+                legacyReconcileDate !== null ||
+                legacyAutoSync !== null ||
+                legacyLastSync !== null ||
+                legacyLastSyncTimestamp !== null;
+        
+            /*
+             * A fresh device must wait for Google Sheets profile discovery.
+             */
+            if (!hasLegacyData) {
+                return false;
+            }
+        
+            let transactions = [];
+        
+            if (legacyTx) {
+                try {
+                    transactions =
+                        JSON.parse(
+                            legacyTx
+                        );
+                } catch (error) {
+                    console.warn(
+                        'Could not parse legacy transactions:',
+                        error
+                    );
+        
+                    transactions = [];
+                }
+            }
+        
             const defaultProfile = {
-                id: crypto.randomUUID(),
-                name: 'Personal',
-                color: 0,
-                createdAt: Date.now()
+                id:
+                    crypto.randomUUID(),
+        
+                name:
+                    'Personal',
+        
+                color:
+                    0,
+        
+                createdAt:
+                    Date.now(),
+        
+                archived:
+                    false
             };
+        
             const data = {
-                transactions: legacyTx ? JSON.parse(legacyTx) : getSeedData(),
-                reconcileDate: localStorage.getItem('accounting_reconcile_date') || '',
-                reconcileEnabled: true,
-                sheetId: '',
-                sheetUrl: '',
-                tabName: '',
-                autoSync: localStorage.getItem('accounting_auto_sync') !== 'false',
-                lastSyncTime: localStorage.getItem('accounting_last_sync') || null,
-                lastSyncTimestamp: parseInt(localStorage.getItem('accounting_last_sync_timestamp') || '0', 10)
+                transactions:
+                    Array.isArray(
+                        transactions
+                    )
+                        ? transactions
+                        : [],
+        
+                reconcileDate:
+                    legacyReconcileDate ||
+                    '',
+        
+                reconcileEnabled:
+                    true,
+        
+                sheetId:
+                    '',
+        
+                sheetUrl:
+                    '',
+        
+                tabName:
+                    '',
+        
+                autoSync:
+                    legacyAutoSync !==
+                    'false',
+        
+                lastSyncTime:
+                    legacyLastSync ||
+                    null,
+        
+                lastSyncTimestamp:
+                    parseInt(
+                        legacyLastSyncTimestamp ||
+                        '0',
+                        10
+                    )
             };
-            saveProfiles([defaultProfile]);
-            saveProfileData(defaultProfile.id, data);
-            localStorage.setItem('lf_active_profile', defaultProfile.id);
-
-            ['accounting_transactions', 'accounting_reconcile_date',
-             'accounting_auto_sync', 'accounting_last_sync', 'accounting_last_sync_timestamp'
-            ].forEach(k => localStorage.removeItem(k));
+        
+            saveProfiles(
+                [
+                    defaultProfile
+                ]
+            );
+        
+            saveProfileData(
+                defaultProfile.id,
+                data
+            );
+        
+            localStorage.setItem(
+                'lf_active_profile',
+                defaultProfile.id
+            );
+        
+            [
+                'accounting_transactions',
+                'accounting_reconcile_date',
+                'accounting_auto_sync',
+                'accounting_last_sync',
+                'accounting_last_sync_timestamp'
+            ].forEach(
+                key =>
+                    localStorage.removeItem(
+                        key
+                    )
+            );
+        
+            return true;
         }
 
         // Keep the settings form fields in sync with the active profile
