@@ -2394,23 +2394,55 @@
         // Snapshot the active profile's slice of state into its data blob
         function saveState() {
             if (!state.activeProfileId) return;
-        
-            state.reconcileEnabled = normalizeBooleanSetting(
-                state.reconcileEnabled,
-                true
+
+            state.reconcileEnabled =
+                normalizeBooleanSetting(
+                    state.reconcileEnabled,
+                    true
+                );
+
+            const existingProfileData =
+                loadProfileData(
+                    state.activeProfileId
+                );
+
+            saveProfileData(
+                state.activeProfileId,
+                {
+                    ...existingProfileData,
+
+                    transactions:
+                        state.transactions,
+
+                    reconcileDate:
+                        state.lastCheckedDate,
+
+                    reconcileEnabled:
+                        state.reconcileEnabled,
+
+                    sheetId:
+                        state.sheetId,
+
+                    sheetUrl:
+                        state.sheetUrl,
+
+                    tabName:
+                        state.tabName,
+
+                    autoSync:
+                        state.autoSync,
+
+                    lastSyncTime:
+                        state.lastSyncTime,
+
+                    lastSyncTimestamp:
+                        state.lastSyncTimestamp,
+
+                    cloudDirty:
+                        existingProfileData.cloudDirty ===
+                        true
+                }
             );
-        
-            saveProfileData(state.activeProfileId, {
-                transactions: state.transactions,
-                reconcileDate: state.lastCheckedDate,
-                reconcileEnabled: state.reconcileEnabled,
-                sheetId: state.sheetId,
-                sheetUrl: state.sheetUrl,
-                tabName: state.tabName,
-                autoSync: state.autoSync,
-                lastSyncTime: state.lastSyncTime,
-                lastSyncTimestamp: state.lastSyncTimestamp
-            });
         }
 
         // Load the active profile's data blob into state
