@@ -1330,7 +1330,7 @@
     <div class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 transition-all duration-300 w-full">
         <div class="w-full px-4 sm:px-6 lg:px-8">
             <nav class="flex space-x-8 lf-workspace-tabs" aria-label="Tabs">
-                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all">
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"></path>
                     </svg>
@@ -8418,23 +8418,30 @@ function archiveProfile(
             }
         }
 
-            // Force Dashboard to be the initial screen and active
-            // in the top navigation.
-            requestAnimationFrame(() => {
-                switchTab('dashboard');
-            });
+            // Force Dashboard to be the initial screen and ensure
+            // its navigation tab remains visually selected.
+            switchTab('dashboard');
             
             toggleTypeUI('Receive');
             renderProfileManager();
             applyDateValueOverlays();
             
-            // Ensure the Dashboard remains the active topbar tab
-            // after all startup rendering has completed.
+            // Reapply the active Dashboard state after startup rendering.
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
                     switchTab('dashboard');
                 });
             });
+            
+            // Ensure scripts that finish loading after the main application
+            // cannot leave the Dashboard panel and navigation out of sync.
+            window.addEventListener(
+                'load',
+                () => {
+                    switchTab('dashboard');
+                },
+                { once: true }
+            );
             // The dashboard is the app's first screen. Paint the local snapshot
             // and dismiss the startup splash immediately; Google authentication
             // and cloud synchronization must never delay or visually interrupt
