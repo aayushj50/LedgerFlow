@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>LedgerFlow - Personal Accounting</title>
     <link rel="icon" type="image/png" href="./icon-192.png">
     <link rel="shortcut icon" href="./icon-192.png">
@@ -8403,11 +8404,18 @@ function archiveProfile(
         // Cloud synchronization will update the UI later when newer data arrives.
         renderApp();
         
-        const reconcileDateEl = document.getElementById('reconcile-date');
+        const today = getTodayLocal();
+
+        const reconcileDateEl = document.getElementById(
+            'reconcile-date'
+        );
+        
         if (reconcileDateEl) {
             reconcileDateEl.value = state.lastCheckedDate;
-
-            // Ensure a future date restored from saved data cannot remain.
+            reconcileDateEl.max = today;
+        
+            // Ensure a future date restored from saved data
+            // cannot remain in local storage.
             if (
                 reconcileDateEl.value &&
                 reconcileDateEl.value > today
