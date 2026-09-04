@@ -31,6 +31,26 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="LedgerFlow">
+    
+    #profile-manager-content {
+    overflow: hidden;
+    max-height: 5000px;
+    opacity: 1;
+    transition:
+    max-height 0.35s ease,
+    opacity 0.25s ease,
+    padding-top 0.35s ease,
+    padding-bottom 0.35s ease;
+    }
+    
+    #profile-manager-content.profile-manager-collapsed {
+    max-height: 0 !important;
+    opacity: 0;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    overflow: hidden;
+    }
+
     <style>
         html,
         body {
@@ -1863,8 +1883,8 @@
             </button>
             
             <!-- Profile Manager Dropdown Content -->
-            <div id="profile-manager-content" class="px-6 pb-6">
-            
+            <div id="profile-manager-content" class="px-6 pb-6" >
+                
                 <!-- Active Profiles -->
                 <div id="profile-manager-list" class="space-y-2"></div>
                 <div id="profile-manager-empty" class="hidden text-sm text-slate-400 py-6 text-center">
@@ -1902,8 +1922,11 @@
                     </button>
                 </form>
             </div>
+    
+        </div>
+    
+        <!-- Transaction Export -->
 
-            <!-- Transaction Export -->
             <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
@@ -6230,28 +6253,70 @@ async function adoptCloudProfiles(
             return;
         }
         
-        const isClosed = content.classList.contains(
-            'hidden'
+        const isOpen = !content.classList.contains(
+            'profile-manager-collapsed'
         );
         
-        content.classList.toggle(
-            'hidden',
-            !isClosed
-        );
+        if (isOpen) {
+            content.style.maxHeight =
+                content.scrollHeight + 'px';
         
-        chevron.classList.toggle(
-            'rotate-180',
-            isClosed
-        );
+            requestAnimationFrame(() => {
+                content.classList.add(
+                    'profile-manager-collapsed'
+                );
         
-        toggle.setAttribute(
-            'aria-expanded',
-            String(isClosed)
-        );
-
-}
-
-                
+                content.style.maxHeight = '0px';
+            });
+        
+            chevron.classList.remove(
+                'rotate-180'
+            );
+        
+            toggle.setAttribute(
+                'aria-expanded',
+                'false'
+            );
+        } else {
+            content.classList.remove(
+                'profile-manager-collapsed'
+            );
+        
+            content.style.maxHeight =
+                content.scrollHeight + 'px';
+        
+            chevron.classList.add(
+                'rotate-180'
+            );
+        
+            toggle.setAttribute(
+                'aria-expanded',
+                'true'
+            );
+        
+            const handleTransitionEnd = () => {
+                if (
+                    !content.classList.contains(
+                        'profile-manager-collapsed'
+                    )
+                ) {
+                    content.style.maxHeight = 'none';
+                }
+        
+                content.removeEventListener(
+                    'transitionend',
+                    handleTransitionEnd
+                );
+            };
+        
+            content.addEventListener(
+                'transitionend',
+                handleTransitionEnd
+            );
+        }
+        
+        }
+      
         function renderProfileManager() {
             const activeList =
                 document.getElementById(
