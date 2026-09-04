@@ -1815,12 +1815,56 @@
             </div>
 
             <!-- Profile Manager -->
-            <div id="profile-manager" class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300">
-                <div class="mb-4">
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Profile Manager</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Create and manage separate ledgers. Archived profiles remain safely stored but are hidden from the active profile switcher.</p>
-                </div>
 
+            <div id="profile-manager" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300 overflow-hidden">
+            
+            <!-- Profile Manager Header / Dropdown -->
+            <button
+                type="button"
+                id="profile-manager-toggle"
+                onclick="toggleProfileManager()"
+                class="w-full p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors"
+                aria-expanded="true"
+            >
+                <div class="min-w-0">
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white">
+                            Profile Manager
+                        </h3>
+            
+                        <span
+                            id="profile-total-count"
+                            class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"
+                        >
+                            0 Profiles
+                        </span>
+                    </div>
+            
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Create and manage separate ledgers. Archived profiles remain safely stored but are hidden from the active profile switcher.
+                    </p>
+                </div>
+            
+                <svg
+                    id="profile-manager-chevron"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke-width="2"
+                    stroke="currentColor"
+                    class="w-5 h-5 text-slate-400 dark:text-slate-500 flex-shrink-0 transition-transform duration-300 rotate-180"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="m19 9-7 7-7-7"
+                    />
+                </svg>
+            </button>
+            
+            <!-- Profile Manager Dropdown Content -->
+            <div id="profile-manager-content" class="px-6 pb-6">
+            
                 <!-- Active Profiles -->
                 <div id="profile-manager-list" class="space-y-2"></div>
                 <div id="profile-manager-empty" class="hidden text-sm text-slate-400 py-6 text-center">
@@ -6169,6 +6213,45 @@ async function adoptCloudProfiles(
         // PROFILE MANAGER (Settings panel)
         // ==========================================================
 
+        function toggleProfileManager() {
+        const content = document.getElementById(
+        'profile-manager-content'
+        );
+        
+        const toggle = document.getElementById(
+            'profile-manager-toggle'
+        );
+        
+        const chevron = document.getElementById(
+            'profile-manager-chevron'
+        );
+        
+        if (!content || !toggle || !chevron) {
+            return;
+        }
+        
+        const isClosed = content.classList.contains(
+            'hidden'
+        );
+        
+        content.classList.toggle(
+            'hidden',
+            !isClosed
+        );
+        
+        chevron.classList.toggle(
+            'rotate-180',
+            isClosed
+        );
+        
+        toggle.setAttribute(
+            'aria-expanded',
+            String(isClosed)
+        );
+
+}
+
+                
         function renderProfileManager() {
             const activeList =
                 document.getElementById(
@@ -6204,10 +6287,29 @@ async function adoptCloudProfiles(
             }
 
             const activeProfiles =
-                getActiveProfiles();
-
+            getActiveProfiles();
+            
             const archivedProfiles =
-                getArchivedProfiles();
+            getArchivedProfiles();
+            
+            const totalProfileCount =
+            activeProfiles.length +
+            archivedProfiles.length;
+            
+            const profileTotalCount =
+            document.getElementById(
+            'profile-total-count'
+            );
+            
+            if (profileTotalCount) {
+            profileTotalCount.textContent =
+            totalProfileCount +
+            (
+            totalProfileCount === 1
+            ? ' Profile'
+            : ' Profiles'
+            );
+            }
 
             if (activeEmpty) {
                 activeEmpty.classList.toggle(
