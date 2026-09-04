@@ -37,10 +37,10 @@
         max-height: 5000px;
         opacity: 1;
         transition:
-        max-height 0.4s ease,
-        opacity 0.25s ease,
-        padding-top 0.4s ease,
-        padding-bottom 0.4s ease;
+        max-height 0.75s cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 0.35s ease,
+        padding-top 0.75s cubic-bezier(0.4, 0, 0.2, 1),
+        padding-bottom 0.75s cubic-bezier(0.4, 0, 0.2, 1);
         }
         
         #profile-manager-content.profile-manager-collapsed {
@@ -48,6 +48,17 @@
         opacity: 0;
         padding-top: 0 !important;
         padding-bottom: 0 !important;
+        }
+
+        #profile-manager-toggle {
+            transition:
+                transform 0.18s ease,
+                background-color 0.2s ease !important;
+        }
+        
+        #profile-manager-toggle:active {
+            transform: scale(0.99) !important;
+            scale: none !important;
         }
 
         html,
@@ -1838,11 +1849,11 @@
             
             <!-- Profile Manager Header / Dropdown -->
             <button
-                type="button"
-                id="profile-manager-toggle"
-                onclick="toggleProfileManager()"
-                class="w-full p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors"
-                aria-expanded="true"
+            type="button"
+            id="profile-manager-toggle"
+            onclick="toggleProfileManager()"
+            class="w-full p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors"
+            aria-expanded="true"
             >
                 <div class="min-w-0">
                     <div class="flex items-center gap-3 flex-wrap">
@@ -1884,8 +1895,33 @@
             <div id="profile-manager-content" class="px-6 pb-6">
                 
                 <!-- Active Profiles -->
+
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-700 dark:text-slate-200">
+                            Active Profiles
+                        </h4>
+                
+                    <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                        Profiles currently available in your profile switcher.
+                    </p>
+                </div>
+                
+                <span
+                    id="profile-active-count"
+                    class="text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"
+                >
+                    0
+                </span>
+                
+                </div>
+                
                 <div id="profile-manager-list" class="space-y-2"></div>
-                <div id="profile-manager-empty" class="hidden text-sm text-slate-400 py-6 text-center">
+                
+                <div
+                    id="profile-manager-empty"
+                    class="hidden text-sm text-slate-400 py-6 text-center"
+                >
                     No active profiles yet.
                 </div>
 
@@ -6357,18 +6393,23 @@ async function adoptCloudProfiles(
                 );
 
             const archiveCount =
-                document.getElementById(
-                    'profile-archive-count'
-                );
-
+            document.getElementById(
+            'profile-archive-count'
+            );
+            
+            const activeCount =
+            document.getElementById(
+            'profile-active-count'
+            );
+            
             if (!activeList) return;
-
+            
             activeList.innerHTML = '';
-
+            
             if (archiveList) {
-                archiveList.innerHTML = '';
+            archiveList.innerHTML = '';
             }
-
+            
             const activeProfiles =
             getActiveProfiles();
             
@@ -6392,6 +6433,11 @@ async function adoptCloudProfiles(
             ? ' Profile'
             : ' Profiles'
             );
+            }
+            
+            if (activeCount) {
+            activeCount.textContent =
+            activeProfiles.length;
             }
 
             if (activeEmpty) {
