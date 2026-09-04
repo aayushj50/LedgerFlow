@@ -569,12 +569,12 @@
         pointer-events: none;
     
         background:
-            linear-gradient(
-                145deg,
-                rgba(255, 255, 255, 0.10) 0%,
-                rgba(255, 255, 255, 0.025) 35%,
-                transparent 65%
-            );
+    linear-gradient(
+            145deg,
+            rgba(255, 255, 255, 0.045) 0%,
+            rgba(255, 255, 255, 0.012) 40%,
+            transparent 70%
+        );
     
         transform: translateZ(1px);
     }
@@ -593,13 +593,14 @@
     
         background:
             radial-gradient(
-                600px circle at var(--gx, 50%) var(--gy, 50%),
-                rgba(255, 255, 255, 0.20),
-                transparent 40%
+                650px circle at var(--gx, 50%) var(--gy, 50%),
+                rgba(255, 255, 255, 0.08),
+                rgba(255, 255, 255, 0.025) 35%,
+                transparent 65%
             );
-    
+        
         opacity: 0;
-        transition: opacity 0.3s ease;
+        transition: opacity 0.45s ease;
     }
     
     /* Give the content physical depth */
@@ -633,10 +634,10 @@
         #payments-card:hover,
         #balance-card:hover {
             box-shadow:
-                0 28px 40px rgba(0, 0, 0, 0.22),
-                0 45px 75px rgba(0, 0, 0, 0.18),
-                inset 0 1px 1px rgba(255, 255, 255, 0.12),
-                inset 0 -2px 5px rgba(0, 0, 0, 0.15);
+                0 22px 38px rgba(0, 0, 0, 0.18),
+                0 38px 65px rgba(0, 0, 0, 0.12),
+                inset 0 1px 1px rgba(255, 255, 255, 0.06),
+                inset 0 -2px 5px rgba(0, 0, 0, 0.10);
         }
     
         #received-card:hover::after,
