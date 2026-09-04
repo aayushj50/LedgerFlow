@@ -8418,20 +8418,23 @@ function archiveProfile(
             }
         }
 
-            // Force Dashboard to be the initial screen every time
-            // the application starts.
-            switchTab('dashboard');
+            // Force Dashboard to be the initial screen and active
+            // in the top navigation.
+            requestAnimationFrame(() => {
+                switchTab('dashboard');
+            });
             
             toggleTypeUI('Receive');
             renderProfileManager();
             applyDateValueOverlays();
             
-            // Run it again after all startup rendering is complete
-            // so no later initialization can leave Settings visible.
+            // Ensure the Dashboard remains the active topbar tab
+            // after all startup rendering has completed.
             requestAnimationFrame(() => {
-                switchTab('dashboard');
+                requestAnimationFrame(() => {
+                    switchTab('dashboard');
+                });
             });
-
             // The dashboard is the app's first screen. Paint the local snapshot
             // and dismiss the startup splash immediately; Google authentication
             // and cloud synchronization must never delay or visually interrupt
