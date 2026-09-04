@@ -31,27 +31,25 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="LedgerFlow">
-    
-    #profile-manager-content {
-    overflow: hidden;
-    max-height: 5000px;
-    opacity: 1;
-    transition:
-    max-height 0.35s ease,
-    opacity 0.25s ease,
-    padding-top 0.35s ease,
-    padding-bottom 0.35s ease;
-    }
-    
-    #profile-manager-content.profile-manager-collapsed {
-    max-height: 0 !important;
-    opacity: 0;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
-    overflow: hidden;
-    }
-
     <style>
+        #profile-manager-content {
+        overflow: hidden;
+        max-height: 5000px;
+        opacity: 1;
+        transition:
+        max-height 0.4s ease,
+        opacity 0.25s ease,
+        padding-top 0.4s ease,
+        padding-bottom 0.4s ease;
+        }
+        
+        #profile-manager-content.profile-manager-collapsed {
+        max-height: 0 !important;
+        opacity: 0;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        }
+
         html,
         body {
             width: 100%;
@@ -1883,7 +1881,7 @@
             </button>
             
             <!-- Profile Manager Dropdown Content -->
-            <div id="profile-manager-content" class="px-6 pb-6" >
+            <div id="profile-manager-content" class="px-6 pb-6">
                 
                 <!-- Active Profiles -->
                 <div id="profile-manager-list" class="space-y-2"></div>
@@ -6253,14 +6251,69 @@ async function adoptCloudProfiles(
             return;
         }
         
-        const isOpen = !content.classList.contains(
+        const isCollapsed = content.classList.contains(
             'profile-manager-collapsed'
         );
         
-        if (isOpen) {
+        if (isCollapsed) {
+            // OPEN: Start from zero height and smoothly expand.
+            content.classList.remove(
+                'profile-manager-collapsed'
+            );
+        
+            content.style.maxHeight = '0px';
+        
+            // Force the browser to register the starting height.
+            void content.offsetHeight;
+        
             content.style.maxHeight =
                 content.scrollHeight + 'px';
         
+            content.style.opacity = '1';
+        
+            chevron.classList.add(
+                'rotate-180'
+            );
+        
+            toggle.setAttribute(
+                'aria-expanded',
+                'true'
+            );
+        
+            const handleOpenEnd = (event) => {
+                if (event.propertyName !== 'max-height') {
+                    return;
+                }
+        
+                if (
+                    !content.classList.contains(
+                        'profile-manager-collapsed'
+                    )
+                ) {
+                    content.style.maxHeight = '5000px';
+                }
+        
+                content.removeEventListener(
+                    'transitionend',
+                    handleOpenEnd
+                );
+            };
+        
+            content.addEventListener(
+                'transitionend',
+                handleOpenEnd
+            );
+        } else {
+            // CLOSE: First set the exact current height.
+            content.style.maxHeight =
+                content.scrollHeight + 'px';
+        
+            content.style.opacity = '1';
+        
+            // Force the browser to register the current height.
+            void content.offsetHeight;
+        
+            // Then animate down to zero.
             requestAnimationFrame(() => {
                 content.classList.add(
                     'profile-manager-collapsed'
@@ -6277,45 +6330,10 @@ async function adoptCloudProfiles(
                 'aria-expanded',
                 'false'
             );
-        } else {
-            content.classList.remove(
-                'profile-manager-collapsed'
-            );
-        
-            content.style.maxHeight =
-                content.scrollHeight + 'px';
-        
-            chevron.classList.add(
-                'rotate-180'
-            );
-        
-            toggle.setAttribute(
-                'aria-expanded',
-                'true'
-            );
-        
-            const handleTransitionEnd = () => {
-                if (
-                    !content.classList.contains(
-                        'profile-manager-collapsed'
-                    )
-                ) {
-                    content.style.maxHeight = 'none';
-                }
-        
-                content.removeEventListener(
-                    'transitionend',
-                    handleTransitionEnd
-                );
-            };
-        
-            content.addEventListener(
-                'transitionend',
-                handleTransitionEnd
-            );
         }
         
         }
+
       
         function renderProfileManager() {
             const activeList =
