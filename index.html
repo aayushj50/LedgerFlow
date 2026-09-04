@@ -1853,7 +1853,7 @@
             id="profile-manager-toggle"
             onclick="toggleProfileManager()"
             class="w-full p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors"
-            aria-expanded="true"
+            aria-expanded="false"
             >
                 <div class="min-w-0">
                     <div class="flex items-center gap-3 flex-wrap">
@@ -1881,7 +1881,7 @@
                     viewBox="0 0 24 24"
                     stroke-width="2"
                     stroke="currentColor"
-                    class="w-5 h-5 text-slate-400 dark:text-slate-500 flex-shrink-0 transition-transform duration-300 rotate-180"
+                    class="w-5 h-5 text-slate-400 dark:text-slate-500 flex-shrink-0 transition-transform duration-300"
                 >
                     <path
                         stroke-linecap="round"
@@ -1892,7 +1892,10 @@
             </button>
             
             <!-- Profile Manager Dropdown Content -->
-            <div id="profile-manager-content" class="px-6 pb-6">
+            <div
+                id="profile-manager-content"
+                class="px-6 pb-6 profile-manager-collapsed"
+            >
                 
                 <!-- Active Profiles -->
 
@@ -8396,6 +8399,10 @@ function archiveProfile(
 
         loadActiveProfileIntoState();
 
+        // Immediately render the locally cached profile data.
+        // Cloud synchronization will update the UI later when newer data arrives.
+        renderApp();
+        
         const reconcileDateEl = document.getElementById('reconcile-date');
         if (reconcileDateEl) {
             reconcileDateEl.value = state.lastCheckedDate;
