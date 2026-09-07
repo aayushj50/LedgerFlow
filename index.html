@@ -109,22 +109,21 @@
             transition: background-color 0.3s ease, color 0.3s ease;
         }
 
-        /* Keep the native and web startup surfaces visually continuous. */
-        html { background: inherit; }
-        html.lf-native-app { background: #059669; }
+        /* Android uses a native startup overlay. The website must never show a
+           startup screen, and the WebView must not introduce a second splash that
+           can briefly lose the logo during the native-to-web hand-off. */
         #startup-splash {
             position: fixed;
             inset: 0;
             z-index: 2147483647;
-            display: none;
+            display: none !important;
             align-items: center;
             justify-content: center;
             background: #059669;
             opacity: 1;
             visibility: visible;
-            transition: opacity 120ms ease, visibility 120ms ease;
+            pointer-events: none;
         }
-        html.lf-native-app #startup-splash { display: flex; }
         #startup-splash.lf-hidden {
             opacity: 0;
             visibility: hidden;
@@ -9152,7 +9151,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.2.9';
+        const LEDGERFLOW_APP_VERSION = '2.2.10';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -9203,7 +9202,7 @@ function archiveProfile(
         }
 
         const LEDGERFLOW_UPDATE_CONFIG_URL = new URL('app-update.json', window.location.href).href;
-        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card&source=app-update#android-app-download-card';
+        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&download=android&source=app-update';
 
         async function openLedgerFlowDownloadPage() {
             const target = LEDGERFLOW_DOWNLOAD_PAGE_URL;
@@ -9277,52 +9276,64 @@ function archiveProfile(
             }
         }
 
-        // When the public website is opened from an update notification, jump
-        // directly to Settings and then to the Android download card. Wait until
-        // the Settings panel is visible and laid out before calculating its offset.
-        (function openRequestedTab() {
+        // When the public website is opened from an update notification, force
+        // Settings to be visible before scrolling. This does not rely on a hash
+        // anchor because the target card initially lives inside a hidden panel.
+        (function openRequestedDownloadDestination() {
             const params = new URLSearchParams(window.location.search);
             const requestedTab = params.get('tab');
             const requestedTarget = params.get('scroll') || window.location.hash.replace(/^#/, '');
+            const requestsDownload =
+                params.get('download') === 'android' ||
+                requestedTarget === 'android-app-download-card';
 
-            if (requestedTab !== 'settings' && requestedTarget !== 'android-app-download-card') return;
+            if (requestedTab !== 'settings' && !requestsDownload) return;
 
-            const openSettingsAndScroll = () => {
-                // Force a non-animated tab selection so the target card is in the
-                // document flow before its position is measured.
-                switchTab('settings', null, false);
+            if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+            const forceDestination = () => {
+                const panelIds = ['dashboard', 'reports', 'settings'];
+                panelIds.forEach((id) => {
+                    const panel = document.getElementById(`panel-${id}`);
+                    if (!panel) return;
+                    panel.classList.toggle('hidden', id !== 'settings');
+                    panel.classList.remove(
+                        'lf-slide-out-left',
+                        'lf-slide-out-right',
+                        'lf-slide-in-left',
+                        'lf-slide-in-right'
+                    );
+                });
+
+                currentTab = 'settings';
+                panelIds.forEach((id) => {
+                    const button = document.getElementById(`tab-${id}`);
+                    if (!button) return;
+                    button.className = id === 'settings'
+                        ? 'border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active'
+                        : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all';
+                });
 
                 const card = document.getElementById('android-app-download-card');
-                if (!card) return false;
-
-                // This destination is intentionally public. If an older cached
-                // script incorrectly marked it hidden, restore it before scrolling.
-                if (!isNativeLedgerFlowApp()) card.classList.remove('hidden');
+                if (!card) return;
+                // This page is opened in Chrome, never inside the native WebView.
+                card.classList.remove('hidden');
 
                 requestAnimationFrame(() => {
                     requestAnimationFrame(() => {
-                        const top = card.getBoundingClientRect().top + window.scrollY - 20;
-                        window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+                        card.scrollIntoView({ behavior: 'auto', block: 'start', inline: 'nearest' });
+                        window.scrollBy({ top: -20, left: 0, behavior: 'auto' });
                     });
                 });
-                return true;
             };
 
-            const scheduleDestination = () => {
-                // Startup rendering, service-worker hydration and profile recovery
-                // can all run at different speeds. Reapply the requested route after
-                // each stage so Dashboard can never win and leave a blank panel.
-                [0, 50, 150, 350, 700, 1200, 2000, 3200].forEach((delay) => {
-                    window.setTimeout(openSettingsAndScroll, delay);
-                });
-            };
-
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', scheduleDestination, { once: true });
-            } else {
-                scheduleDestination();
-            }
-            window.addEventListener('load', scheduleDestination, { once: true });
+            // Reapply after all startup stages. Profile/cloud initialization can
+            // otherwise restore another tab after the first route attempt.
+            [0, 50, 150, 300, 600, 1000, 1600, 2500, 4000, 6000].forEach((delay) => {
+                window.setTimeout(forceDestination, delay);
+            });
+            window.addEventListener('load', forceDestination, { once: true });
+            window.addEventListener('pageshow', forceDestination, { once: true });
         })();
 
         configureAndroidDownloadAvailability();
