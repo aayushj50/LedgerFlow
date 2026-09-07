@@ -3328,7 +3328,7 @@
         let currentTab = 'dashboard';
         let tabTransitionInProgress = false;
 
-        function switchTab(tabId, direction = null) {
+        function switchTab(tabId, direction = null, animate = true) {
             const validTabs = ['dashboard', 'reports', 'settings'];
             if (!validTabs.includes(tabId)) tabId = 'dashboard';
 
@@ -3338,7 +3338,7 @@
             const previousIndex = validTabs.indexOf(previousTab);
             const nextIndex = validTabs.indexOf(tabId);
             const resolvedDirection = direction || (nextIndex > previousIndex ? 'left' : 'right');
-            const useMobileAnimation = window.innerWidth < 768 && previousIndex !== -1;
+            const useMobileAnimation = animate && window.innerWidth < 768 && previousIndex !== -1;
 
             const previousPanel = document.getElementById('panel-' + previousTab);
             const nextPanel = document.getElementById('panel-' + tabId);
@@ -3390,10 +3390,13 @@
                     }
                     #main-workspace.lf-swipe-active {
                         overflow: hidden;
+                        contain: layout paint;
                     }
                     .lf-swipe-panel-moving {
                         will-change: transform;
                         backface-visibility: hidden;
+                        -webkit-backface-visibility: hidden;
+                        transform-style: preserve-3d;
                     }
                 }
             `;
@@ -3488,14 +3491,6 @@
                 const currentStyle = currentPanel.style.cssText;
                 const targetStyle = targetPanel.style.cssText;
 
-                targetPanel.classList.remove(
-                    'hidden',
-                    'animate-fade-in',
-                    'lf-slide-out-left',
-                    'lf-slide-out-right',
-                    'lf-slide-in-left',
-                    'lf-slide-in-right'
-                );
                 currentPanel.classList.remove(
                     'hidden',
                     'animate-fade-in',
@@ -3505,15 +3500,37 @@
                     'lf-slide-in-right'
                 );
 
+                // Measure the current panel first, then take the target panel out
+                // of normal document flow before revealing it. This prevents the
+                // second panel from ever pushing the active layout sideways or up.
                 const currentRect = currentPanel.getBoundingClientRect();
-                const targetRect = targetPanel.getBoundingClientRect();
                 const width = Math.max(1, Math.round(currentRect.width));
-                const height = Math.max(
-                    Math.ceil(currentRect.height),
-                    Math.ceil(targetRect.height),
+                const currentTop = currentPanel.offsetTop;
+                const currentLeft = currentPanel.offsetLeft;
+
+                targetPanel.classList.remove(
+                    'hidden',
+                    'animate-fade-in',
+                    'lf-slide-out-left',
+                    'lf-slide-out-right',
+                    'lf-slide-in-left',
+                    'lf-slide-in-right'
+                );
+                targetPanel.style.position = 'absolute';
+                targetPanel.style.top = `${currentTop}px`;
+                targetPanel.style.left = `${currentLeft}px`;
+                targetPanel.style.width = `${width}px`;
+                targetPanel.style.maxWidth = `${width}px`;
+                targetPanel.style.margin = '0';
+                targetPanel.style.visibility = 'hidden';
+
+                const targetHeight = Math.max(
+                    Math.ceil(targetPanel.getBoundingClientRect().height),
                     Math.ceil(targetPanel.scrollHeight || 0)
                 );
+                const height = Math.max(Math.ceil(currentRect.height), targetHeight);
                 const travel = width + PANEL_GAP;
+                targetPanel.style.visibility = 'visible';
 
                 currentPanel.classList.add('lf-swipe-panel-moving');
                 targetPanel.classList.add('lf-swipe-panel-moving');
@@ -3534,8 +3551,8 @@
                 currentPanel.style.transform = 'translate3d(0,0,0)';
 
                 targetPanel.style.position = 'absolute';
-                targetPanel.style.top = '0';
-                targetPanel.style.left = '0';
+                targetPanel.style.top = `${currentTop}px`;
+                targetPanel.style.left = `${currentLeft}px`;
                 targetPanel.style.width = `${width}px`;
                 targetPanel.style.maxWidth = `${width}px`;
                 targetPanel.style.margin = '0';
@@ -9033,9 +9050,18 @@ function archiveProfile(
             }
         }
 
-            // Force Dashboard to be the initial screen and ensure
-            // its navigation tab remains visually selected.
-            switchTab('dashboard');
+            // An external update notification can explicitly request the final
+            // Android download section. In that case Settings must win over every
+            // normal startup listener that would otherwise restore Dashboard.
+            const startupUrlParams = new URLSearchParams(window.location.search);
+            const startupRequestedTarget = startupUrlParams.get('scroll') || window.location.hash.replace(/^#/, '');
+            const startupRequestsSettings =
+                startupUrlParams.get('tab') === 'settings' ||
+                startupRequestedTarget === 'android-app-download-card';
+
+            // Force Dashboard to be the initial screen only when no explicit
+            // destination was supplied in the URL.
+            if (!startupRequestsSettings) switchTab('dashboard');
             
             toggleTypeUI('Receive');
             renderProfileManager();
@@ -9044,7 +9070,7 @@ function archiveProfile(
             // Reapply the active Dashboard state after startup rendering.
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
-                    switchTab('dashboard');
+                    if (!startupRequestsSettings) switchTab('dashboard');
                 });
             });
             
@@ -9053,7 +9079,7 @@ function archiveProfile(
             window.addEventListener(
                 'load',
                 () => {
-                    switchTab('dashboard');
+                    if (!startupRequestsSettings) switchTab('dashboard');
                 },
                 { once: true }
             );
@@ -9077,12 +9103,15 @@ function archiveProfile(
             // the legacy synchronization implementation. The current cloud
             // implementation is loaded below from js/auto-cloud.js and starts
             // after the window load event.
-            if (document.readyState === 'complete') {
-                finishStartupSplash();
-            } else {
-                window.addEventListener('load', finishStartupSplash, { once: true });
-                // Never keep the splash indefinitely if a third-party resource stalls.
-                window.setTimeout(finishStartupSplash, 1800);
+            // On Android the native overlay owns the complete startup hand-off.
+            // Do not independently hide this WebView splash, otherwise its logo can
+            // disappear and reappear between the native and web startup surfaces.
+            if (!isNativeLedgerFlowApp()) {
+                if (document.readyState === 'complete') {
+                    finishStartupSplash();
+                } else {
+                    window.addEventListener('load', finishStartupSplash, { once: true });
+                }
             }
 
             // Task #7: enable the 3D tilt cards (desktop only, auto-skipped on
@@ -9174,7 +9203,7 @@ function archiveProfile(
         }
 
         const LEDGERFLOW_UPDATE_CONFIG_URL = new URL('app-update.json', window.location.href).href;
-        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card#android-app-download-card';
+        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card&source=app-update#android-app-download-card';
 
         async function openLedgerFlowDownloadPage() {
             const target = LEDGERFLOW_DOWNLOAD_PAGE_URL;
@@ -9259,23 +9288,32 @@ function archiveProfile(
             if (requestedTab !== 'settings' && requestedTarget !== 'android-app-download-card') return;
 
             const openSettingsAndScroll = () => {
-                // Other startup listeners can still select Dashboard after load.
-                // Reapply the requested destination repeatedly until all startup
-                // rendering and saved-state restoration has completed.
-                switchTab('settings');
+                // Force a non-animated tab selection so the target card is in the
+                // document flow before its position is measured.
+                switchTab('settings', null, false);
 
                 const card = document.getElementById('android-app-download-card');
-                if (!card || card.classList.contains('hidden')) return;
+                if (!card) return false;
 
-                const top = card.getBoundingClientRect().top + window.scrollY - 24;
-                window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+                // This destination is intentionally public. If an older cached
+                // script incorrectly marked it hidden, restore it before scrolling.
+                if (!isNativeLedgerFlowApp()) card.classList.remove('hidden');
+
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        const top = card.getBoundingClientRect().top + window.scrollY - 20;
+                        window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+                    });
+                });
+                return true;
             };
 
             const scheduleDestination = () => {
-                [0, 80, 220, 450, 800, 1300, 2000].forEach((delay) => {
-                    window.setTimeout(() => {
-                        requestAnimationFrame(openSettingsAndScroll);
-                    }, delay);
+                // Startup rendering, service-worker hydration and profile recovery
+                // can all run at different speeds. Reapply the requested route after
+                // each stage so Dashboard can never win and leave a blank panel.
+                [0, 50, 150, 350, 700, 1200, 2000, 3200].forEach((delay) => {
+                    window.setTimeout(openSettingsAndScroll, delay);
                 });
             };
 
@@ -9284,7 +9322,6 @@ function archiveProfile(
             } else {
                 scheduleDestination();
             }
-
             window.addEventListener('load', scheduleDestination, { once: true });
         })();
 

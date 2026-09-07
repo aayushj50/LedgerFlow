@@ -83,7 +83,8 @@ public class MainActivity extends BridgeActivity {
         if (startupOverlayHidden) return;
         startupOverlayHidden = true;
 
-        if (startupOverlay != null) {
+        final Runnable finishOverlay = () -> {
+            if (startupOverlay == null) return;
             startupOverlay.animate()
                 .alpha(0f)
                 .setDuration(120L)
@@ -92,7 +93,26 @@ public class MainActivity extends BridgeActivity {
                     startupOverlay.setAlpha(1f);
                 })
                 .start();
+        };
+
+        final WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView == null) {
+            finishOverlay.run();
+            return;
         }
+
+        // The WebView splash must be dismissed as part of the same hand-off as
+        // the native overlay. Hiding it independently can create a green screen
+        // without the logo between two splash surfaces.
+        webView.evaluateJavascript(
+            "(function(){"
+                + "var splash=document.getElementById('startup-splash');"
+                + "if(splash){splash.classList.add('lf-hidden');}"
+                + "document.body&&document.body.classList.remove('lf-splashing');"
+                + "return true;"
+                + "})()",
+            value -> finishOverlay.run()
+        );
     }
 
     @Override
