@@ -1,5 +1,6 @@
 {
-  "version": "2.2.2",
-  "apkUrl": "https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk",
-  "message": "Latest features, improvements, stability fixes, bug fixes, mobile tab swipe navigation, and update notification improvements."
+  "version": "2.2.4",
+  "apkUrl": "https://ledgerflow-pink.vercel.app/?tab=settings",
+  "message": "Latest features, improvements, stability fixes, bug fixes, and mobile experience improvements.",
+  "downloadPageUrl": "https://ledgerflow-pink.vercel.app/?tab=settings"
 }

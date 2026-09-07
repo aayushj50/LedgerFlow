@@ -1370,7 +1370,7 @@
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
 
-    <div id="auth-gate" class="fixed inset-0 z-[10000] hidden items-center justify-center bg-emerald-600 p-5">
+    <div id="auth-gate" class="fixed inset-0 z-[10000] hidden items-center justify-center bg-slate-950 p-5">
         <div class="w-full max-w-md rounded-3xl bg-white p-7  dark:bg-slate-900">
             <div class="mx-auto mb-5 h-20 w-20 overflow-hidden rounded-[28%] ">
                 <img src="icon-192.png" alt="LedgerFlow" class="h-full w-full object-cover">
@@ -3292,55 +3292,84 @@
 
         }
 
-        // Switch application panels
-        // Switch application panels
+        // Switch application panels with a directional mobile slide transition.
         let currentTab = 'dashboard';
+        let tabTransitionInProgress = false;
 
-        function switchTab(tabId) {
-            const validTabs = [
-                'dashboard',
-                'reports',
-                'settings'
-            ];
-        
-            if (!validTabs.includes(tabId)) {
-                tabId = 'dashboard';
-            }
-        
+        function switchTab(tabId, direction = null) {
+            const validTabs = ['dashboard', 'reports', 'settings'];
+            if (!validTabs.includes(tabId)) tabId = 'dashboard';
+
+            const previousTab = currentTab;
+            if (previousTab === tabId) return;
+
+            const previousIndex = validTabs.indexOf(previousTab);
+            const nextIndex = validTabs.indexOf(tabId);
+            const resolvedDirection = direction || (nextIndex > previousIndex ? 'left' : 'right');
+            const useMobileAnimation = window.innerWidth < 768 && previousIndex !== -1;
+
+            const previousPanel = document.getElementById('panel-' + previousTab);
+            const nextPanel = document.getElementById('panel-' + tabId);
+
             currentTab = tabId;
-        
+
             validTabs.forEach(t => {
-                const panel = document.getElementById(
-                    'panel-' + t
-                );
-        
-                const tabBtn = document.getElementById(
-                    'tab-' + t
-                );
-        
-                if (panel) {
-                    panel.classList.toggle(
-                        'hidden',
-                        t !== tabId
-                    );
-                }
-        
+                const panel = document.getElementById('panel-' + t);
+                const tabBtn = document.getElementById('tab-' + t);
+                if (panel && (!useMobileAnimation || (t !== previousTab && t !== tabId))) panel.classList.toggle('hidden', t !== tabId);
                 if (tabBtn) {
-                    tabBtn.className =
-                        t === tabId
-                            ? "border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active"
-                            : "border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all";
+                    tabBtn.className = t === tabId
+                        ? "border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active"
+                        : "border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all";
                 }
             });
-        
+
+            if (useMobileAnimation && previousPanel && nextPanel) {
+                tabTransitionInProgress = true;
+                const outClass = resolvedDirection === 'left' ? 'lf-slide-out-left' : 'lf-slide-out-right';
+                const inClass = resolvedDirection === 'left' ? 'lf-slide-in-right' : 'lf-slide-in-left';
+
+                previousPanel.classList.remove('hidden', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
+                nextPanel.classList.remove('hidden', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
+                previousPanel.classList.add(outClass);
+                nextPanel.classList.add(inClass);
+
+                window.setTimeout(() => {
+                    previousPanel.classList.remove(outClass);
+                    previousPanel.classList.add('hidden');
+                    nextPanel.classList.remove(inClass);
+                    tabTransitionInProgress = false;
+                }, 300);
+            }
+
             if (tabId === 'reports') {
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                        renderReportsAnalytics();
-                    });
-                });
+                requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
             }
         }
+
+        (function addMobileTabSlideStyles() {
+            const style = document.createElement('style');
+            style.textContent = `
+                @media (max-width: 767px) {
+                    #main-workspace { position: relative; overflow-x: hidden; }
+                    .lf-slide-out-left, .lf-slide-out-right, .lf-slide-in-left, .lf-slide-in-right {
+                        animation-duration: 300ms;
+                        animation-timing-function: cubic-bezier(.22,.61,.36,1);
+                        animation-fill-mode: both;
+                        will-change: transform, opacity;
+                    }
+                    .lf-slide-out-left { animation-name: lfSlideOutLeft; }
+                    .lf-slide-out-right { animation-name: lfSlideOutRight; }
+                    .lf-slide-in-left { animation-name: lfSlideInLeft; }
+                    .lf-slide-in-right { animation-name: lfSlideInRight; }
+                    @keyframes lfSlideOutLeft { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-100%); opacity: .98; } }
+                    @keyframes lfSlideOutRight { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: .98; } }
+                    @keyframes lfSlideInLeft { from { transform: translateX(-100%); opacity: .98; } to { transform: translateX(0); opacity: 1; } }
+                    @keyframes lfSlideInRight { from { transform: translateX(100%); opacity: .98; } to { transform: translateX(0); opacity: 1; } }
+                }
+            `;
+            document.head.appendChild(style);
+        })();
 
         // Mobile horizontal swipe navigation for Dashboard, Reports, and Settings.
         // Vertical scrolling and controls continue to behave normally.
@@ -3375,7 +3404,7 @@
             document.addEventListener(
                 'touchend',
                 (event) => {
-                    if (!tracking || ignored || window.innerWidth >= 768) {
+                    if (!tracking || ignored || tabTransitionInProgress || window.innerWidth >= 768) {
                         tracking = false;
                         return;
                     }
@@ -3402,7 +3431,7 @@
                             : Math.max(currentIndex - 1, 0);
 
                     if (nextIndex !== currentIndex) {
-                        switchTab(tabOrder[nextIndex]);
+                        switchTab(tabOrder[nextIndex], deltaX < 0 ? 'left' : 'right');
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                 },
@@ -8868,7 +8897,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.2.2';
+        const LEDGERFLOW_APP_VERSION = '2.2.4';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -8918,88 +8947,79 @@ function archiveProfile(
             if (authDownloadButton) authDownloadButton.classList.toggle('hidden', isNative);
         }
 
-        function showLedgerFlowUpdateNotice(release, installedVersion) {
-            if (!release?.tag_name) return;
+        const LEDGERFLOW_UPDATE_CONFIG_URL = new URL('app-update.json', window.location.href).href;
+        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings';
 
-            const latestVersion = String(release.tag_name).replace(/^v/i, '');
+        function openLedgerFlowDownloadPage() {
+            const target = LEDGERFLOW_DOWNLOAD_PAGE_URL;
+            // Keep APK distribution off the private GitHub repository. The user
+            // is taken to LedgerFlow's public Settings download section instead.
+            if (isNativeLedgerFlowApp()) {
+                window.open(target, '_system');
+            } else {
+                window.location.assign(target);
+            }
+        }
+
+        function showLedgerFlowUpdateNotice(update, installedVersion) {
+            const latestVersion = String(update?.version || '').replace(/^v/i, '');
+            if (!latestVersion) return;
+
             const noticeKey = `ledgerflow-update-notice-${installedVersion}-${latestVersion}`;
             if (sessionStorage.getItem(noticeKey) === 'shown') return;
-
             sessionStorage.setItem(noticeKey, 'shown');
-
-            const updateNow = () => {
-                const downloadUrl = release.browser_download_url || LEDGERFLOW_APK_URL;
-                window.location.assign(downloadUrl);
-            };
 
             showModal(
                 'info',
                 `LedgerFlow ${latestVersion} is available`,
-                `You are using version ${installedVersion}. Update now for the latest features, improvements, stability fixes, and bug fixes.`,
+                update?.message || `You are using version ${installedVersion}. Update now for the latest features, improvements, stability fixes, and bug fixes.`,
                 'Update Now',
-                updateNow
+                openLedgerFlowDownloadPage
             );
         }
 
         async function checkLedgerFlowUpdate() {
-            const cacheKey = 'ledgerflow-release-check';
-            const cacheDuration = 10 * 60 * 1000;
-            let release = null;
+            if (!isNativeLedgerFlowApp()) return;
 
+            let update = null;
             try {
-                const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
-                if (cached && Date.now() - cached.timestamp < cacheDuration) {
-                    release = cached.release;
-                } else {
-                    const response = await fetch(LEDGERFLOW_RELEASE_API, {
-                        headers: {
-                            Accept: 'application/vnd.github+json'
-                        },
-                        cache: 'no-store'
-                    });
-
-                    if (!response.ok) {
-                        throw new Error(`Release lookup failed (${response.status})`);
-                    }
-
-                    const data = await response.json();
-                    const apkAsset = Array.isArray(data.assets)
-                        ? data.assets.find((asset) => asset.name === 'LedgerFlow.apk')
-                        : null;
-
-                    release = {
-                        tag_name: data.tag_name,
-                        browser_download_url:
-                            apkAsset?.browser_download_url ||
-                            LEDGERFLOW_APK_URL
-                    };
-
-                    sessionStorage.setItem(
-                        cacheKey,
-                        JSON.stringify({
-                            timestamp: Date.now(),
-                            release
-                        })
-                    );
-                }
+                const response = await fetch(`${LEDGERFLOW_UPDATE_CONFIG_URL}?t=${Date.now()}`, {
+                    cache: 'no-store',
+                    headers: { Accept: 'application/json' }
+                });
+                if (!response.ok) throw new Error(`Update configuration lookup failed (${response.status})`);
+                update = await response.json();
             } catch (error) {
                 console.warn('LedgerFlow update check failed:', error);
                 return;
             }
 
-            const latestVersion = String(release?.tag_name || '').replace(/^v/i, '');
-            if (!latestVersion || !isNativeLedgerFlowApp()) return;
+            const latestVersion = String(update?.version || '').replace(/^v/i, '');
+            if (!latestVersion) return;
 
-            // Prefer the actual Android package version, but always fall back to
-            // the version bundled with this release so the update system remains
-            // functional even if the native version bridge is unavailable.
             const nativeVersion = await getNativeLedgerFlowVersion();
             const installedVersion = nativeVersion || LEDGERFLOW_APP_VERSION;
 
             if (compareVersions(latestVersion, installedVersion) > 0) {
-                showLedgerFlowUpdateNotice(release, installedVersion);
+                showLedgerFlowUpdateNotice(update, installedVersion);
             }
         }
+
+        // When the public website is opened from an update notification, jump
+        // directly to Settings and the Android download section.
+        (function openRequestedTab() {
+            const requestedTab = new URLSearchParams(window.location.search).get('tab');
+            if (requestedTab !== 'settings') return;
+            window.addEventListener('load', () => {
+                switchTab('settings');
+                requestAnimationFrame(() => {
+                    document.getElementById('android-app-download-card')?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center'
+                    });
+                });
+            }, { once: true });
+        })();
 
         configureAndroidDownloadAvailability();
 
