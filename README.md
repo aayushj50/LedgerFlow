@@ -35,6 +35,14 @@ Add the Vercel production URL to **Authorized JavaScript origins**, for example:
 https://ledgerflow-pink.vercel.app
 ```
 
+Also add this exact value under **Authorized redirect URIs**:
+
+```text
+https://ledgerflow-pink.vercel.app
+```
+
+The Android Google sign-in flow uses this HTTPS URL as an intermediate OAuth callback before returning to `com.ledgerflow.app://oauth/callback`. Do not add the Android custom-scheme URI to Google Cloud for this Web OAuth client.
+
 If you use a custom domain, add that HTTPS origin as well.
 
 The application uses the narrow `drive.file` scope. Google documents this scope as the recommended per-file scope for Sheets/Drive integrations; LedgerFlow can create, find, and modify only the files it uses for the app. No full-Drive scope is requested.

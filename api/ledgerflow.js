@@ -16,6 +16,10 @@ const ACCESS_TOKEN_SKEW_MS = 60_000;
 const MOBILE_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const MOBILE_SESSION_TTL_MS = SESSION_MAX_AGE * 1000;
 const MOBILE_APP_SCHEME = 'com.ledgerflow.app';
+// Mobile OAuth must always use one stable HTTPS callback registered in Google Cloud.
+// Do not derive this from the incoming request because preview/custom deployment URLs
+// would otherwise trigger Google's redirect_uri_mismatch protection.
+const MOBILE_OAUTH_REDIRECT_URI = 'https://ledgerflow-pink.vercel.app';
 
 function getClientSecret() {
   const secret = process.env.GOOGLE_CLIENT_SECRET || '';
@@ -1787,8 +1791,7 @@ async function deleteProfile(token, database, tabName) {
 }
 
 function createMobileAuthorizationUrl(request, returnUri) {
-  const origin = getOrigin(request);
-  const redirectUri = origin;
+  const redirectUri = MOBILE_OAUTH_REDIRECT_URI;
   const state = encodeMobileState({ returnUri, mobile: true, expiresAt: Date.now() + MOBILE_OAUTH_STATE_TTL_MS });
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
@@ -1826,7 +1829,7 @@ async function handle(request) {
     const state = decodeMobileState(String(body.state || ''));
     if (!state?.mobile || !code) return json({ status: 'error', message: 'Google authorization could not be completed.' }, 400);
 
-    const redirectUri = getOrigin(request);
+    const redirectUri = MOBILE_OAUTH_REDIRECT_URI;
     const tokens = await exchangeAuthorizationCode(code, redirectUri);
     if (!tokens.refresh_token) throw new Error('Google did not return a refresh token. Revoke LedgerFlow access in your Google Account and authorize it again.');
     const user = await getUserInfo(tokens.access_token);
