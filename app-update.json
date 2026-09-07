@@ -1,5 +1,5 @@
 {
-  "version": "2.2.2",
+  "version": "2.2.3",
   "apkUrl": "https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk",
-  "message": "Latest features, improvements, stability fixes, bug fixes, mobile tab swipe navigation, and update notification improvements."
+  "message": "Fixes the startup flash and improves update detection, stability, and reliability."
 }

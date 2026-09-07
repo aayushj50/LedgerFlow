@@ -8868,7 +8868,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.2.2';
+        const LEDGERFLOW_APP_VERSION = '2.2.3';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -8942,19 +8942,35 @@ function archiveProfile(
         }
 
         async function checkLedgerFlowUpdate() {
-            const cacheKey = 'ledgerflow-release-check';
-            const cacheDuration = 10 * 60 * 1000;
+            if (!isNativeLedgerFlowApp()) return;
+
+            // Check the same-origin update manifest first. This avoids GitHub API
+            // rate limits/CORS issues inside Android WebView and is deployed with
+            // the website on every release.
             let release = null;
 
             try {
-                const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
-                if (cached && Date.now() - cached.timestamp < cacheDuration) {
-                    release = cached.release;
-                } else {
+                const response = await fetch(`/app-update.json?ts=${Date.now()}`, {
+                    cache: 'no-store'
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Update manifest lookup failed (${response.status})`);
+                }
+
+                const data = await response.json();
+                release = {
+                    tag_name: `v${data.version || ''}`,
+                    browser_download_url: data.apkUrl || LEDGERFLOW_APK_URL
+                };
+            } catch (manifestError) {
+                console.warn('LedgerFlow update manifest check failed:', manifestError);
+
+                // Fall back to GitHub Releases if the website manifest is
+                // temporarily unavailable.
+                try {
                     const response = await fetch(LEDGERFLOW_RELEASE_API, {
-                        headers: {
-                            Accept: 'application/vnd.github+json'
-                        },
+                        headers: { Accept: 'application/vnd.github+json' },
                         cache: 'no-store'
                     });
 
@@ -8970,31 +8986,23 @@ function archiveProfile(
                     release = {
                         tag_name: data.tag_name,
                         browser_download_url:
-                            apkAsset?.browser_download_url ||
-                            LEDGERFLOW_APK_URL
+                            apkAsset?.browser_download_url || LEDGERFLOW_APK_URL
                     };
-
-                    sessionStorage.setItem(
-                        cacheKey,
-                        JSON.stringify({
-                            timestamp: Date.now(),
-                            release
-                        })
-                    );
+                } catch (releaseError) {
+                    console.warn('LedgerFlow update check failed:', releaseError);
+                    return;
                 }
-            } catch (error) {
-                console.warn('LedgerFlow update check failed:', error);
-                return;
             }
 
             const latestVersion = String(release?.tag_name || '').replace(/^v/i, '');
-            if (!latestVersion || !isNativeLedgerFlowApp()) return;
+            if (!latestVersion) return;
 
-            // Prefer the actual Android package version, but always fall back to
-            // the version bundled with this release so the update system remains
-            // functional even if the native version bridge is unavailable.
             const nativeVersion = await getNativeLedgerFlowVersion();
             const installedVersion = nativeVersion || LEDGERFLOW_APP_VERSION;
+
+            console.info(
+                `LedgerFlow update check: installed ${installedVersion}, latest ${latestVersion}`
+            );
 
             if (compareVersions(latestVersion, installedVersion) > 0) {
                 showLedgerFlowUpdateNotice(release, installedVersion);
