@@ -1,6 +1,6 @@
 {
-  "version": "2.2.8",
-  "apkUrl": "https://ledgerflow-pink.vercel.app/?tab=settings",
+  "version": "2.2.9",
+  "apkUrl": "https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card#android-app-download-card",
   "message": "Latest features, improvements, stability fixes, bug fixes, startup improvements, and mobile experience improvements.",
-  "downloadPageUrl": "https://ledgerflow-pink.vercel.app/?tab=settings"
+  "downloadPageUrl": "https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card#android-app-download-card"
 }
