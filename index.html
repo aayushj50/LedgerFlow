@@ -3372,8 +3372,8 @@
         })();
 
         // Mobile horizontal swipe navigation with direct, gesture-progressive panel movement.
-        // The neighboring panel follows the finger in real time and settles based on
-        // how far the user actually swipes.
+        // Panels retain their normal width and internal layout while the gesture
+        // only translates them as independent layers.
         (function enableMobileTabSwipe() {
             const tabOrder = ['dashboard', 'reports', 'settings'];
             let startX = 0;
@@ -3389,13 +3389,25 @@
                 )
             );
 
+            const restoreStyle = (element, styleText) => {
+                element.style.cssText = styleText;
+            };
+
             const resetDragState = () => {
                 if (!dragState) return;
 
-                const { workspace, currentPanel, targetPanel, workspaceStyle, currentStyle, targetStyle } = dragState;
-                workspace.style.cssText = workspaceStyle;
-                currentPanel.style.cssText = currentStyle;
-                targetPanel.style.cssText = targetStyle;
+                const {
+                    workspace,
+                    currentPanel,
+                    targetPanel,
+                    workspaceStyle,
+                    currentStyle,
+                    targetStyle
+                } = dragState;
+
+                restoreStyle(workspace, workspaceStyle);
+                restoreStyle(currentPanel, currentStyle);
+                restoreStyle(targetPanel, targetStyle);
                 dragState = null;
             };
 
@@ -3411,10 +3423,7 @@
 
             const prepareDrag = (direction) => {
                 const currentIndex = tabOrder.indexOf(currentTab);
-                const targetIndex = direction < 0
-                    ? currentIndex + 1
-                    : currentIndex - 1;
-
+                const targetIndex = direction < 0 ? currentIndex + 1 : currentIndex - 1;
                 if (currentIndex === -1 || targetIndex < 0 || targetIndex >= tabOrder.length) return false;
 
                 const workspace = document.getElementById('main-workspace');
@@ -3422,28 +3431,36 @@
                 const targetPanel = document.getElementById('panel-' + tabOrder[targetIndex]);
                 if (!workspace || !currentPanel || !targetPanel) return false;
 
-                const width = Math.max(workspace.clientWidth, 1);
                 const workspaceStyle = workspace.style.cssText;
                 const currentStyle = currentPanel.style.cssText;
                 const targetStyle = targetPanel.style.cssText;
 
-                targetPanel.classList.remove('hidden', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
                 currentPanel.classList.remove('hidden', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
+                targetPanel.classList.remove('hidden', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
+
+                const width = Math.max(workspace.getBoundingClientRect().width, 1);
+                const currentHeight = currentPanel.getBoundingClientRect().height;
+                const targetHeight = targetPanel.getBoundingClientRect().height;
 
                 workspace.style.position = 'relative';
                 workspace.style.overflow = 'hidden';
-                workspace.style.minHeight = `${currentPanel.offsetHeight}px`;
+                workspace.style.minHeight = `${Math.max(currentHeight, targetHeight)}px`;
 
-                [currentPanel, targetPanel].forEach((panel) => {
+                for (const panel of [currentPanel, targetPanel]) {
                     panel.style.position = 'absolute';
-                    panel.style.top = '0';
-                    panel.style.left = '0';
-                    panel.style.width = '100%';
-                    panel.style.margin = '0';
+                    panel.style.inset = '0 auto auto 0';
+                    panel.style.width = `${width}px`;
+                    panel.style.maxWidth = 'none';
+                    panel.style.minWidth = `${width}px`;
+                    panel.style.boxSizing = 'border-box';
                     panel.style.animation = 'none';
-                    panel.style.willChange = 'transform';
                     panel.style.transition = 'none';
-                });
+                    panel.style.willChange = 'transform';
+                    panel.style.pointerEvents = panel === currentPanel ? 'auto' : 'none';
+                }
+
+                currentPanel.style.transform = 'translate3d(0, 0, 0)';
+                targetPanel.style.transform = `translate3d(${direction < 0 ? width : -width}px, 0, 0)`;
 
                 dragState = {
                     workspace,
@@ -3464,17 +3481,13 @@
                 if (!dragState) return;
 
                 const { currentPanel, targetPanel, direction, width } = dragState;
-                // Prevent the active panel from being dragged in the opposite direction
-                // and keep the movement directly proportional to the user's finger.
-                const deltaX = direction < 0
+                const directionalDelta = direction < 0
                     ? Math.min(0, rawDeltaX)
                     : Math.max(0, rawDeltaX);
-                const clampedDeltaX = Math.max(-width, Math.min(width, deltaX));
-                const targetOffset = direction < 0
-                    ? width + clampedDeltaX
-                    : -width + clampedDeltaX;
+                const deltaX = Math.max(-width, Math.min(width, directionalDelta));
+                const targetOffset = direction < 0 ? width + deltaX : -width + deltaX;
 
-                currentPanel.style.transform = `translate3d(${clampedDeltaX}px, 0, 0)`;
+                currentPanel.style.transform = `translate3d(${deltaX}px, 0, 0)`;
                 targetPanel.style.transform = `translate3d(${targetOffset}px, 0, 0)`;
             };
 
@@ -3487,6 +3500,8 @@
                 const targetFinalOffset = commit ? 0 : -direction * width;
 
                 tabTransitionInProgress = true;
+                currentPanel.style.pointerEvents = 'none';
+                targetPanel.style.pointerEvents = 'none';
                 currentPanel.style.transition = 'transform 220ms cubic-bezier(.22,.61,.36,1)';
                 targetPanel.style.transition = 'transform 220ms cubic-bezier(.22,.61,.36,1)';
                 currentPanel.style.transform = `translate3d(${currentFinalOffset}px, 0, 0)`;
@@ -3539,8 +3554,7 @@
                         tracking = false;
                         return;
                     }
-                    if (absoluteX < 8) return;
-                    if (absoluteX < absoluteY * 1.15) return;
+                    if (absoluteX < 8 || absoluteX < absoluteY * 1.15) return;
 
                     horizontalGesture = true;
                     if (!prepareDrag(deltaX < 0 ? -1 : 1)) {
@@ -9031,7 +9045,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.2.5';
+        const LEDGERFLOW_APP_VERSION = '2.2.6';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -9084,15 +9098,28 @@ function archiveProfile(
         const LEDGERFLOW_UPDATE_CONFIG_URL = new URL('app-update.json', window.location.href).href;
         const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings';
 
-        function openLedgerFlowDownloadPage() {
+        async function openLedgerFlowDownloadPage() {
             const target = LEDGERFLOW_DOWNLOAD_PAGE_URL;
-            // Keep APK distribution off the private GitHub repository. The user
-            // is taken to LedgerFlow's public Settings download section instead.
+
+            // Native update prompts must leave the WebView and open the public
+            // website in Chrome, already pointed at Settings and the download card.
             if (isNativeLedgerFlowApp()) {
-                window.open(target, '_system');
-            } else {
-                window.location.assign(target);
+                try {
+                    const externalBrowser = window.Capacitor?.Plugins?.ExternalBrowser;
+                    if (externalBrowser?.open) {
+                        await externalBrowser.open({ url: target });
+                        return;
+                    }
+                } catch (error) {
+                    console.warn('Native external browser launch failed:', error);
+                }
+
+                // Fallback for older APKs that do not yet include ExternalBrowser.
+                const popup = window.open(target, '_system');
+                if (popup) return;
             }
+
+            window.location.assign(target);
         }
 
         function showLedgerFlowUpdateNotice(update, installedVersion) {

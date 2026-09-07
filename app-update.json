@@ -1,6 +1,6 @@
 {
-  "version": "2.2.5",
+  "version": "2.2.6",
   "apkUrl": "https://ledgerflow-pink.vercel.app/?tab=settings",
-  "message": "Latest features, improvements, stability fixes, bug fixes, and mobile experience improvements.",
+  "message": "Latest features, improvements, stability fixes, bug fixes, startup improvements, and mobile experience improvements.",
   "downloadPageUrl": "https://ledgerflow-pink.vercel.app/?tab=settings"
 }
