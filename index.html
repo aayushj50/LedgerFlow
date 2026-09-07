@@ -1407,6 +1407,10 @@
                 <div class="flex items-center space-x-1.5 sm:space-x-4">
                     <!-- Desktop options row (hidden on phones — lives in the hamburger menu) -->
                     <div class="hidden sm:flex items-center space-x-1.5 sm:space-x-4">
+                    <a id="android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" class="hidden lg:flex items-center space-x-1.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-3 py-1.5 rounded-xl text-xs font-bold hover:opacity-90 transition-all" download>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75"/></svg>
+                        <span id="android-download-label">Download Android</span>
+                    </a>
                     <button id="pwa-install-btn" class="hidden flex items-center space-x-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 px-3 py-1.5 rounded-xl text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-all">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 13.5l3 3m0 0l3-3m-3 3v-6m1.06-4.19l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"></path>
@@ -1465,6 +1469,10 @@
         <div id="mobile-menu">
             <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700  overflow-hidden">
                 <div class="p-1.5">
+                    <a id="mobile-android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" download class="w-full flex items-center gap-2.5 px-3 py-2.5 text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 flex-shrink-0 text-emerald-600 dark:text-emerald-400"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75"/></svg>
+                        <span id="mobile-android-download-label">Download Android App</span>
+                    </a>
                     <button type="button" id="mobile-install-btn" onclick="requestInstall()" class="hidden w-full flex items-center gap-2.5 px-3 py-2.5 text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 flex-shrink-0 text-emerald-600 dark:text-emerald-400">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 13.5l3 3m0 0l3-3m-3 3v-6m1.06-4.19l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
@@ -8754,6 +8762,113 @@ function archiveProfile(
             } else if (MOBILE_DATE_QUERY.addListener) {
                 MOBILE_DATE_QUERY.addListener(applyDateValueOverlays);
             }
+        });
+
+        function compareVersions(a, b) {
+            const normalize = (value) => String(value || '')
+                .trim()
+                .replace(/^v/i, '')
+                .split('-')[0]
+                .split('.')
+                .map((part) => Number.parseInt(part, 10) || 0);
+            const left = normalize(a);
+            const right = normalize(b);
+            const length = Math.max(left.length, right.length);
+            for (let index = 0; index < length; index += 1) {
+                const difference = (left[index] || 0) - (right[index] || 0);
+                if (difference !== 0) return difference;
+            }
+            return 0;
+        }
+
+        async function getNativeLedgerFlowVersion() {
+            try {
+                const appVersionPlugin = window.Capacitor?.Plugins?.AppVersion;
+                if (!appVersionPlugin?.getVersion) return null;
+                const result = await appVersionPlugin.getVersion();
+                return result?.version || null;
+            } catch (error) {
+                console.warn('Native version lookup failed:', error);
+                return null;
+            }
+        }
+
+        function setAndroidDownloadLabels(updateAvailable) {
+            const labels = [
+                document.getElementById('android-download-label'),
+                document.getElementById('mobile-android-download-label')
+            ];
+            labels.forEach((label) => {
+                if (label) label.textContent = updateAvailable ? 'Update Android App' : 'Download Android App';
+            });
+        }
+
+        function showLedgerFlowUpdateNotice(release, installedVersion) {
+            if (!release?.tag_name) return;
+            const latestVersion = String(release.tag_name).replace(/^v/i, '');
+            const noticeKey = `ledgerflow-update-notice-${latestVersion}`;
+            if (localStorage.getItem(noticeKey) === 'dismissed') return;
+
+            const updateNow = () => {
+                window.location.assign(release.browser_download_url || LEDGERFLOW_APK_URL);
+            };
+
+            showModal(
+                'info',
+                `LedgerFlow ${latestVersion} is available`,
+                `A newer version is available than the version installed on this device (${installedVersion}). Update for the latest features, improvements, stability fixes, and bug fixes.`,
+                'Update Now',
+                updateNow
+            );
+
+            localStorage.setItem(noticeKey, 'dismissed');
+        }
+
+        async function checkLedgerFlowUpdate() {
+            const cacheKey = 'ledgerflow-release-check';
+            const cacheDuration = 30 * 60 * 1000;
+            let release = null;
+
+            try {
+                const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+                if (cached && Date.now() - cached.timestamp < cacheDuration) {
+                    release = cached.release;
+                } else {
+                    const response = await fetch(LEDGERFLOW_RELEASE_API, {
+                        headers: { Accept: 'application/vnd.github+json' },
+                        cache: 'no-store'
+                    });
+                    if (!response.ok) throw new Error(`Release lookup failed (${response.status})`);
+                    const data = await response.json();
+                    const apkAsset = Array.isArray(data.assets)
+                        ? data.assets.find((asset) => asset.name === 'LedgerFlow.apk')
+                        : null;
+                    release = {
+                        tag_name: data.tag_name,
+                        browser_download_url: apkAsset?.browser_download_url || LEDGERFLOW_APK_URL
+                    };
+                    sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), release }));
+                }
+            } catch (error) {
+                console.warn('LedgerFlow update check failed:', error);
+                return;
+            }
+
+            const latestVersion = String(release?.tag_name || '').replace(/^v/i, '');
+            if (!latestVersion) return;
+
+            const nativeVersion = await getNativeLedgerFlowVersion();
+            const currentVersion = nativeVersion || LEDGERFLOW_APP_VERSION;
+            const updateAvailable = compareVersions(latestVersion, currentVersion) > 0;
+            setAndroidDownloadLabels(updateAvailable);
+
+            if (nativeVersion && updateAvailable) {
+                showLedgerFlowUpdateNotice(release, nativeVersion);
+            }
+        }
+
+        window.addEventListener('load', () => {
+            setTimeout(checkLedgerFlowUpdate, 1200);
         });
 
         // PWA Install Prompt

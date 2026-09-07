@@ -25,6 +25,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Read application version
+        id: app_version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
       - name: Create and sync Android project
         run: |
           if [ ! -d android ]; then
@@ -48,6 +52,8 @@ jobs:
 
       - name: Build signed release APK
         env:
+          APP_VERSION: ${{ steps.app_version.outputs.version }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -71,11 +77,16 @@ jobs:
           name: LedgerFlow-APK
           path: LedgerFlow.apk
 
-      - name: Publish latest APK
+      - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: LedgerFlow Latest
+          tag_name: v${{ steps.app_version.outputs.version }}
+          name: LedgerFlow v${{ steps.app_version.outputs.version }}
+          body: |
+            LedgerFlow v${{ steps.app_version.outputs.version }}
+
+            Includes the latest features, improvements, stability fixes, and bug fixes.
           files: LedgerFlow.apk
+          make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
