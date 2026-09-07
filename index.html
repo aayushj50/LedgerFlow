@@ -9000,6 +9000,10 @@ function archiveProfile(
             const nativeVersion = await getNativeLedgerFlowVersion();
             const installedVersion = nativeVersion || LEDGERFLOW_APP_VERSION;
 
+            console.info(
+                `LedgerFlow update check: installed ${installedVersion}, latest ${latestVersion}`
+            );
+
             if (compareVersions(latestVersion, installedVersion) > 0) {
                 showLedgerFlowUpdateNotice(update, installedVersion);
             }
