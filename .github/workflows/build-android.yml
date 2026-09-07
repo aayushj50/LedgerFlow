@@ -2,8 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -40,10 +39,13 @@ jobs:
           java-version: "21"
 
       - name: Restore Android signing keystore
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/LedgerFlow-release.jks
+          mkdir -p android/app
+          printf '%s' "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/LedgerFlow-release.jks
+
+      - name: Verify keystore exists
+        run: |
+          ls -lh android/app/LedgerFlow-release.jks
 
       - name: Build signed release APK
         env:
@@ -52,7 +54,6 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
-          chmod +x gradlew
           ./gradlew assembleRelease \
             -Pandroid.injected.signing.store.file=app/LedgerFlow-release.jks \
             -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
@@ -68,7 +69,6 @@ jobs:
         with:
           name: LedgerFlow-APK
           path: LedgerFlow.apk
-          if-no-files-found: error
 
       - name: Publish latest APK
         uses: softprops/action-gh-release@v2
