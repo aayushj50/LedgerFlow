@@ -1383,9 +1383,6 @@
                 <svg viewBox="0 0 24 24" class="h-5 w-5" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.23c0-.74-.07-1.45-.21-2.13H12v4.03h5.24a4.48 4.48 0 0 1-1.94 2.94v2.44h3.14c1.84-1.69 2.91-4.18 2.91-7.28Z"/><path fill="#34A853" d="M12 21.68c2.63 0 4.84-.87 6.45-2.36l-3.14-2.44c-.87.58-1.98.92-3.31.92-2.54 0-4.7-1.72-5.47-4.03H3.28v2.52A9.75 9.75 0 0 0 12 21.68Z"/><path fill="#FBBC05" d="M6.53 13.77A5.86 5.86 0 0 1 6.22 12c0-.61.11-1.21.31-1.77V7.71H3.28A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.05 1.03 4.29l3.25-2.52Z"/><path fill="#EA4335" d="M12 6.2c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.83 3.3 14.63 2.32 12 2.32a9.75 9.75 0 0 0-8.72 5.39l3.25 2.52 3.25-2.52C7.3 7.92 9.46 6.2 12 6.2Z"/></svg>
                 <span>Continue with Google</span>
             </button>
-            <a href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" class="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800 active:scale-[0.98] dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100" download>
-                <span aria-hidden="true">📥</span><span>Download Android App</span>
-            </a>
             <p id="auth-gate-status" class="mt-4 text-center text-[11px] text-slate-400">Your accounting data stays in your Google Drive.</p>
         </div>
     </div>
@@ -1407,10 +1404,6 @@
                 <div class="flex items-center space-x-1.5 sm:space-x-4">
                     <!-- Desktop options row (hidden on phones — lives in the hamburger menu) -->
                     <div class="hidden sm:flex items-center space-x-1.5 sm:space-x-4">
-                    <a id="android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" class="hidden lg:flex items-center space-x-1.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-3 py-1.5 rounded-xl text-xs font-bold hover:opacity-90 transition-all" download>
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75"/></svg>
-                        <span id="android-download-label">Download Android</span>
-                    </a>
                     <button id="pwa-install-btn" class="hidden flex items-center space-x-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 px-3 py-1.5 rounded-xl text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/30 transition-all">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 13.5l3 3m0 0l3-3m-3 3v-6m1.06-4.19l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"></path>
@@ -1469,10 +1462,6 @@
         <div id="mobile-menu">
             <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700  overflow-hidden">
                 <div class="p-1.5">
-                    <a id="mobile-android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" download class="w-full flex items-center gap-2.5 px-3 py-2.5 text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 flex-shrink-0 text-emerald-600 dark:text-emerald-400"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75"/></svg>
-                        <span id="mobile-android-download-label">Download Android App</span>
-                    </a>
                     <button type="button" id="mobile-install-btn" onclick="requestInstall()" class="hidden w-full flex items-center gap-2.5 px-3 py-2.5 text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 flex-shrink-0 text-emerald-600 dark:text-emerald-400">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 13.5l3 3m0 0l3-3m-3 3v-6m1.06-4.19l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
@@ -2024,6 +2013,25 @@
             <div>
                 <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Settings</h1>
                 <p class="text-slate-500 dark:text-slate-400 text-sm">Cloud sync, data export, and application preferences</p>
+            </div>
+
+            <!-- Android download is intentionally available only on the website. -->
+            <div id="android-app-download-card" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 sm:p-6 transition-colors duration-300">
+                <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-start gap-4">
+                        <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl">
+                            <img src="icon-192.png" alt="LedgerFlow Android app" class="h-full w-full object-cover">
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">Get LedgerFlow for Android</h3>
+                            <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Download and install the latest LedgerFlow APK. Future versions of the Android app will notify you when an update is available.</p>
+                        </div>
+                    </div>
+                    <a id="settings-android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" download class="inline-flex min-h-11 flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-[0.98]">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75" /></svg>
+                        <span>Download Android App</span>
+                    </a>
+                </div>
             </div>
 
             <!-- Profile Manager -->
@@ -8764,6 +8772,10 @@ function archiveProfile(
             }
         });
 
+        const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
+        const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
+        const LEDGERFLOW_APP_VERSION = '2.2.1';
+
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
                 .trim()
@@ -8793,14 +8805,21 @@ function archiveProfile(
             }
         }
 
-        function setAndroidDownloadLabels(updateAvailable) {
-            const labels = [
-                document.getElementById('android-download-label'),
-                document.getElementById('mobile-android-download-label')
-            ];
-            labels.forEach((label) => {
-                if (label) label.textContent = updateAvailable ? 'Update Android App' : 'Download Android App';
-            });
+        function isNativeLedgerFlowApp() {
+            try {
+                if (typeof window.Capacitor?.isNativePlatform === 'function') {
+                    return window.Capacitor.isNativePlatform();
+                }
+                return window.Capacitor?.getPlatform?.() === 'android';
+            } catch {
+                return false;
+            }
+        }
+
+        function configureAndroidDownloadAvailability() {
+            const downloadCard = document.getElementById('android-app-download-card');
+            if (!downloadCard) return;
+            downloadCard.classList.toggle('hidden', isNativeLedgerFlowApp());
         }
 
         function showLedgerFlowUpdateNotice(release, installedVersion) {
@@ -8860,14 +8879,16 @@ function archiveProfile(
             const nativeVersion = await getNativeLedgerFlowVersion();
             const currentVersion = nativeVersion || LEDGERFLOW_APP_VERSION;
             const updateAvailable = compareVersions(latestVersion, currentVersion) > 0;
-            setAndroidDownloadLabels(updateAvailable);
 
-            if (nativeVersion && updateAvailable) {
+            if (isNativeLedgerFlowApp() && nativeVersion && updateAvailable) {
                 showLedgerFlowUpdateNotice(release, nativeVersion);
             }
         }
 
+        configureAndroidDownloadAvailability();
+
         window.addEventListener('load', () => {
+            configureAndroidDownloadAvailability();
             setTimeout(checkLedgerFlowUpdate, 1200);
         });
 

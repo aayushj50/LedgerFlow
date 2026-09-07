@@ -4,5 +4,5 @@ window.LEDGERFLOW_CONFIG = Object.freeze({
   databaseName: 'LedgerFlow Database',
   timezone: 'Asia/Kolkata',
   locale: 'en_IN',
-  appVersion: '25'
+  appVersion: '26'
 });
