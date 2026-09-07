@@ -1,9 +1,1 @@
-{
-  "name": "ledgerflow-vercel",
-  "version": "2.2.0",
-  "private": true,
-  "type": "module",
-  "engines": {
-    "node": ">=20"
-  }
-}
+{"name":"ledgerflow","version":"2.2.0","private":true,"type":"module","engines":{"node":">=20"},"scripts":{"dev":"npx vercel dev --port 3000","android:sync":"npx cap sync android","android:open":"npx cap open android","android:build":"npm run android:sync && cd android && ./gradlew assembleRelease"},"devDependencies":{"@capacitor/android":"^7.4.3","@capacitor/cli":"^7.4.3","@capacitor/core":"^7.4.3"}}
