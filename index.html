@@ -3371,81 +3371,215 @@
             document.head.appendChild(style);
         })();
 
-        // Mobile horizontal swipe navigation for Dashboard, Reports, and Settings.
-        // Vertical scrolling and controls continue to behave normally.
+        // Mobile horizontal swipe navigation with direct, gesture-progressive panel movement.
+        // The neighboring panel follows the finger in real time and settles based on
+        // how far the user actually swipes.
         (function enableMobileTabSwipe() {
             const tabOrder = ['dashboard', 'reports', 'settings'];
             let startX = 0;
             let startY = 0;
             let tracking = false;
             let ignored = false;
+            let horizontalGesture = false;
+            let dragState = null;
 
-            const shouldIgnoreSwipe = (target) => {
-                return Boolean(
-                    target?.closest(
-                        'input, textarea, select, button, a, [role="button"], canvas, [data-no-tab-swipe], #custom-modal, #export-modal, #mobile-menu'
-                    )
-                );
-            };
-
-            document.addEventListener(
-                'touchstart',
-                (event) => {
-                    if (window.innerWidth >= 768 || event.touches.length !== 1) return;
-
-                    tracking = true;
-                    ignored = shouldIgnoreSwipe(event.target);
-                    startX = event.touches[0].clientX;
-                    startY = event.touches[0].clientY;
-                },
-                { passive: true }
+            const shouldIgnoreSwipe = (target) => Boolean(
+                target?.closest(
+                    'input, textarea, select, button, a, [role="button"], canvas, [data-no-tab-swipe], #custom-modal, #export-modal, #mobile-menu'
+                )
             );
 
-            document.addEventListener(
-                'touchend',
-                (event) => {
-                    if (!tracking || ignored || tabTransitionInProgress || window.innerWidth >= 768) {
+            const resetDragState = () => {
+                if (!dragState) return;
+
+                const { workspace, currentPanel, targetPanel, workspaceStyle, currentStyle, targetStyle } = dragState;
+                workspace.style.cssText = workspaceStyle;
+                currentPanel.style.cssText = currentStyle;
+                targetPanel.style.cssText = targetStyle;
+                dragState = null;
+            };
+
+            const updateTabButtons = (tabId) => {
+                tabOrder.forEach((tab) => {
+                    const tabBtn = document.getElementById('tab-' + tab);
+                    if (!tabBtn) return;
+                    tabBtn.className = tab === tabId
+                        ? 'border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active'
+                        : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all';
+                });
+            };
+
+            const prepareDrag = (direction) => {
+                const currentIndex = tabOrder.indexOf(currentTab);
+                const targetIndex = direction < 0
+                    ? currentIndex + 1
+                    : currentIndex - 1;
+
+                if (currentIndex === -1 || targetIndex < 0 || targetIndex >= tabOrder.length) return false;
+
+                const workspace = document.getElementById('main-workspace');
+                const currentPanel = document.getElementById('panel-' + currentTab);
+                const targetPanel = document.getElementById('panel-' + tabOrder[targetIndex]);
+                if (!workspace || !currentPanel || !targetPanel) return false;
+
+                const width = Math.max(workspace.clientWidth, 1);
+                const workspaceStyle = workspace.style.cssText;
+                const currentStyle = currentPanel.style.cssText;
+                const targetStyle = targetPanel.style.cssText;
+
+                targetPanel.classList.remove('hidden', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
+                currentPanel.classList.remove('hidden', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
+
+                workspace.style.position = 'relative';
+                workspace.style.overflow = 'hidden';
+                workspace.style.minHeight = `${currentPanel.offsetHeight}px`;
+
+                [currentPanel, targetPanel].forEach((panel) => {
+                    panel.style.position = 'absolute';
+                    panel.style.top = '0';
+                    panel.style.left = '0';
+                    panel.style.width = '100%';
+                    panel.style.margin = '0';
+                    panel.style.animation = 'none';
+                    panel.style.willChange = 'transform';
+                    panel.style.transition = 'none';
+                });
+
+                dragState = {
+                    workspace,
+                    currentPanel,
+                    targetPanel,
+                    targetTab: tabOrder[targetIndex],
+                    direction,
+                    width,
+                    workspaceStyle,
+                    currentStyle,
+                    targetStyle
+                };
+
+                return true;
+            };
+
+            const updateDrag = (rawDeltaX) => {
+                if (!dragState) return;
+
+                const { currentPanel, targetPanel, direction, width } = dragState;
+                // Prevent the active panel from being dragged in the opposite direction
+                // and keep the movement directly proportional to the user's finger.
+                const deltaX = direction < 0
+                    ? Math.min(0, rawDeltaX)
+                    : Math.max(0, rawDeltaX);
+                const clampedDeltaX = Math.max(-width, Math.min(width, deltaX));
+                const targetOffset = direction < 0
+                    ? width + clampedDeltaX
+                    : -width + clampedDeltaX;
+
+                currentPanel.style.transform = `translate3d(${clampedDeltaX}px, 0, 0)`;
+                targetPanel.style.transform = `translate3d(${targetOffset}px, 0, 0)`;
+            };
+
+            const finishDrag = (commit) => {
+                if (!dragState) return;
+
+                const state = dragState;
+                const { currentPanel, targetPanel, direction, width, targetTab } = state;
+                const currentFinalOffset = commit ? direction * width : 0;
+                const targetFinalOffset = commit ? 0 : -direction * width;
+
+                tabTransitionInProgress = true;
+                currentPanel.style.transition = 'transform 220ms cubic-bezier(.22,.61,.36,1)';
+                targetPanel.style.transition = 'transform 220ms cubic-bezier(.22,.61,.36,1)';
+                currentPanel.style.transform = `translate3d(${currentFinalOffset}px, 0, 0)`;
+                targetPanel.style.transform = `translate3d(${targetFinalOffset}px, 0, 0)`;
+
+                window.setTimeout(() => {
+                    if (commit) {
+                        currentPanel.classList.add('hidden');
+                        targetPanel.classList.remove('hidden');
+                        currentTab = targetTab;
+                        updateTabButtons(targetTab);
+                    } else {
+                        targetPanel.classList.add('hidden');
+                        currentPanel.classList.remove('hidden');
+                    }
+
+                    resetDragState();
+                    tabTransitionInProgress = false;
+
+                    if (commit) {
+                        if (currentTab === 'reports') {
+                            requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
+                        }
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                }, 230);
+            };
+
+            document.addEventListener('touchstart', (event) => {
+                if (window.innerWidth >= 768 || event.touches.length !== 1 || tabTransitionInProgress) return;
+
+                tracking = true;
+                ignored = shouldIgnoreSwipe(event.target);
+                horizontalGesture = false;
+                startX = event.touches[0].clientX;
+                startY = event.touches[0].clientY;
+            }, { passive: true });
+
+            document.addEventListener('touchmove', (event) => {
+                if (!tracking || ignored || window.innerWidth >= 768 || event.touches.length !== 1) return;
+
+                const touch = event.touches[0];
+                const deltaX = touch.clientX - startX;
+                const deltaY = touch.clientY - startY;
+                const absoluteX = Math.abs(deltaX);
+                const absoluteY = Math.abs(deltaY);
+
+                if (!horizontalGesture) {
+                    if (absoluteY > 10 && absoluteY > absoluteX) {
                         tracking = false;
                         return;
                     }
+                    if (absoluteX < 8) return;
+                    if (absoluteX < absoluteY * 1.15) return;
 
-                    tracking = false;
-                    const touch = event.changedTouches[0];
-                    if (!touch) return;
-
-                    const deltaX = touch.clientX - startX;
-                    const deltaY = touch.clientY - startY;
-                    const absoluteX = Math.abs(deltaX);
-                    const absoluteY = Math.abs(deltaY);
-
-                    // Require a deliberate horizontal gesture so normal vertical
-                    // page scrolling never changes the active workspace tab.
-                    if (absoluteX < 72 || absoluteX < absoluteY * 1.35) return;
-
-                    const currentIndex = tabOrder.indexOf(currentTab);
-                    if (currentIndex === -1) return;
-
-                    const nextIndex =
-                        deltaX < 0
-                            ? Math.min(currentIndex + 1, tabOrder.length - 1)
-                            : Math.max(currentIndex - 1, 0);
-
-                    if (nextIndex !== currentIndex) {
-                        switchTab(tabOrder[nextIndex], deltaX < 0 ? 'left' : 'right');
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    horizontalGesture = true;
+                    if (!prepareDrag(deltaX < 0 ? -1 : 1)) {
+                        tracking = false;
+                        horizontalGesture = false;
+                        return;
                     }
-                },
-                { passive: true }
-            );
+                }
 
-            document.addEventListener(
-                'touchcancel',
-                () => {
+                if (event.cancelable) event.preventDefault();
+                updateDrag(deltaX);
+            }, { passive: false });
+
+            document.addEventListener('touchend', (event) => {
+                if (!tracking || ignored || !horizontalGesture || !dragState) {
                     tracking = false;
                     ignored = false;
-                },
-                { passive: true }
-            );
+                    horizontalGesture = false;
+                    return;
+                }
+
+                const touch = event.changedTouches[0];
+                const deltaX = touch ? touch.clientX - startX : 0;
+                const distance = Math.abs(deltaX);
+                const commitDistance = Math.max(56, dragState.width * 0.22);
+                const commit = distance >= commitDistance;
+
+                tracking = false;
+                ignored = false;
+                horizontalGesture = false;
+                finishDrag(commit);
+            }, { passive: true });
+
+            document.addEventListener('touchcancel', () => {
+                tracking = false;
+                ignored = false;
+                horizontalGesture = false;
+                finishDrag(false);
+            }, { passive: true });
         })();
 
         // Show all time data - Dashboard
@@ -8897,7 +9031,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.2.4';
+        const LEDGERFLOW_APP_VERSION = '2.2.5';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
