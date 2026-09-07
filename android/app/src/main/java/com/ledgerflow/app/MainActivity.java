@@ -20,6 +20,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ExternalBrowserPlugin.class);
         super.onCreate(savedInstanceState);
 
+        // Match the Android splash background while the WebView produces its
+        // first frame so no black or blank transition frame is visible.
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().setBackgroundColor(Color.rgb(5, 150, 105));
+        }
+
         final Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, true);
         window.setStatusBarColor(SYSTEM_BAR_COLOR);

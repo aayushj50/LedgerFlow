@@ -109,6 +109,31 @@
             transition: background-color 0.3s ease, color 0.3s ease;
         }
 
+        /* Keep the native and web startup surfaces visually continuous. */
+        html { background: #059669; }
+        #startup-splash {
+            position: fixed;
+            inset: 0;
+            z-index: 2147483647;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #059669;
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 120ms ease, visibility 120ms ease;
+        }
+        #startup-splash.lf-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        #startup-splash img {
+            width: min(38vw, 190px);
+            height: auto;
+            border-radius: 28%;
+        }
+
         @media (max-width: 639px) {
             #startup-splash img {
                 width: min(34vw, 168px);
@@ -1369,6 +1394,10 @@
     </style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
+
+    <div id="startup-splash" aria-label="LedgerFlow is loading">
+        <img src="icon-192.png" alt="LedgerFlow">
+    </div>
 
     <div id="auth-gate" class="fixed inset-0 z-[10000] hidden items-center justify-center bg-slate-950 p-5">
         <div class="w-full max-w-md rounded-3xl bg-white p-7  dark:bg-slate-900">
@@ -3351,29 +3380,17 @@
             const style = document.createElement('style');
             style.textContent = `
                 @media (max-width: 767px) {
-                    #main-workspace { position: relative; overflow-x: hidden; }
-                    .lf-swipe-viewport {
-                        width: 100%;
+                    #main-workspace {
+                        position: relative;
+                        overflow-x: hidden;
+                        isolation: isolate;
+                    }
+                    #main-workspace.lf-swipe-active {
                         overflow: hidden;
-                        touch-action: pan-y;
                     }
-                    .lf-swipe-track {
-                        display: flex;
-                        width: 200%;
-                        align-items: flex-start;
+                    .lf-swipe-panel-moving {
                         will-change: transform;
-                        transform: translate3d(0,0,0);
-                    }
-                    .lf-swipe-track > .lf-swipe-panel {
-                        display: block !important;
-                        flex: 0 0 50%;
-                        width: 50%;
-                        min-width: 0;
-                        max-width: none;
-                        margin: 0;
-                        animation: none !important;
-                        transition: none !important;
-                        transform: none !important;
+                        backface-visibility: hidden;
                     }
                 }
             `;
@@ -3381,11 +3398,13 @@
         })();
 
         // Mobile horizontal swipe navigation.
-        // Panels are placed in a temporary flex track instead of being resized or
-        // absolutely positioned. Their responsive CSS therefore sees exactly the
-        // same content width throughout the gesture and only the track moves.
+        // Keep both real panels at the exact same layout width. The incoming panel
+        // is temporarily positioned above the workspace instead of moving either
+        // panel into a wider flex container, which prevents responsive layouts
+        // from reflowing or stretching while the finger is moving.
         (function enableMobileTabSwipe() {
             const tabOrder = ['dashboard', 'reports', 'settings'];
+            const PANEL_GAP = 16;
             let startX = 0;
             let startY = 0;
             let tracking = false;
@@ -3407,14 +3426,19 @@
                 });
             };
 
+            const restoreInlineStyle = (element, cssText) => {
+                element.style.cssText = cssText;
+                element.classList.remove('lf-swipe-panel-moving');
+            };
+
             const restoreDragDom = () => {
                 if (!dragState) return;
-                const { workspace, viewport, track, currentPanel, targetPanel, currentMarker, targetMarker, currentClass, targetClass } = dragState;
+                const { workspace, currentPanel, targetPanel, currentClass, targetClass, currentStyle, targetStyle } = dragState;
+                restoreInlineStyle(currentPanel, currentStyle);
+                restoreInlineStyle(targetPanel, targetStyle);
                 currentPanel.className = currentClass;
                 targetPanel.className = targetClass;
-                if (currentMarker.parentNode) currentMarker.replaceWith(currentPanel);
-                if (targetMarker.parentNode) targetMarker.replaceWith(targetPanel);
-                viewport.remove();
+                workspace.classList.remove('lf-swipe-active');
                 workspace.style.minHeight = '';
                 dragState = null;
             };
@@ -3429,68 +3453,83 @@
                 const targetPanel = document.getElementById(`panel-${tabOrder[targetIndex]}`);
                 if (!workspace || !currentPanel || !targetPanel) return false;
 
-                const currentMarker = document.createComment('lf-swipe-current');
-                const targetMarker = document.createComment('lf-swipe-target');
                 const currentClass = currentPanel.className;
                 const targetClass = targetPanel.className;
-                const currentHeight = currentPanel.getBoundingClientRect().height;
+                const currentStyle = currentPanel.style.cssText;
+                const targetStyle = targetPanel.style.cssText;
+                const currentRect = currentPanel.getBoundingClientRect();
+                const width = Math.max(1, currentRect.width);
+                const height = Math.max(currentRect.height, targetPanel.scrollHeight || 0);
+                const travel = width + PANEL_GAP;
 
-                currentPanel.before(currentMarker);
-                targetPanel.before(targetMarker);
+                targetPanel.classList.remove('hidden', 'animate-fade-in', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
+                currentPanel.classList.remove('hidden', 'animate-fade-in', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
+                currentPanel.classList.add('lf-swipe-panel-moving');
+                targetPanel.classList.add('lf-swipe-panel-moving');
 
-                const viewport = document.createElement('div');
-                viewport.className = 'lf-swipe-viewport';
-                const track = document.createElement('div');
-                track.className = 'lf-swipe-track';
-                viewport.appendChild(track);
-                currentMarker.after(viewport);
+                workspace.classList.add('lf-swipe-active');
+                workspace.style.minHeight = `${height}px`;
 
-                currentPanel.classList.remove('hidden', 'animate-fade-in');
-                targetPanel.classList.remove('hidden', 'animate-fade-in');
-                currentPanel.classList.add('lf-swipe-panel');
-                targetPanel.classList.add('lf-swipe-panel');
+                currentPanel.style.transition = 'none';
+                currentPanel.style.transform = 'translate3d(0,0,0)';
+                currentPanel.style.position = 'relative';
+                currentPanel.style.zIndex = '2';
 
-                if (direction < 0) {
-                    track.append(currentPanel, targetPanel);
-                    track.style.transform = 'translate3d(0,0,0)';
-                } else {
-                    track.append(targetPanel, currentPanel);
-                    track.style.transform = 'translate3d(-50%,0,0)';
-                }
+                targetPanel.style.position = 'absolute';
+                targetPanel.style.top = '0';
+                targetPanel.style.left = '0';
+                targetPanel.style.width = `${width}px`;
+                targetPanel.style.maxWidth = 'none';
+                targetPanel.style.margin = '0';
+                targetPanel.style.zIndex = '1';
+                targetPanel.style.pointerEvents = 'none';
+                targetPanel.style.transition = 'none';
+                targetPanel.style.transform = `translate3d(${direction < 0 ? travel : -travel}px,0,0)`;
 
-                workspace.style.minHeight = `${currentHeight}px`;
                 dragState = {
-                    workspace, viewport, track, currentPanel, targetPanel,
-                    currentMarker, targetMarker, currentClass, targetClass,
-                    targetTab: tabOrder[targetIndex], direction,
-                    width: viewport.getBoundingClientRect().width || window.innerWidth
+                    workspace,
+                    currentPanel,
+                    targetPanel,
+                    currentClass,
+                    targetClass,
+                    currentStyle,
+                    targetStyle,
+                    targetTab: tabOrder[targetIndex],
+                    direction,
+                    width,
+                    travel
                 };
                 return true;
             };
 
             const updateDrag = (rawDeltaX) => {
                 if (!dragState) return;
-                const { track, direction, width } = dragState;
-                const clamped = direction < 0
-                    ? Math.max(-width, Math.min(0, rawDeltaX))
-                    : Math.min(width, Math.max(0, rawDeltaX));
-                const progress = clamped / width;
-                // Each flex child occupies half of the 200% track.
-                const base = direction < 0 ? 0 : -50;
-                const offset = base + progress * 50;
-                track.style.transform = `translate3d(${offset}%,0,0)`;
+                const { currentPanel, targetPanel, direction, travel } = dragState;
+                const delta = direction < 0
+                    ? Math.max(-travel, Math.min(0, rawDeltaX))
+                    : Math.min(travel, Math.max(0, rawDeltaX));
+                const targetStart = direction < 0 ? travel : -travel;
+                currentPanel.style.transform = `translate3d(${delta}px,0,0)`;
+                targetPanel.style.transform = `translate3d(${targetStart + delta}px,0,0)`;
             };
 
             const finishDrag = (commit) => {
                 if (!dragState) return;
                 const state = dragState;
-                const { track, direction, targetTab } = state;
+                const { currentPanel, targetPanel, direction, travel, targetTab } = state;
                 tabTransitionInProgress = true;
-                track.style.transition = 'transform 220ms cubic-bezier(.22,.61,.36,1)';
-                const finalOffset = commit
-                    ? (direction < 0 ? -50 : 0)
-                    : (direction < 0 ? 0 : -50);
-                track.style.transform = `translate3d(${finalOffset}%,0,0)`;
+                const duration = 180;
+                const easing = 'cubic-bezier(.22,.61,.36,1)';
+                currentPanel.style.transition = `transform ${duration}ms ${easing}`;
+                targetPanel.style.transition = `transform ${duration}ms ${easing}`;
+
+                if (commit) {
+                    currentPanel.style.transform = `translate3d(${direction < 0 ? -travel : travel}px,0,0)`;
+                    targetPanel.style.transform = 'translate3d(0,0,0)';
+                } else {
+                    currentPanel.style.transform = 'translate3d(0,0,0)';
+                    targetPanel.style.transform = `translate3d(${direction < 0 ? travel : -travel}px,0,0)`;
+                }
 
                 window.setTimeout(() => {
                     restoreDragDom();
@@ -3504,10 +3543,9 @@
                         if (targetTab === 'reports') {
                             requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
                         }
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                     tabTransitionInProgress = false;
-                }, 230);
+                }, duration + 20);
             };
 
             document.addEventListener('touchstart', (event) => {
@@ -8953,22 +8991,33 @@ function archiveProfile(
                 },
                 { once: true }
             );
-            // The dashboard is the app's first screen. Paint the local snapshot
-            // and dismiss the startup splash immediately; Google authentication
-            // and cloud synchronization must never delay or visually interrupt
-            // the dashboard. startupSync() renders cached data before its first
-            // await and then continues authentication/sync in the background.
+            // Keep the green logo screen visible until the dashboard has had a
+            // chance to render. This bridges the Android system splash and the
+            // WebView's first paint so no black or blank frame is exposed.
+            let startupSplashFinished = false;
             const finishStartupSplash = () => {
-                const splash = document.getElementById('startup-splash');
-                if (splash) splash.classList.add('lf-hidden');
-                document.body.classList.remove('lf-splashing');
+                if (startupSplashFinished) return;
+                startupSplashFinished = true;
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        const splash = document.getElementById('startup-splash');
+                        if (splash) splash.classList.add('lf-hidden');
+                        document.body.classList.remove('lf-splashing');
+                    });
+                });
             };
 
             // Do not call startupSync() here. This inline script still contains
             // the legacy synchronization implementation. The current cloud
             // implementation is loaded below from js/auto-cloud.js and starts
             // after the window load event.
-            finishStartupSplash();
+            if (document.readyState === 'complete') {
+                finishStartupSplash();
+            } else {
+                window.addEventListener('load', finishStartupSplash, { once: true });
+                // Never keep the splash indefinitely if a third-party resource stalls.
+                window.setTimeout(finishStartupSplash, 1800);
+            }
 
             // Task #7: enable the 3D tilt cards (desktop only, auto-skipped on
             // touch + reduced-motion), and let the theme icon's spin re-trigger.
@@ -9059,7 +9108,7 @@ function archiveProfile(
         }
 
         const LEDGERFLOW_UPDATE_CONFIG_URL = new URL('app-update.json', window.location.href).href;
-        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings';
+        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings#android-app-download-card';
 
         async function openLedgerFlowDownloadPage() {
             const target = LEDGERFLOW_DOWNLOAD_PAGE_URL;
@@ -9134,16 +9183,22 @@ function archiveProfile(
         }
 
         // When the public website is opened from an update notification, jump
-        // directly to Settings and the Android download section.
+        // directly to Settings and then to the Android download card. Wait until
+        // the Settings panel is visible and laid out before calculating its offset.
         (function openRequestedTab() {
             const requestedTab = new URLSearchParams(window.location.search).get('tab');
             if (requestedTab !== 'settings') return;
             window.addEventListener('load', () => {
                 switchTab('settings');
                 requestAnimationFrame(() => {
-                    document.getElementById('android-app-download-card')?.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'center'
+                    requestAnimationFrame(() => {
+                        const card = document.getElementById('android-app-download-card');
+                        if (!card) return;
+                        const top = card.getBoundingClientRect().top + window.scrollY - 24;
+                        window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+                        if (history.replaceState) {
+                            history.replaceState(null, '', '#android-app-download-card');
+                        }
                     });
                 });
             }, { once: true });
