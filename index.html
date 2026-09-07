@@ -11,6 +11,31 @@
     <link rel="manifest" href="manifest.json">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="./js/config.js?v=24"></script>
+    <script>
+      (async () => {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        const state = params.get('state');
+        if (!code || !state) return;
+
+        try {
+          const response = await fetch('/api/ledgerflow?action=mobile-oauth-complete', {
+            method: 'POST',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ code, state })
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (response.ok && payload?.callbackUrl) {
+            window.location.replace(payload.callbackUrl);
+            return;
+          }
+          document.documentElement.innerHTML = '<body style="margin:0;background:#242835;color:#fff;font-family:system-ui;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center">Google sign-in could not be completed. Return to LedgerFlow and try again.</body>';
+        } catch (_) {
+          document.documentElement.innerHTML = '<body style="margin:0;background:#242835;color:#fff;font-family:system-ui;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center">Google sign-in could not be completed. Return to LedgerFlow and try again.</body>';
+        }
+      })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {

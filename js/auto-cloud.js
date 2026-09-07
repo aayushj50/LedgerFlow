@@ -7,6 +7,10 @@
   const ACCESS_SCOPE = 'openid email profile https://www.googleapis.com/auth/drive.file';
   const originalFetch = window.fetch.bind(window);
   const accountKey = 'lf_google_account';
+  const mobileSessionKey = 'lf_mobile_session';
+  const isNativeAndroid = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === 'android');
+  const nativeGoogleAuth = window.Capacitor?.Plugins?.GoogleAuth || null;
+  let nativeAuthListenerReady = false;
 
   const SESSION_CACHE_MS = 30000;
   let sessionReadyUntil = 0;
@@ -108,6 +112,58 @@
     }
   }
 
+  function getMobileSession() {
+    try { return localStorage.getItem(mobileSessionKey) || ''; } catch (_) { return ''; }
+  }
+
+  function saveMobileSession(token) {
+    try {
+      if (token) localStorage.setItem(mobileSessionKey, token);
+      else localStorage.removeItem(mobileSessionKey);
+    } catch (_) {}
+  }
+
+  function applyMobileAuthorization(headers) {
+    if (!isNativeAndroid) return headers;
+    const token = getMobileSession();
+    if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
+    return headers;
+  }
+
+  if (isNativeAndroid) {
+    window.fetch = (input, init = {}) => {
+      try {
+        const requestUrl = new URL(typeof input === 'string' ? input : input.url, window.location.origin);
+        const apiUrl = new URL(API_PATH, window.location.origin);
+        if (requestUrl.origin === apiUrl.origin && requestUrl.pathname === apiUrl.pathname) {
+          const headers = applyMobileAuthorization(new Headers(init.headers || (typeof input === 'string' ? undefined : input.headers)));
+          return originalFetch(input, { ...init, headers });
+        }
+      } catch (_) {}
+      return originalFetch(input, init);
+    };
+  }
+
+  function setupNativeAuthListener() {
+    nativeAuthListenerReady = true;
+  }
+
+  async function waitForNativeAuthCallback(timeoutMs = 180000) {
+    setupNativeAuthListener();
+    if (!nativeGoogleAuth) throw new Error('Native Google authentication is unavailable in this Android build.');
+
+    const started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      try {
+        const pending = await nativeGoogleAuth.getPendingCallback();
+        if (pending?.session || pending?.error) return pending;
+      } catch (_) {}
+      await new Promise(resolve => window.setTimeout(resolve, 400));
+    }
+
+    throw new Error('Google authorization timed out. Please try again.');
+  }
+
 async function refreshAccountFromServer() {
     try {
         const response = await originalFetch(
@@ -116,9 +172,7 @@ async function refreshAccountFromServer() {
                 method: 'GET',
                 credentials: 'same-origin',
                 cache: 'no-store',
-                headers: {
-                    Accept: 'application/json'
-                }
+                headers: applyMobileAuthorization(new Headers({ Accept: 'application/json' }))
             }
         );
 
@@ -158,6 +212,28 @@ async function refreshAccountFromServer() {
 }
 
   async function requestAuthorizationCode() {
+    if (isNativeAndroid) {
+      setupNativeAuthListener();
+      if (!nativeGoogleAuth) throw new Error('Native Google authentication is unavailable in this Android build.');
+      const startResponse = await originalFetch(`${API_PATH}?action=mobile-oauth-start`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ returnUri: 'com.ledgerflow.app://oauth/callback' })
+      });
+      const startPayload = await startResponse.json().catch(() => ({}));
+      if (!startResponse.ok || !startPayload?.authorizationUrl) {
+        throw new Error(startPayload?.message || 'Google authorization could not be started.');
+      }
+      const callbackPromise = waitForNativeAuthCallback();
+      await nativeGoogleAuth.open({ url: startPayload.authorizationUrl });
+      const callback = await callbackPromise;
+      if (callback?.error) throw new Error(callback?.message || 'Google authorization failed.');
+      if (!callback?.session) throw new Error('Google authorization was not completed.');
+      return { mobileSession: String(callback.session), email: String(callback.email || '') };
+    }
+
     await waitForGoogleIdentity();
     if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.includes('REPLACE_WITH_')) throw new Error('Google OAuth Client ID is not configured.');
     const account = getAccount();
@@ -174,7 +250,7 @@ async function refreshAccountFromServer() {
               const error = new Error(response?.error_description || response?.error || 'Google authorization was not completed.');
               error.code = response?.error || 'authorization_failed'; finish(reject, error); return;
             }
-            finish(resolve, response.code);
+            finish(resolve, { code: response.code });
           },
           error_callback: error => {
             const result = new Error(error?.type === 'popup_closed' ? 'Google authorization was cancelled.' : 'Google authorization could not be opened.');
@@ -203,8 +279,14 @@ async function refreshAccountFromServer() {
     if (interactive) { setAuthBusy(true); updateAuthStatus('Connecting to your Google account…'); }
     try {
       if (!interactive) return await refreshAccountFromServer();
-      const code = await requestAuthorizationCode();
-      await exchangeAuthorizationCode(code);
+      const authorization = await requestAuthorizationCode();
+      if (authorization?.mobileSession) {
+        saveMobileSession(authorization.mobileSession);
+        const refreshed = await refreshAccountFromServer();
+        if (!refreshed) throw new Error('Google account connection could not be verified.');
+      } else {
+        await exchangeAuthorizationCode(authorization?.code || authorization);
+      }
       showAuthGate(false); updateStatus('syncing', 'Updating in background…'); return true;
     } catch (error) {
       if (interactive) { updateAuthStatus(error?.message || 'Google sign-in failed.'); window.__ledgerFlowLastCloudError = error?.message || 'Google sign-in failed.'; }
@@ -291,7 +373,8 @@ async function refreshAccountFromServer() {
   }
 
   async function logOut() {
-    try { await originalFetch(`${API_PATH}?action=logout`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } }); } catch (_) {}
+    try { await originalFetch(`${API_PATH}?action=logout`, { method: 'POST', credentials: 'same-origin', headers: applyMobileAuthorization(new Headers({ Accept: 'application/json' })) }); } catch (_) {}
+    saveMobileSession('');
     saveAccount(null); clearLocalWorkspace(); window.location.reload();
   }
 
@@ -359,6 +442,8 @@ async function apiRequest(
         'Accept',
         'application/json'
     );
+
+    applyMobileAuthorization(headers);
 
     const requestInit = {
         method,
@@ -2134,6 +2219,8 @@ function startLedgerFlowCloudOnce() {
 
   window.__ledgerFlowCloudStartupStarted =
     true;
+
+  setupNativeAuthListener();
 
   populateAccountUI();
 

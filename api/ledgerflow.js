@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const GOOGLE_SHEETS_API = 'https://sheets.googleapis.com/v4';
 const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
@@ -13,6 +13,9 @@ const GOOGLE_REVOKE_ENDPOINT = 'https://oauth2.googleapis.com/revoke';
 const SESSION_COOKIE = '__Host-ledgerflow_session';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 365;
 const ACCESS_TOKEN_SKEW_MS = 60_000;
+const MOBILE_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const MOBILE_SESSION_TTL_MS = SESSION_MAX_AGE * 1000;
+const MOBILE_APP_SCHEME = 'com.ledgerflow.app';
 
 function getClientSecret() {
   const secret = process.env.GOOGLE_CLIENT_SECRET || '';
@@ -22,6 +25,37 @@ function getClientSecret() {
 
 function sessionKey() {
   return createHash('sha256').update(getClientSecret()).digest();
+}
+
+function encodeMobileState(payload) {
+  const data = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const signature = createHash('sha256').update(`${data}.${getClientSecret()}`).digest('base64url');
+  return `${data}.${signature}`;
+}
+
+function decodeMobileState(value) {
+  if (!value || typeof value !== 'string') return null;
+  const [data, signature] = value.split('.');
+  if (!data || !signature) return null;
+  const expected = createHash('sha256').update(`${data}.${getClientSecret()}`).digest('base64url');
+  if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    if (!payload?.returnUri || !payload?.expiresAt || Number(payload.expiresAt) < Date.now()) return null;
+    return payload;
+  } catch (_) {
+    return null;
+  }
+}
+
+function encodeMobileSession(session) {
+  return encryptSession({ ...session, mobileExpiresAt: Date.now() + MOBILE_SESSION_TTL_MS });
+}
+
+function decodeMobileSession(value) {
+  const session = decryptSession(value);
+  if (!session?.mobileExpiresAt || Number(session.mobileExpiresAt) < Date.now()) return null;
+  return session;
 }
 
 function encryptSession(session) {
@@ -138,7 +172,9 @@ async function refreshGoogleAccessToken(refreshToken) {
 
 async function getAuthenticatedSession(request) {
   const cookie = parseCookies(request)[SESSION_COOKIE];
-  const session = decryptSession(cookie);
+  const bearer = request.headers.get('authorization') || '';
+  const mobileToken = bearer.startsWith('Bearer ') ? bearer.slice('Bearer '.length).trim() : '';
+  const session = decryptSession(cookie) || decodeMobileSession(mobileToken);
   if (!session) return null;
 
   if (session.expiresAt && Number(session.expiresAt) > Date.now() + ACCESS_TOKEN_SKEW_MS && session.accessToken) {
@@ -1750,12 +1786,66 @@ async function deleteProfile(token, database, tabName) {
   return { status: 'success' };
 }
 
+function createMobileAuthorizationUrl(request, returnUri) {
+  const origin = getOrigin(request);
+  const redirectUri = origin;
+  const state = encodeMobileState({ returnUri, mobile: true, expiresAt: Date.now() + MOBILE_OAUTH_STATE_TTL_MS });
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    scope: 'openid email profile https://www.googleapis.com/auth/drive.file',
+    access_type: 'offline',
+    prompt: 'consent',
+    include_granted_scopes: 'true',
+    state
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+}
+
 async function handle(request) {
   const url = new URL(request.url);
   const action = url.searchParams.get('action') || '';
   let body = {};
   if (request.method !== 'GET') {
     try { body = await request.json(); } catch (_) { body = {}; }
+  }
+
+  if (action === 'mobile-oauth-start') {
+    if (request.method !== 'POST') return json({ status: 'error', message: 'Method not allowed.' }, 405);
+    const returnUri = String(body.returnUri || '');
+    if (!returnUri.startsWith(`${MOBILE_APP_SCHEME}://oauth/callback`)) {
+      return json({ status: 'error', message: 'Invalid mobile OAuth callback URI.' }, 400);
+    }
+    return json({ status: 'success', authorizationUrl: createMobileAuthorizationUrl(request, returnUri) });
+  }
+
+  if (action === 'mobile-oauth-complete') {
+    if (request.method !== 'POST') return json({ status: 'error', message: 'Method not allowed.' }, 405);
+    const code = String(body.code || '');
+    const state = decodeMobileState(String(body.state || ''));
+    if (!state?.mobile || !code) return json({ status: 'error', message: 'Google authorization could not be completed.' }, 400);
+
+    const redirectUri = getOrigin(request);
+    const tokens = await exchangeAuthorizationCode(code, redirectUri);
+    if (!tokens.refresh_token) throw new Error('Google did not return a refresh token. Revoke LedgerFlow access in your Google Account and authorize it again.');
+    const user = await getUserInfo(tokens.access_token);
+    if (!user?.sub || !user?.email) throw new Error('Google did not return the account information required by LedgerFlow.');
+
+    const session = {
+      sub: String(user.sub),
+      email: String(user.email),
+      name: String(user.name || user.email),
+      picture: String(user.picture || ''),
+      refreshToken: String(tokens.refresh_token),
+      accessToken: String(tokens.access_token),
+      expiresAt: Date.now() + Math.max(30, Number(tokens.expires_in || 3600) - 30) * 1000,
+      changed: false
+    };
+    const callback = new URL(state.returnUri);
+    callback.searchParams.set('session', encodeMobileSession(session));
+    callback.searchParams.set('email', session.email);
+    return json({ status: 'success', callbackUrl: callback.toString() });
   }
 
   if (action === 'oauth-exchange') {
@@ -1791,7 +1881,9 @@ async function handle(request) {
 
   if (action === 'logout') {
     const cookie = parseCookies(request)[SESSION_COOKIE];
-    const session = decryptSession(cookie);
+    const bearer = request.headers.get('authorization') || '';
+    const mobileToken = bearer.startsWith('Bearer ') ? bearer.slice('Bearer '.length).trim() : '';
+    const session = decryptSession(cookie) || decodeMobileSession(mobileToken);
     if (session?.refreshToken) {
       try {
         await fetch(`${GOOGLE_REVOKE_ENDPOINT}?${new URLSearchParams({ token: session.refreshToken })}`, { method: 'POST' });
