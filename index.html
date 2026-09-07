@@ -1383,6 +1383,10 @@
                 <svg viewBox="0 0 24 24" class="h-5 w-5" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.23c0-.74-.07-1.45-.21-2.13H12v4.03h5.24a4.48 4.48 0 0 1-1.94 2.94v2.44h3.14c1.84-1.69 2.91-4.18 2.91-7.28Z"/><path fill="#34A853" d="M12 21.68c2.63 0 4.84-.87 6.45-2.36l-3.14-2.44c-.87.58-1.98.92-3.31.92-2.54 0-4.7-1.72-5.47-4.03H3.28v2.52A9.75 9.75 0 0 0 12 21.68Z"/><path fill="#FBBC05" d="M6.53 13.77A5.86 5.86 0 0 1 6.22 12c0-.61.11-1.21.31-1.77V7.71H3.28A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.05 1.03 4.29l3.25-2.52Z"/><path fill="#EA4335" d="M12 6.2c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.83 3.3 14.63 2.32 12 2.32a9.75 9.75 0 0 0-8.72 5.39l3.25 2.52 3.25-2.52C7.3 7.92 9.46 6.2 12 6.2Z"/></svg>
                 <span>Continue with Google</span>
             </button>
+            <a id="auth-android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" download class="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-[0.98] sm:hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75" /></svg>
+                <span>Get LedgerFlow for Android</span>
+            </a>
             <p id="auth-gate-status" class="mt-4 text-center text-[11px] text-slate-400">Your accounting data stays in your Google Drive.</p>
         </div>
     </div>
@@ -1534,7 +1538,7 @@
     </button>
 
     <!-- Main Workspace -->
-    <main class="w-full overflow-x-hidden px-4 sm:px-6 lg:px-8 py-8 flex-grow">
+    <main id="main-workspace" class="w-full overflow-x-hidden px-4 sm:px-6 lg:px-8 py-8 flex-grow">
 
         <!-- ================= PANEL 1: DASHBOARD ================= -->
         <div id="panel-dashboard" class="space-y-8 animate-fade-in">
@@ -2015,24 +2019,6 @@
                 <p class="text-slate-500 dark:text-slate-400 text-sm">Cloud sync, data export, and application preferences</p>
             </div>
 
-            <!-- Android download is intentionally available only on the website. -->
-            <div id="android-app-download-card" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 sm:p-6 transition-colors duration-300">
-                <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex items-start gap-4">
-                        <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl">
-                            <img src="icon-192.png" alt="LedgerFlow Android app" class="h-full w-full object-cover">
-                        </div>
-                        <div>
-                            <h3 class="text-base font-bold text-slate-900 dark:text-white">Get LedgerFlow for Android</h3>
-                            <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Download and install the latest LedgerFlow APK. Future versions of the Android app will notify you when an update is available.</p>
-                        </div>
-                    </div>
-                    <a id="settings-android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" download class="inline-flex min-h-11 flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-[0.98]">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75" /></svg>
-                        <span>Download Android App</span>
-                    </a>
-                </div>
-            </div>
 
             <!-- Profile Manager -->
 
@@ -2235,6 +2221,26 @@
                 </div>
             </div>
 
+            <!-- Android download is intentionally the final Settings section and is only shown on the website. -->
+            <div id="android-app-download-card" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 sm:p-6 transition-colors duration-300">
+                <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-start gap-4">
+                        <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl">
+                            <img src="icon-192.png" alt="LedgerFlow Android app" class="h-full w-full object-cover">
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white">Get LedgerFlow for Android</h3>
+                            <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Download and install the latest LedgerFlow APK. Installed Android versions automatically check for newer releases.</p>
+                        </div>
+                    </div>
+                    <a id="settings-android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" download class="inline-flex min-h-11 flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-[0.98]">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75" /></svg>
+                        <span>Download Android App</span>
+                    </a>
+                </div>
+            </div>
+
+        </div>
     </main>
 
     <!-- Footer Status -->
@@ -3335,6 +3341,83 @@
                 });
             }
         }
+
+        // Mobile horizontal swipe navigation for Dashboard, Reports, and Settings.
+        // Vertical scrolling and controls continue to behave normally.
+        (function enableMobileTabSwipe() {
+            const tabOrder = ['dashboard', 'reports', 'settings'];
+            let startX = 0;
+            let startY = 0;
+            let tracking = false;
+            let ignored = false;
+
+            const shouldIgnoreSwipe = (target) => {
+                return Boolean(
+                    target?.closest(
+                        'input, textarea, select, button, a, [role="button"], canvas, [data-no-tab-swipe], #custom-modal, #export-modal, #mobile-menu'
+                    )
+                );
+            };
+
+            document.addEventListener(
+                'touchstart',
+                (event) => {
+                    if (window.innerWidth >= 768 || event.touches.length !== 1) return;
+
+                    tracking = true;
+                    ignored = shouldIgnoreSwipe(event.target);
+                    startX = event.touches[0].clientX;
+                    startY = event.touches[0].clientY;
+                },
+                { passive: true }
+            );
+
+            document.addEventListener(
+                'touchend',
+                (event) => {
+                    if (!tracking || ignored || window.innerWidth >= 768) {
+                        tracking = false;
+                        return;
+                    }
+
+                    tracking = false;
+                    const touch = event.changedTouches[0];
+                    if (!touch) return;
+
+                    const deltaX = touch.clientX - startX;
+                    const deltaY = touch.clientY - startY;
+                    const absoluteX = Math.abs(deltaX);
+                    const absoluteY = Math.abs(deltaY);
+
+                    // Require a deliberate horizontal gesture so normal vertical
+                    // page scrolling never changes the active workspace tab.
+                    if (absoluteX < 72 || absoluteX < absoluteY * 1.35) return;
+
+                    const currentIndex = tabOrder.indexOf(currentTab);
+                    if (currentIndex === -1) return;
+
+                    const nextIndex =
+                        deltaX < 0
+                            ? Math.min(currentIndex + 1, tabOrder.length - 1)
+                            : Math.max(currentIndex - 1, 0);
+
+                    if (nextIndex !== currentIndex) {
+                        switchTab(tabOrder[nextIndex]);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                },
+                { passive: true }
+            );
+
+            document.addEventListener(
+                'touchcancel',
+                () => {
+                    tracking = false;
+                    ignored = false;
+                },
+                { passive: true }
+            );
+        })();
 
         // Show all time data - Dashboard
         function showAllTimeData() {
@@ -7972,7 +8055,18 @@ function archiveProfile(
             mTitle.innerText = title;
             mDesc.innerText = description;
 
-            if (type === 'success') {
+            if (type === 'info') {
+                iconContainer.className = "mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 mb-4";
+                iconContainer.innerHTML = '<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v7.5h7.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" /></svg>';
+                window.modalConfirmAction = () => {
+                    if (confirmCallback) confirmCallback();
+                    closeModal();
+                };
+                mActions.innerHTML = `
+                    <button onclick="closeModal()" class="flex-1 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-100 font-semibold py-2.5 px-4 rounded-xl transition-all text-sm">Later</button>
+                    <button onclick="modalConfirmAction()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm">${actionText}</button>
+                `;
+            } else if (type === 'success') {
                 iconContainer.className = "mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 mb-4";
                 iconContainer.innerHTML = '<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>';
                 mActions.innerHTML = `<button onclick="closeModal()" class="w-full bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm">${actionText}</button>`;
@@ -8774,7 +8868,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.2.1';
+        const LEDGERFLOW_APP_VERSION = '2.2.2';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -8817,35 +8911,39 @@ function archiveProfile(
         }
 
         function configureAndroidDownloadAvailability() {
+            const isNative = isNativeLedgerFlowApp();
             const downloadCard = document.getElementById('android-app-download-card');
-            if (!downloadCard) return;
-            downloadCard.classList.toggle('hidden', isNativeLedgerFlowApp());
+            const authDownloadButton = document.getElementById('auth-android-download-btn');
+            if (downloadCard) downloadCard.classList.toggle('hidden', isNative);
+            if (authDownloadButton) authDownloadButton.classList.toggle('hidden', isNative);
         }
 
         function showLedgerFlowUpdateNotice(release, installedVersion) {
             if (!release?.tag_name) return;
+
             const latestVersion = String(release.tag_name).replace(/^v/i, '');
-            const noticeKey = `ledgerflow-update-notice-${latestVersion}`;
-            if (localStorage.getItem(noticeKey) === 'dismissed') return;
+            const noticeKey = `ledgerflow-update-notice-${installedVersion}-${latestVersion}`;
+            if (sessionStorage.getItem(noticeKey) === 'shown') return;
+
+            sessionStorage.setItem(noticeKey, 'shown');
 
             const updateNow = () => {
-                window.location.assign(release.browser_download_url || LEDGERFLOW_APK_URL);
+                const downloadUrl = release.browser_download_url || LEDGERFLOW_APK_URL;
+                window.location.assign(downloadUrl);
             };
 
             showModal(
                 'info',
                 `LedgerFlow ${latestVersion} is available`,
-                `A newer version is available than the version installed on this device (${installedVersion}). Update for the latest features, improvements, stability fixes, and bug fixes.`,
+                `You are using version ${installedVersion}. Update now for the latest features, improvements, stability fixes, and bug fixes.`,
                 'Update Now',
                 updateNow
             );
-
-            localStorage.setItem(noticeKey, 'dismissed');
         }
 
         async function checkLedgerFlowUpdate() {
             const cacheKey = 'ledgerflow-release-check';
-            const cacheDuration = 30 * 60 * 1000;
+            const cacheDuration = 10 * 60 * 1000;
             let release = null;
 
             try {
@@ -8854,19 +8952,35 @@ function archiveProfile(
                     release = cached.release;
                 } else {
                     const response = await fetch(LEDGERFLOW_RELEASE_API, {
-                        headers: { Accept: 'application/vnd.github+json' },
+                        headers: {
+                            Accept: 'application/vnd.github+json'
+                        },
                         cache: 'no-store'
                     });
-                    if (!response.ok) throw new Error(`Release lookup failed (${response.status})`);
+
+                    if (!response.ok) {
+                        throw new Error(`Release lookup failed (${response.status})`);
+                    }
+
                     const data = await response.json();
                     const apkAsset = Array.isArray(data.assets)
                         ? data.assets.find((asset) => asset.name === 'LedgerFlow.apk')
                         : null;
+
                     release = {
                         tag_name: data.tag_name,
-                        browser_download_url: apkAsset?.browser_download_url || LEDGERFLOW_APK_URL
+                        browser_download_url:
+                            apkAsset?.browser_download_url ||
+                            LEDGERFLOW_APK_URL
                     };
-                    sessionStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now(), release }));
+
+                    sessionStorage.setItem(
+                        cacheKey,
+                        JSON.stringify({
+                            timestamp: Date.now(),
+                            release
+                        })
+                    );
                 }
             } catch (error) {
                 console.warn('LedgerFlow update check failed:', error);
@@ -8874,14 +8988,16 @@ function archiveProfile(
             }
 
             const latestVersion = String(release?.tag_name || '').replace(/^v/i, '');
-            if (!latestVersion) return;
+            if (!latestVersion || !isNativeLedgerFlowApp()) return;
 
+            // Prefer the actual Android package version, but always fall back to
+            // the version bundled with this release so the update system remains
+            // functional even if the native version bridge is unavailable.
             const nativeVersion = await getNativeLedgerFlowVersion();
-            const currentVersion = nativeVersion || LEDGERFLOW_APP_VERSION;
-            const updateAvailable = compareVersions(latestVersion, currentVersion) > 0;
+            const installedVersion = nativeVersion || LEDGERFLOW_APP_VERSION;
 
-            if (isNativeLedgerFlowApp() && nativeVersion && updateAvailable) {
-                showLedgerFlowUpdateNotice(release, nativeVersion);
+            if (compareVersions(latestVersion, installedVersion) > 0) {
+                showLedgerFlowUpdateNotice(release, installedVersion);
             }
         }
 
