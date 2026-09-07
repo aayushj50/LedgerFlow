@@ -3352,27 +3352,38 @@
             style.textContent = `
                 @media (max-width: 767px) {
                     #main-workspace { position: relative; overflow-x: hidden; }
-                    .lf-slide-out-left, .lf-slide-out-right, .lf-slide-in-left, .lf-slide-in-right {
-                        animation-duration: 300ms;
-                        animation-timing-function: cubic-bezier(.22,.61,.36,1);
-                        animation-fill-mode: both;
-                        will-change: transform, opacity;
+                    .lf-swipe-viewport {
+                        width: 100%;
+                        overflow: hidden;
+                        touch-action: pan-y;
                     }
-                    .lf-slide-out-left { animation-name: lfSlideOutLeft; }
-                    .lf-slide-out-right { animation-name: lfSlideOutRight; }
-                    .lf-slide-in-left { animation-name: lfSlideInLeft; }
-                    .lf-slide-in-right { animation-name: lfSlideInRight; }
-                    @keyframes lfSlideOutLeft { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-100%); opacity: .98; } }
-                    @keyframes lfSlideOutRight { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: .98; } }
-                    @keyframes lfSlideInLeft { from { transform: translateX(-100%); opacity: .98; } to { transform: translateX(0); opacity: 1; } }
-                    @keyframes lfSlideInRight { from { transform: translateX(100%); opacity: .98; } to { transform: translateX(0); opacity: 1; } }
+                    .lf-swipe-track {
+                        display: flex;
+                        width: 200%;
+                        align-items: flex-start;
+                        will-change: transform;
+                        transform: translate3d(0,0,0);
+                    }
+                    .lf-swipe-track > .lf-swipe-panel {
+                        display: block !important;
+                        flex: 0 0 50%;
+                        width: 50%;
+                        min-width: 0;
+                        max-width: none;
+                        margin: 0;
+                        animation: none !important;
+                        transition: none !important;
+                        transform: none !important;
+                    }
                 }
             `;
             document.head.appendChild(style);
         })();
 
-        // Mobile horizontal swipe navigation. The panels are translated as full-width
-        // layers without changing their layout width, padding, grid/flex rules, or height.
+        // Mobile horizontal swipe navigation.
+        // Panels are placed in a temporary flex track instead of being resized or
+        // absolutely positioned. Their responsive CSS therefore sees exactly the
+        // same content width throughout the gesture and only the track moves.
         (function enableMobileTabSwipe() {
             const tabOrder = ['dashboard', 'reports', 'settings'];
             let startX = 0;
@@ -3396,12 +3407,15 @@
                 });
             };
 
-            const clearDrag = () => {
+            const restoreDragDom = () => {
                 if (!dragState) return;
-                const { workspace, currentPanel, targetPanel, workspaceStyle, currentStyle, targetStyle } = dragState;
-                workspace.style.cssText = workspaceStyle;
-                currentPanel.style.cssText = currentStyle;
-                targetPanel.style.cssText = targetStyle;
+                const { workspace, viewport, track, currentPanel, targetPanel, currentMarker, targetMarker, currentClass, targetClass } = dragState;
+                currentPanel.className = currentClass;
+                targetPanel.className = targetClass;
+                if (currentMarker.parentNode) currentMarker.replaceWith(currentPanel);
+                if (targetMarker.parentNode) targetMarker.replaceWith(targetPanel);
+                viewport.remove();
+                workspace.style.minHeight = '';
                 dragState = null;
             };
 
@@ -3415,97 +3429,84 @@
                 const targetPanel = document.getElementById(`panel-${tabOrder[targetIndex]}`);
                 if (!workspace || !currentPanel || !targetPanel) return false;
 
-                const workspaceStyle = workspace.style.cssText;
-                const currentStyle = currentPanel.style.cssText;
-                const targetStyle = targetPanel.style.cssText;
-
-                currentPanel.classList.remove('hidden', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
-                targetPanel.classList.remove('hidden', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
-
-                // The panel width must be the exact normal workspace content width.
-                // Do not use the viewport width or a height based on both panels, because
-                // either causes responsive grids to reflow while the finger is moving.
-                const width = Math.max(currentPanel.getBoundingClientRect().width, 1);
+                const currentMarker = document.createComment('lf-swipe-current');
+                const targetMarker = document.createComment('lf-swipe-target');
+                const currentClass = currentPanel.className;
+                const targetClass = targetPanel.className;
                 const currentHeight = currentPanel.getBoundingClientRect().height;
 
-                workspace.style.position = 'relative';
-                workspace.style.overflowX = 'hidden';
-                workspace.style.height = `${currentHeight}px`;
+                currentPanel.before(currentMarker);
+                targetPanel.before(targetMarker);
 
-                [currentPanel, targetPanel].forEach((panel) => {
-                    panel.style.position = 'absolute';
-                    panel.style.left = '0';
-                    panel.style.top = '0';
-                    panel.style.width = `${width}px`;
-                    panel.style.minWidth = `${width}px`;
-                    panel.style.maxWidth = `${width}px`;
-                    panel.style.margin = '0';
-                    panel.style.boxSizing = 'border-box';
-                    panel.style.animation = 'none';
-                    panel.style.transition = 'none';
-                    panel.style.willChange = 'transform';
-                    panel.style.backfaceVisibility = 'hidden';
-                    panel.style.webkitBackfaceVisibility = 'hidden';
-                });
+                const viewport = document.createElement('div');
+                viewport.className = 'lf-swipe-viewport';
+                const track = document.createElement('div');
+                track.className = 'lf-swipe-track';
+                viewport.appendChild(track);
+                currentMarker.after(viewport);
 
-                currentPanel.style.pointerEvents = 'auto';
-                targetPanel.style.pointerEvents = 'none';
-                currentPanel.style.transform = 'translate3d(0,0,0)';
-                targetPanel.style.transform = `translate3d(${direction < 0 ? width : -width}px,0,0)`;
+                currentPanel.classList.remove('hidden', 'animate-fade-in');
+                targetPanel.classList.remove('hidden', 'animate-fade-in');
+                currentPanel.classList.add('lf-swipe-panel');
+                targetPanel.classList.add('lf-swipe-panel');
 
+                if (direction < 0) {
+                    track.append(currentPanel, targetPanel);
+                    track.style.transform = 'translate3d(0,0,0)';
+                } else {
+                    track.append(targetPanel, currentPanel);
+                    track.style.transform = 'translate3d(-50%,0,0)';
+                }
+
+                workspace.style.minHeight = `${currentHeight}px`;
                 dragState = {
-                    workspace, currentPanel, targetPanel,
-                    targetTab: tabOrder[targetIndex], direction, width,
-                    workspaceStyle, currentStyle, targetStyle
+                    workspace, viewport, track, currentPanel, targetPanel,
+                    currentMarker, targetMarker, currentClass, targetClass,
+                    targetTab: tabOrder[targetIndex], direction,
+                    width: viewport.getBoundingClientRect().width || window.innerWidth
                 };
                 return true;
             };
 
             const updateDrag = (rawDeltaX) => {
                 if (!dragState) return;
-                const { currentPanel, targetPanel, direction, width } = dragState;
-                const delta = direction < 0
+                const { track, direction, width } = dragState;
+                const clamped = direction < 0
                     ? Math.max(-width, Math.min(0, rawDeltaX))
                     : Math.min(width, Math.max(0, rawDeltaX));
-                const targetX = (direction < 0 ? width : -width) + delta;
-                currentPanel.style.transform = `translate3d(${delta}px,0,0)`;
-                targetPanel.style.transform = `translate3d(${targetX}px,0,0)`;
+                const progress = clamped / width;
+                // Each flex child occupies half of the 200% track.
+                const base = direction < 0 ? 0 : -50;
+                const offset = base + progress * 50;
+                track.style.transform = `translate3d(${offset}%,0,0)`;
             };
 
             const finishDrag = (commit) => {
                 if (!dragState) return;
                 const state = dragState;
-                const { currentPanel, targetPanel, direction, width, targetTab } = state;
-                const currentX = commit ? direction * width : 0;
-                const targetX = commit ? 0 : -direction * width;
-
+                const { track, direction, targetTab } = state;
                 tabTransitionInProgress = true;
-                [currentPanel, targetPanel].forEach((panel) => {
-                    panel.style.pointerEvents = 'none';
-                    panel.style.transition = 'transform 220ms cubic-bezier(.22,.61,.36,1)';
-                });
-                currentPanel.style.transform = `translate3d(${currentX}px,0,0)`;
-                targetPanel.style.transform = `translate3d(${targetX}px,0,0)`;
+                track.style.transition = 'transform 220ms cubic-bezier(.22,.61,.36,1)';
+                const finalOffset = commit
+                    ? (direction < 0 ? -50 : 0)
+                    : (direction < 0 ? 0 : -50);
+                track.style.transform = `translate3d(${finalOffset}%,0,0)`;
 
                 window.setTimeout(() => {
+                    restoreDragDom();
                     if (commit) {
-                        currentPanel.classList.add('hidden');
-                        targetPanel.classList.remove('hidden');
                         currentTab = targetTab;
+                        tabOrder.forEach((tab) => {
+                            const panel = document.getElementById(`panel-${tab}`);
+                            if (panel) panel.classList.toggle('hidden', tab !== targetTab);
+                        });
                         setTabButtons(targetTab);
-                    } else {
-                        targetPanel.classList.add('hidden');
-                        currentPanel.classList.remove('hidden');
-                    }
-
-                    clearDrag();
-                    tabTransitionInProgress = false;
-                    if (commit) {
-                        if (currentTab === 'reports') {
+                        if (targetTab === 'reports') {
                             requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
                         }
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
+                    tabTransitionInProgress = false;
                 }, 230);
             };
 
@@ -9007,7 +9008,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.2.6';
+        const LEDGERFLOW_APP_VERSION = '2.2.7';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
