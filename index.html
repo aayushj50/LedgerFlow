@@ -110,12 +110,13 @@
         }
 
         /* Keep the native and web startup surfaces visually continuous. */
-        html { background: #059669; }
+        html { background: inherit; }
+        html.lf-native-app { background: #059669; }
         #startup-splash {
             position: fixed;
             inset: 0;
             z-index: 2147483647;
-            display: flex;
+            display: none;
             align-items: center;
             justify-content: center;
             background: #059669;
@@ -123,6 +124,7 @@
             visibility: visible;
             transition: opacity 120ms ease, visibility 120ms ease;
         }
+        html.lf-native-app #startup-splash { display: flex; }
         #startup-splash.lf-hidden {
             opacity: 0;
             visibility: hidden;
@@ -1392,6 +1394,7 @@
     }
 
     </style>
+<script>(function(){try{var c=window.Capacitor;if(c&&((typeof c.isNativePlatform==='function'&&c.isNativePlatform())||c.platform==='android'||c.platform==='ios'))){document.documentElement.classList.add('lf-native-app');}}catch(e){}})();</script>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
 
@@ -3404,7 +3407,7 @@
         // from reflowing or stretching while the finger is moving.
         (function enableMobileTabSwipe() {
             const tabOrder = ['dashboard', 'reports', 'settings'];
-            const PANEL_GAP = 16;
+            const PANEL_GAP = 24;
             let startX = 0;
             let startY = 0;
             let tracking = false;
@@ -3426,18 +3429,45 @@
                 });
             };
 
+            const withoutSwipeAnimation = (className) => className
+                .replace(/\banimate-fade-in\b/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+
             const restoreInlineStyle = (element, cssText) => {
                 element.style.cssText = cssText;
                 element.classList.remove('lf-swipe-panel-moving');
             };
 
-            const restoreDragDom = () => {
+            const restoreDragDom = (commit) => {
                 if (!dragState) return;
-                const { workspace, currentPanel, targetPanel, currentClass, targetClass, currentStyle, targetStyle } = dragState;
+                const {
+                    workspace,
+                    currentPanel,
+                    targetPanel,
+                    currentClass,
+                    targetClass,
+                    currentStyle,
+                    targetStyle
+                } = dragState;
+
+                // Restore the final tab state before removing inline positioning.
+                // The animation class is deliberately removed so there is no
+                // second fade/reflow "jerk" after the finger animation finishes.
+                currentPanel.className = withoutSwipeAnimation(currentClass);
+                targetPanel.className = withoutSwipeAnimation(targetClass);
+
                 restoreInlineStyle(currentPanel, currentStyle);
                 restoreInlineStyle(targetPanel, targetStyle);
-                currentPanel.className = currentClass;
-                targetPanel.className = targetClass;
+
+                if (commit) {
+                    currentPanel.classList.add('hidden');
+                    targetPanel.classList.remove('hidden');
+                } else {
+                    currentPanel.classList.remove('hidden');
+                    targetPanel.classList.add('hidden');
+                }
+
                 workspace.classList.remove('lf-swipe-active');
                 workspace.style.minHeight = '';
                 dragState = null;
@@ -3457,29 +3487,57 @@
                 const targetClass = targetPanel.className;
                 const currentStyle = currentPanel.style.cssText;
                 const targetStyle = targetPanel.style.cssText;
+
+                targetPanel.classList.remove(
+                    'hidden',
+                    'animate-fade-in',
+                    'lf-slide-out-left',
+                    'lf-slide-out-right',
+                    'lf-slide-in-left',
+                    'lf-slide-in-right'
+                );
+                currentPanel.classList.remove(
+                    'hidden',
+                    'animate-fade-in',
+                    'lf-slide-out-left',
+                    'lf-slide-out-right',
+                    'lf-slide-in-left',
+                    'lf-slide-in-right'
+                );
+
                 const currentRect = currentPanel.getBoundingClientRect();
-                const width = Math.max(1, currentRect.width);
-                const height = Math.max(currentRect.height, targetPanel.scrollHeight || 0);
+                const targetRect = targetPanel.getBoundingClientRect();
+                const width = Math.max(1, Math.round(currentRect.width));
+                const height = Math.max(
+                    Math.ceil(currentRect.height),
+                    Math.ceil(targetRect.height),
+                    Math.ceil(targetPanel.scrollHeight || 0)
+                );
                 const travel = width + PANEL_GAP;
 
-                targetPanel.classList.remove('hidden', 'animate-fade-in', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
-                currentPanel.classList.remove('hidden', 'animate-fade-in', 'lf-slide-out-left', 'lf-slide-out-right', 'lf-slide-in-left', 'lf-slide-in-right');
                 currentPanel.classList.add('lf-swipe-panel-moving');
                 targetPanel.classList.add('lf-swipe-panel-moving');
 
                 workspace.classList.add('lf-swipe-active');
                 workspace.style.minHeight = `${height}px`;
 
+                // Both panels keep the exact same measured width and top position.
+                // Only GPU transforms change while the finger moves, so no responsive
+                // grid, flex, chart or card layout is recalculated during a swipe.
+                currentPanel.style.position = 'relative';
+                currentPanel.style.width = `${width}px`;
+                currentPanel.style.maxWidth = `${width}px`;
+                currentPanel.style.margin = '0';
+                currentPanel.style.zIndex = '2';
+                currentPanel.style.pointerEvents = 'none';
                 currentPanel.style.transition = 'none';
                 currentPanel.style.transform = 'translate3d(0,0,0)';
-                currentPanel.style.position = 'relative';
-                currentPanel.style.zIndex = '2';
 
                 targetPanel.style.position = 'absolute';
                 targetPanel.style.top = '0';
                 targetPanel.style.left = '0';
                 targetPanel.style.width = `${width}px`;
-                targetPanel.style.maxWidth = 'none';
+                targetPanel.style.maxWidth = `${width}px`;
                 targetPanel.style.margin = '0';
                 targetPanel.style.zIndex = '1';
                 targetPanel.style.pointerEvents = 'none';
@@ -3509,6 +3567,9 @@
                     ? Math.max(-travel, Math.min(0, rawDeltaX))
                     : Math.min(travel, Math.max(0, rawDeltaX));
                 const targetStart = direction < 0 ? travel : -travel;
+
+                // A constant PANEL_GAP is retained between the two panel edges
+                // throughout the entire interactive drag.
                 currentPanel.style.transform = `translate3d(${delta}px,0,0)`;
                 targetPanel.style.transform = `translate3d(${targetStart + delta}px,0,0)`;
             };
@@ -3518,8 +3579,9 @@
                 const state = dragState;
                 const { currentPanel, targetPanel, direction, travel, targetTab } = state;
                 tabTransitionInProgress = true;
-                const duration = 180;
-                const easing = 'cubic-bezier(.22,.61,.36,1)';
+
+                const duration = commit ? 150 : 120;
+                const easing = 'cubic-bezier(.2,.7,.25,1)';
                 currentPanel.style.transition = `transform ${duration}ms ${easing}`;
                 targetPanel.style.transition = `transform ${duration}ms ${easing}`;
 
@@ -3532,20 +3594,18 @@
                 }
 
                 window.setTimeout(() => {
-                    restoreDragDom();
                     if (commit) {
                         currentTab = targetTab;
-                        tabOrder.forEach((tab) => {
-                            const panel = document.getElementById(`panel-${tab}`);
-                            if (panel) panel.classList.toggle('hidden', tab !== targetTab);
-                        });
+                        restoreDragDom(true);
                         setTabButtons(targetTab);
                         if (targetTab === 'reports') {
                             requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
                         }
+                    } else {
+                        restoreDragDom(false);
                     }
                     tabTransitionInProgress = false;
-                }, duration + 20);
+                }, duration + 24);
             };
 
             document.addEventListener('touchstart', (event) => {
@@ -3566,7 +3626,10 @@
                 const absY = Math.abs(deltaY);
 
                 if (!horizontalGesture) {
-                    if (absY > 10 && absY > absX) { tracking = false; return; }
+                    if (absY > 10 && absY > absX) {
+                        tracking = false;
+                        return;
+                    }
                     if (absX < 8 || absX <= absY * 1.15) return;
                     horizontalGesture = true;
                     if (!prepareDrag(deltaX < 0 ? -1 : 1)) {
@@ -3575,6 +3638,7 @@
                         return;
                     }
                 }
+
                 if (event.cancelable) event.preventDefault();
                 updateDrag(deltaX);
             }, { passive: false });
@@ -3584,9 +3648,11 @@
                     tracking = ignored = horizontalGesture = false;
                     return;
                 }
+
                 const touch = event.changedTouches[0];
                 const distance = Math.abs((touch?.clientX || startX) - startX);
                 const commit = distance >= Math.max(56, dragState.width * 0.22);
+
                 tracking = ignored = horizontalGesture = false;
                 finishDrag(commit);
             }, { passive: true });
@@ -9057,7 +9123,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.2.7';
+        const LEDGERFLOW_APP_VERSION = '2.2.9';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -9108,7 +9174,7 @@ function archiveProfile(
         }
 
         const LEDGERFLOW_UPDATE_CONFIG_URL = new URL('app-update.json', window.location.href).href;
-        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings#android-app-download-card';
+        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card#android-app-download-card';
 
         async function openLedgerFlowDownloadPage() {
             const target = LEDGERFLOW_DOWNLOAD_PAGE_URL;
@@ -9186,22 +9252,40 @@ function archiveProfile(
         // directly to Settings and then to the Android download card. Wait until
         // the Settings panel is visible and laid out before calculating its offset.
         (function openRequestedTab() {
-            const requestedTab = new URLSearchParams(window.location.search).get('tab');
-            if (requestedTab !== 'settings') return;
-            window.addEventListener('load', () => {
+            const params = new URLSearchParams(window.location.search);
+            const requestedTab = params.get('tab');
+            const requestedTarget = params.get('scroll') || window.location.hash.replace(/^#/, '');
+
+            if (requestedTab !== 'settings' && requestedTarget !== 'android-app-download-card') return;
+
+            const openSettingsAndScroll = () => {
+                // Other startup listeners can still select Dashboard after load.
+                // Reapply the requested destination repeatedly until all startup
+                // rendering and saved-state restoration has completed.
                 switchTab('settings');
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                        const card = document.getElementById('android-app-download-card');
-                        if (!card) return;
-                        const top = card.getBoundingClientRect().top + window.scrollY - 24;
-                        window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
-                        if (history.replaceState) {
-                            history.replaceState(null, '', '#android-app-download-card');
-                        }
-                    });
+
+                const card = document.getElementById('android-app-download-card');
+                if (!card || card.classList.contains('hidden')) return;
+
+                const top = card.getBoundingClientRect().top + window.scrollY - 24;
+                window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+            };
+
+            const scheduleDestination = () => {
+                [0, 80, 220, 450, 800, 1300, 2000].forEach((delay) => {
+                    window.setTimeout(() => {
+                        requestAnimationFrame(openSettingsAndScroll);
+                    }, delay);
                 });
-            }, { once: true });
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', scheduleDestination, { once: true });
+            } else {
+                scheduleDestination();
+            }
+
+            window.addEventListener('load', scheduleDestination, { once: true });
         })();
 
         configureAndroidDownloadAvailability();
