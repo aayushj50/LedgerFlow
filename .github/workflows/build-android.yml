@@ -77,16 +77,17 @@ jobs:
           name: LedgerFlow-APK
           path: LedgerFlow.apk
 
-      - name: Publish APK release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.app_version.outputs.version }}
-          name: LedgerFlow v${{ steps.app_version.outputs.version }}
-          body: |
-            LedgerFlow v${{ steps.app_version.outputs.version }}
-
-            Includes the latest features, improvements, stability fixes, and bug fixes.
-          files: LedgerFlow.apk
-          make_latest: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish APK to the Vercel-served website
+        run: |
+          # The repository can remain private. Vercel serves this file from the
+          # deployed public website, so app users never need GitHub access.
+          cp LedgerFlow.apk ./LedgerFlow.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add LedgerFlow.apk
+          if git diff --cached --quiet; then
+            echo "APK is already up to date."
+          else
+            git commit -m "chore: publish LedgerFlow APK [skip ci]"
+            git push origin HEAD:main
+          fi

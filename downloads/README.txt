@@ -1,1 +1,6 @@
-Place the signed production LedgerFlow.apk in the website root as LedgerFlow.apk before deployment. The Download Android App button and app-update.json use /LedgerFlow.apk so desktop and mobile browsers download the same public file.
+The production APK is automatically built by GitHub Actions and committed to the repository root as LedgerFlow.apk.
+
+Vercel deploys the repository and serves the APK publicly at:
+https://ledgerflow-pink.vercel.app/LedgerFlow.apk
+
+The GitHub repository may remain private. End users download the APK from the public Vercel deployment and never need GitHub access.
