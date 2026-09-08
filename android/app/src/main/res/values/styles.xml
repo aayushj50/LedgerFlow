@@ -1,21 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
-        <item name="colorPrimary">@color/colorPrimary</item>
-        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
-        <item name="colorAccent">@color/colorAccent</item>
-    </style>
-
-    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
-        <item name="android:background">#059669</item>
+    <!-- Native Android UI intentionally uses neutral dark colors. LedgerFlow's
+         green branding remains inside the WebView and splash screen only. -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">#1F2937</item>
+        <item name="colorPrimaryDark">#111827</item>
+        <item name="colorAccent">#9CA3AF</item>
+        <item name="android:colorAccent">#9CA3AF</item>
+        <item name="android:windowBackground">#0F172A</item>
         <item name="android:statusBarColor">#0F172A</item>
         <item name="android:navigationBarColor">#0F172A</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
 
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="colorPrimary">#1F2937</item>
+        <item name="colorPrimaryDark">#111827</item>
+        <item name="colorAccent">#9CA3AF</item>
+        <item name="android:colorAccent">#9CA3AF</item>
+        <item name="android:background">#0F172A</item>
+        <item name="android:windowBackground">#0F172A</item>
+        <item name="android:statusBarColor">#0F172A</item>
+        <item name="android:navigationBarColor">#0F172A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- Keep only the Android launch screen on the LedgerFlow green brand color. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#059669</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_screen_icon</item>

@@ -14,7 +14,7 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    backgroundColor: '#059669'
+    backgroundColor: '#0F172A'
   }
 };
 

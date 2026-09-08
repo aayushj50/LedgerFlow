@@ -3,7 +3,12 @@
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
-        <item name="android:background">#059669</item>
+        <item name="colorPrimary">#1F2937</item>
+        <item name="colorPrimaryDark">#111827</item>
+        <item name="colorAccent">#9CA3AF</item>
+        <item name="android:colorAccent">#9CA3AF</item>
+        <item name="android:background">#0F172A</item>
+        <item name="android:windowBackground">#0F172A</item>
         <item name="android:statusBarColor">#0F172A</item>
         <item name="android:navigationBarColor">#0F172A</item>
         <item name="android:windowLightStatusBar">false</item>

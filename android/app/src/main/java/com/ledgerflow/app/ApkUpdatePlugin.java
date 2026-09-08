@@ -20,10 +20,15 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 
+/**
+ * Downloads a LedgerFlow APK directly inside the Android application and opens
+ * Android's package installer. The user still has to approve installation,
+ * because Android does not allow third-party apps to silently install APKs.
+ */
 @CapacitorPlugin(name = "ApkUpdater")
 public class ApkUpdatePlugin extends Plugin {
     private static final int CONNECT_TIMEOUT_MS = 30_000;
-    private static final int READ_TIMEOUT_MS = 120_000;
+    private static final int READ_TIMEOUT_MS = 180_000;
 
     @PluginMethod
     public void installFromUrl(PluginCall call) {
@@ -35,20 +40,41 @@ public class ApkUpdatePlugin extends Plugin {
             return;
         }
 
+        // Android 8+ requires this per-app permission before the package
+        // installer can be launched. Open the exact settings page and return a
+        // structured result so the WebView can automatically retry when the
+        // user returns to LedgerFlow.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !getContext().getPackageManager().canRequestPackageInstalls()) {
-            Intent settingsIntent = new Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + getContext().getPackageName())
-            );
-            settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(settingsIntent);
-            call.reject("Android requires permission to install updates. Allow installs for LedgerFlow, then tap Update Now once more.");
+            try {
+                Intent settingsIntent = new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getContext().getPackageName())
+                );
+                settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(settingsIntent);
+
+                JSObject result = new JSObject();
+                result.put("started", false);
+                result.put("permissionRequired", true);
+                call.resolve(result);
+            } catch (Exception error) {
+                call.reject("LedgerFlow could not open the Android install permission settings.", error);
+            }
             return;
         }
 
         call.setKeepAlive(true);
         new Thread(() -> downloadAndInstall(call, rawUrl.trim(), expectedSha256)).start();
+    }
+
+    @PluginMethod
+    public void getInstallPermissionStatus(PluginCall call) {
+        boolean granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || getContext().getPackageManager().canRequestPackageInstalls();
+        JSObject result = new JSObject();
+        result.put("granted", granted);
+        call.resolve(result);
     }
 
     private void downloadAndInstall(PluginCall call, String rawUrl, String expectedSha256) {
@@ -61,7 +87,8 @@ public class ApkUpdatePlugin extends Plugin {
             connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
             connection.setReadTimeout(READ_TIMEOUT_MS);
             connection.setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*");
-            connection.setRequestProperty("Cache-Control", "no-cache");
+            connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0");
+            connection.setRequestProperty("Pragma", "no-cache");
             connection.connect();
 
             int responseCode = connection.getResponseCode();
@@ -90,7 +117,7 @@ public class ApkUpdatePlugin extends Plugin {
             long total = 0;
             try (InputStream input = connection.getInputStream();
                  FileOutputStream output = new FileOutputStream(apk)) {
-                byte[] buffer = new byte[16 * 1024];
+                byte[] buffer = new byte[32 * 1024];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
                     output.write(buffer, 0, count);
@@ -119,7 +146,9 @@ public class ApkUpdatePlugin extends Plugin {
 
             Intent installIntent = new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(apkUri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
             getContext().startActivity(installIntent);
 
@@ -129,7 +158,10 @@ public class ApkUpdatePlugin extends Plugin {
             call.resolve(result);
         } catch (Exception error) {
             if (apk != null && apk.exists()) apk.delete();
-            call.reject(error.getMessage() == null ? "Unable to download and install the update" : error.getMessage(), error);
+            String message = error.getMessage();
+            call.reject(message == null || message.trim().isEmpty()
+                    ? "Unable to download and install the update"
+                    : message, error);
         } finally {
             if (connection != null) connection.disconnect();
         }

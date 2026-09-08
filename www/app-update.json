@@ -1,18 +1,21 @@
 {
-  "version": "2.3.6",
-  "versionCode": 29,
-  "message": "LedgerFlow 2.3.6 improves transaction selection and makes in-app updates more reliable.",
+  "version": "2.3.7",
+  "versionCode": 31,
+  "message": "LedgerFlow 2.3.7 fixes the Update Now flow so Android updates download directly and open the installer reliably.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
-    "newFeatures": [],
+    "newFeatures": [
+      "Update Now can automatically resume after granting Android install permission."
+    ],
     "improvements": [
-      "Removed the manual Check for Updates option from Settings.",
-      "Clear now reliably deselects every transaction checkbox and the Select All control.",
-      "Update Now now starts the native APK download and opens Android\u2019s installer when the download completes."
+      "Updates now download directly inside the LedgerFlow app instead of redirecting to the website.",
+      "The Android package installer opens automatically as soon as the APK download finishes.",
+      "The native update service now checks install permission before downloading and provides a reliable retry flow."
     ],
     "bugFixes": [
-      "Fixed transaction selection controls remaining visually checked after Clear.",
-      "Improved native APK download and installer error handling."
+      "Fixed Update Now appearing to do nothing on some Android devices.",
+      "Added the required Android install-packages permission for in-app APK updates.",
+      "Improved update download timeouts, cache handling and installer launch reliability."
     ]
   }
 }

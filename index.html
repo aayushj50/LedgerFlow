@@ -9999,7 +9999,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.6';
+        const LEDGERFLOW_APP_VERSION = '2.3.7';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -10055,20 +10055,39 @@ function archiveProfile(
         const LEDGERFLOW_UPDATE_CONFIG_URL = 'https://ledgerflow-pink.vercel.app/app-update.json';
         const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card#android-app-download-card';
 
+        const LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY = 'ledgerflow-pending-native-update';
+        let ledgerFlowNativeUpdateRetryTimer = null;
+
         async function openLedgerFlowDownloadPage(update = null) {
-            // Native Android builds download the APK in-app and immediately open
-            // Android's package installer. Android itself requires the user to
-            // confirm installation; a third-party app cannot silently install an APK.
+            // Native Android builds download the APK inside LedgerFlow and then
+            // hand it directly to Android's package installer. Android requires
+            // the user to approve installation and, on first use, allow this app
+            // to install unknown apps. After that permission is granted, the
+            // pending update automatically resumes when the app is reopened.
             if (isNativeLedgerFlowApp()) {
+                const updater = window.Capacitor?.Plugins?.ApkUpdater;
+                const apkUrl = String(update?.apkUrl || LEDGERFLOW_UPDATE_CONFIG_URL.replace(/app-update\.json.*$/i, 'LedgerFlow.apk'));
+                if (!updater?.installFromUrl) {
+                    showModal('error', 'Update Unavailable', 'The native update service is not available in this installed version. Please install the next update manually once.');
+                    return;
+                }
+
                 try {
-                    const updater = window.Capacitor?.Plugins?.ApkUpdater;
-                    const apkUrl = String(update?.apkUrl || LEDGERFLOW_UPDATE_CONFIG_URL.replace(/app-update\.json.*$/i, 'LedgerFlow.apk'));
-                    if (updater?.installFromUrl) {
-                        showToast('Downloading the latest LedgerFlow update…');
-                        await updater.installFromUrl({ url: apkUrl, sha256: String(update?.sha256 || '') });
+                    localStorage.setItem(LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY, JSON.stringify({
+                        apkUrl,
+                        sha256: String(update?.sha256 || ''),
+                        requestedAt: Date.now()
+                    }));
+                    showToast('Downloading the latest LedgerFlow update…');
+                    const result = await updater.installFromUrl({ url: apkUrl, sha256: String(update?.sha256 || '') });
+                    if (result?.permissionRequired) {
+                        showToast('Allow “Install unknown apps” for LedgerFlow. The update will continue automatically when you return.');
                         return;
                     }
+                    localStorage.removeItem(LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY);
+                    return;
                 } catch (error) {
+                    localStorage.removeItem(LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY);
                     console.warn('Native update installation failed:', error);
                     showModal('error', 'Update Download Failed', error?.message || 'LedgerFlow could not download the update. Please try again.');
                     return;
@@ -10077,6 +10096,49 @@ function archiveProfile(
 
             window.location.assign(LEDGERFLOW_DOWNLOAD_PAGE_URL);
         }
+
+        async function resumePendingLedgerFlowUpdate() {
+            if (!isNativeLedgerFlowApp()) return;
+            if (ledgerFlowNativeUpdateRetryTimer) {
+                clearTimeout(ledgerFlowNativeUpdateRetryTimer);
+                ledgerFlowNativeUpdateRetryTimer = null;
+            }
+            let pending;
+            try {
+                pending = JSON.parse(localStorage.getItem(LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY) || 'null');
+            } catch {
+                localStorage.removeItem(LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY);
+                return;
+            }
+            if (!pending?.apkUrl || Date.now() - Number(pending.requestedAt || 0) > 15 * 60 * 1000) {
+                localStorage.removeItem(LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY);
+                return;
+            }
+            const updater = window.Capacitor?.Plugins?.ApkUpdater;
+            if (!updater?.getInstallPermissionStatus || !updater?.installFromUrl) return;
+            try {
+                const status = await updater.getInstallPermissionStatus();
+                if (!status?.granted) return;
+                localStorage.removeItem(LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY);
+                showToast('Permission granted. Downloading your update…');
+                await updater.installFromUrl({ url: pending.apkUrl, sha256: String(pending.sha256 || '') });
+            } catch (error) {
+                console.warn('Pending native update retry failed:', error);
+                localStorage.removeItem(LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY);
+                showModal('error', 'Update Download Failed', error?.message || 'LedgerFlow could not resume the update.');
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && isNativeLedgerFlowApp()) {
+                ledgerFlowNativeUpdateRetryTimer = setTimeout(resumePendingLedgerFlowUpdate, 700);
+            }
+        });
+        window.addEventListener('focus', () => {
+            if (isNativeLedgerFlowApp()) {
+                ledgerFlowNativeUpdateRetryTimer = setTimeout(resumePendingLedgerFlowUpdate, 700);
+            }
+        });
 
         function showLedgerFlowUpdateNotice(update, installedVersion) {
             const latestVersion = String(update?.version || '').replace(/^v/i, '');
@@ -10798,7 +10860,7 @@ function archiveProfile(
             let modal=document.getElementById('import-history-modal');
             if(!modal){
                 modal=document.createElement('div'); modal.id='import-history-modal';
-                modal.className='fixed inset-0 z-[120] hidden bg-slate-950/70 backdrop-blur-md lf-unified-modal p-4 sm:p-6';
+                modal.className='fixed inset-0 z-[120] hidden bg-slate-950/70 backdrop-blur-md lf-unified-modal p-4 sm:p-6 overflow-y-auto flex items-center justify-center';
                 document.body.appendChild(modal);
                 modal.addEventListener('click',(event)=>{const panel=modal.querySelector('section');if(panel&&!panel.contains(event.target))closeImportHistory();});
             }
@@ -10809,7 +10871,7 @@ function archiveProfile(
             const modal=document.getElementById('import-history-modal'); if(!modal)return;
             const items=getImportHistory();
             const rows=items.length?items.map(x=>`<div class="border-b border-slate-200/70 dark:border-white/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">${escapeImport(x.source||'Import')} · ${Number(x.count)||0} transaction(s)</div><div class="text-xs text-slate-500 mt-1">${new Date(x.createdAt).toLocaleString()}${x.undone?' · Reversed':''}${x.files?.length?' · '+x.files.map(escapeImport).join(', '):''}</div></div>${!x.undone?`<button class="rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300 font-semibold px-4 py-2" onclick="undoImportBatchFromHistory('${x.id}')">Undo Import</button>`:'<span class="text-xs font-semibold text-slate-400">Reversed</span>'}</div>`).join(''):'<div class="p-8 text-center text-slate-500">No imports yet.</div>';
-            modal.innerHTML=`<div class="min-h-full flex items-center justify-center"><section class="w-full max-w-2xl rounded-3xl bg-white/92 dark:bg-slate-900/88 backdrop-blur-2xl border border-white/60 dark:border-white/10 shadow-2xl overflow-hidden" role="dialog" aria-modal="true"><header class="p-5 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between"><div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Import History</h3><p class="text-xs text-slate-500 mt-1">Review or reverse previous imports.</p></div><button class="text-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white" onclick="closeImportHistory()">×</button></header><div class="max-h-[70vh] overflow-auto">${rows}</div></section></div>`;
+            modal.innerHTML=`<div class="w-full max-w-2xl my-auto"><section class="w-full max-h-[calc(100dvh-2rem)] flex flex-col rounded-3xl bg-white/92 dark:bg-slate-900/88 backdrop-blur-2xl border border-white/60 dark:border-white/10 shadow-2xl overflow-hidden" role="dialog" aria-modal="true"><header class="p-5 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between"><div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Import History</h3><p class="text-xs text-slate-500 mt-1">Review or reverse previous imports.</p></div><button class="text-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white" onclick="closeImportHistory()">×</button></header><div class="min-h-0 flex-1 overflow-y-auto">${rows}</div></section></div>`;
         }
         function undoImportBatchFromHistory(id){if(undoImportBatch(id)){renderImportHistoryModal();showModal('success','Import Reversed','The transactions from this import were removed.');}}
         function showImportHistory(){openImportHistory();}
