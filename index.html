@@ -2078,6 +2078,16 @@
     }
 }
 
+/* Native/mobile scroll safety: the document must remain vertically scrollable. */
+html, body {
+    min-height: 100% !important;
+    height: auto !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+}
+body.lf-mobile-modal-open { overflow: hidden !important; }
+#main-workspace { touch-action: pan-y !important; }
+
 /* Keep the application header and the workspace tab separator truly edge-to-edge. */
 html, body {
     width: 100% !important;
@@ -4306,9 +4316,9 @@ html, body {
             document.head.appendChild(style);
         })();
 
-        // Mobile horizontal swipe navigation. The active panel follows the finger,
-        // while the next panel remains hidden until the tab change is committed.
-        // This avoids off-screen panels leaking into the layout or appearing early.
+        // Mobile horizontal swipe navigation.
+        // The gesture handler is intentionally scoped to the workspace and never
+        // cancels a vertical gesture, so normal page scrolling always remains available.
         (function enableMobileTabSwipe() {
             const tabOrder = ['dashboard', 'reports', 'settings'];
             let startX = 0;
@@ -4320,7 +4330,7 @@ html, body {
             let activePanel = null;
 
             const shouldIgnoreSwipe = (target) => Boolean(target?.closest(
-                'input, textarea, select, button, a, [role="button"], canvas, [data-no-tab-swipe], #custom-modal, #export-modal, #mobile-menu'
+                'input, textarea, select, button, a, [role="button"], canvas, [data-no-tab-swipe], #custom-modal, #export-modal, #mobile-menu, .lf-mobile-detail-modal'
             ));
 
             const reset = () => {
@@ -4330,12 +4340,19 @@ html, body {
                     activePanel.style.removeProperty('transition');
                 }
                 document.getElementById('main-workspace')?.classList.remove('lf-swipe-active');
-                startX = startY = deltaX = 0;
-                tracking = dragging = ignored = false;
+                startX = 0;
+                startY = 0;
+                deltaX = 0;
+                tracking = false;
+                dragging = false;
+                ignored = false;
                 activePanel = null;
             };
 
-            document.addEventListener('touchstart', (event) => {
+            const workspace = document.getElementById('main-workspace');
+            if (!workspace) return;
+
+            workspace.addEventListener('touchstart', (event) => {
                 if (window.innerWidth >= 768 || event.touches.length !== 1 || tabTransitionInProgress) return;
                 tracking = true;
                 dragging = false;
@@ -4346,32 +4363,45 @@ html, body {
                 activePanel = document.getElementById('panel-' + currentTab);
             }, { passive: true });
 
-            document.addEventListener('touchmove', (event) => {
+            workspace.addEventListener('touchmove', (event) => {
                 if (!tracking || ignored || !activePanel || window.innerWidth >= 768) return;
                 const touch = event.touches[0];
                 const dx = touch.clientX - startX;
                 const dy = touch.clientY - startY;
+                const absX = Math.abs(dx);
+                const absY = Math.abs(dy);
 
                 if (!dragging) {
-                    if (Math.abs(dx) < 8) return;
-                    if (Math.abs(dx) <= Math.abs(dy) * 1.15) {
+                    // Do not decide until the gesture has moved enough to establish intent.
+                    if (Math.max(absX, absY) < 12) return;
+
+                    // Vertical or near-diagonal movement is normal page scrolling.
+                    // Once ignored, this gesture is never intercepted.
+                    if (absY >= absX || absX < absY * 1.35) {
                         ignored = true;
                         return;
                     }
+
                     dragging = true;
                     activePanel.classList.add('lf-swipe-panel-moving');
-                    document.getElementById('main-workspace')?.classList.add('lf-swipe-active');
+                    workspace.classList.add('lf-swipe-active');
                 }
 
                 const index = tabOrder.indexOf(currentTab);
                 const canMove = (dx < 0 && index < tabOrder.length - 1) || (dx > 0 && index > 0);
                 deltaX = canMove ? dx : dx * 0.18;
                 activePanel.style.transform = `translate3d(${deltaX}px, 0, 0)`;
+
+                // preventDefault is used only after an unambiguously horizontal swipe.
                 if (event.cancelable) event.preventDefault();
             }, { passive: false });
 
-            document.addEventListener('touchend', () => {
-                if (!tracking || ignored || !dragging || !activePanel) { reset(); return; }
+            workspace.addEventListener('touchend', () => {
+                if (!tracking || ignored || !dragging || !activePanel) {
+                    reset();
+                    return;
+                }
+
                 const width = window.innerWidth || 1;
                 const threshold = Math.max(72, width * 0.22);
                 const index = tabOrder.indexOf(currentTab);
@@ -4383,7 +4413,10 @@ html, body {
 
                 if (!shouldSwitch) {
                     activePanel.style.transform = 'translate3d(0, 0, 0)';
-                    window.setTimeout(() => { tabTransitionInProgress = false; reset(); }, 230);
+                    window.setTimeout(() => {
+                        tabTransitionInProgress = false;
+                        reset();
+                    }, 230);
                     return;
                 }
 
@@ -4394,13 +4427,13 @@ html, body {
                     activePanel.style.removeProperty('transition');
                     activePanel.classList.add('hidden');
                     currentTab = nextTab;
-                    tabOrder.forEach(t => {
+                    tabOrder.forEach((t) => {
                         const panel = document.getElementById('panel-' + t);
                         const tabBtn = document.getElementById('tab-' + t);
                         if (panel) panel.classList.toggle('hidden', t !== nextTab);
                         if (tabBtn) tabBtn.className = t === nextTab
-                            ? "border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active"
-                            : "border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all";
+                            ? 'border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active'
+                            : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all';
                     });
                     if (nextTab === 'reports') requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
                     tabTransitionInProgress = false;
@@ -4408,7 +4441,7 @@ html, body {
                 }, 230);
             }, { passive: true });
 
-            document.addEventListener('touchcancel', () => {
+            workspace.addEventListener('touchcancel', () => {
                 if (activePanel) activePanel.style.transform = 'translate3d(0, 0, 0)';
                 window.setTimeout(reset, 0);
             }, { passive: true });
