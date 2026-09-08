@@ -1,21 +1,18 @@
 {
-  "version": "2.3.5",
-  "versionCode": 28,
+  "version": "2.3.6",
+  "versionCode": 30,
+  "message": "LedgerFlow 2.3.6 improves transaction selection and makes in-app updates more reliable.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "sha256": "",
-  "message": "LedgerFlow 2.3.5 adds editable AI imports with local learning from corrections and improves transaction selection clearing.",
   "releaseNotes": {
-    "newFeatures": [
-      "Edit every imported transaction field before saving it.",
-      "LedgerFlow records import corrections locally to improve future transaction interpretation for the same device/profile."
-    ],
+    "newFeatures": [],
     "improvements": [
-      "AI import review now makes Receive and Payment corrections quick and explicit.",
-      "Import review gives users full control over date, description, type and amount."
+      "Removed the manual Check for Updates option from Settings.",
+      "Clear now reliably deselects every transaction checkbox and the Select All control.",
+      "Update Now now starts the native APK download and opens Android\u2019s installer when the download completes."
     ],
     "bugFixes": [
-      "Fixed Clear leaving individual transaction checkboxes visually selected in the Android app.",
-      "Improved selection reset so Select All and every visible row are deselected together."
+      "Fixed transaction selection controls remaining visually checked after Clear.",
+      "Improved native APK download and installer error handling."
     ]
   }
 }

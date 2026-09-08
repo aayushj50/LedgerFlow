@@ -3071,7 +3071,6 @@ html, body {
                     <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Latest Version</div><div id="ledgerflow-latest-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">Checking…</div></div>
                 </div>
                 <div id="ledgerflow-release-notes" class="mt-4 space-y-3"></div>
-                <button type="button" onclick="checkLedgerFlowUpdate(true)" class="lf-cta mt-5 w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700">Check for Updates</button>
             </div>
 
         </div>
@@ -6801,15 +6800,24 @@ async function adoptCloudProfiles(
         }
 
         function clearSelectedTx() {
+            // Clear the state first, then explicitly reset every selection control
+            // after the transaction list has been rendered again.
             state.selectedTx = [];
-            document.querySelectorAll('.row-check').forEach(box => { box.checked = false; });
-            const selectAll = document.getElementById('select-all');
-            if (selectAll) { selectAll.checked = false; selectAll.indeterminate = false; }
             renderApp();
             requestAnimationFrame(() => {
-                document.querySelectorAll('.row-check').forEach(box => { box.checked = false; });
-                const refreshed = document.getElementById('select-all');
-                if (refreshed) { refreshed.checked = false; refreshed.indeterminate = false; }
+                document.querySelectorAll('.row-check, input[type="checkbox"][data-tx-id]').forEach(box => {
+                    box.checked = false;
+                    box.indeterminate = false;
+                });
+                ['select-all', 'select-all-check'].forEach(id => {
+                    const box = document.getElementById(id);
+                    if (box) { box.checked = false; box.indeterminate = false; }
+                });
+                const count = document.getElementById('selected-count');
+                if (count) count.textContent = '0';
+                const bulk = document.getElementById('bulk-actions-bar');
+                if (bulk) bulk.classList.add('hidden');
+                syncTransactionSelectionUI();
             });
         }
 
@@ -9991,7 +9999,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.5';
+        const LEDGERFLOW_APP_VERSION = '2.3.6';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')

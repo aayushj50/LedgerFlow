@@ -1,22 +1,18 @@
 {
-  "version": "2.3.4",
-  "versionCode": 27,
+  "version": "2.3.6",
+  "versionCode": 29,
+  "message": "LedgerFlow 2.3.6 improves transaction selection and makes in-app updates more reliable.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "sha256": "",
-  "message": "LedgerFlow 2.3.4 improves update reliability, transaction selection, AI received-money detection, and version consistency.",
   "releaseNotes": {
-    "newFeatures": [
-      "Improved native update reliability with clearer download and installation handling."
-    ],
+    "newFeatures": [],
     "improvements": [
-      "Transaction selection now updates the bulk action bar immediately.",
-      "AI import gives stronger priority to explicit received and credited wording in screenshots."
+      "Removed the manual Check for Updates option from Settings.",
+      "Clear now reliably deselects every transaction checkbox and the Select All control.",
+      "Update Now now starts the native APK download and opens Android\u2019s installer when the download completes."
     ],
     "bugFixes": [
-      "Fixed Check for Updates appearing unresponsive.",
-      "Fixed individual transaction selection not showing selected count and bulk actions.",
-      "Fixed version metadata drifting between website, package files and Android update configuration.",
-      "Improved Update Now error reporting and native installer launch handling."
+      "Fixed transaction selection controls remaining visually checked after Clear.",
+      "Improved native APK download and installer error handling."
     ]
   }
 }
