@@ -69,7 +69,7 @@ public class SmsTransactionReceiver extends BroadcastReceiver {
 
         if (!context
                 .getSharedPreferences("ledgerflow_sms", Context.MODE_PRIVATE)
-                .getBoolean("notifications", true)) {
+                .getBoolean("notifications", false)) {
             return;
         }
 

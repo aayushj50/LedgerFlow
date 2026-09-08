@@ -1,11 +1,12 @@
 {
   "version": "2.3.8",
   "versionCode": 31,
-  "message": "LedgerFlow 2.3.8 fixes the Update Now flow so Android updates download directly and open the installer reliably.",
+  "message": "LedgerFlow 2.3.8 improves Android permission guidance, notification controls, and Import History alignment.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": [
-    "Fixed Import History dialog alignment so it is properly centered and usable on Android screens.",
-    "Improved the SMS permission request flow and added an Android app-settings fallback when permission is denied or blocked.",
-    "Automatic Transaction Detection now verifies SMS permission before enabling detection."
+    "Fixed Import History so the dialog is vertically centered and no longer appears stuck at the top in the Android app.",
+    "Added a step-by-step guide for Android restricted SMS permission, including how to enable Allow restricted settings for a sideloaded app.",
+    "Transaction notifications are now disabled by default and Android notification permission is requested only when the notification toggle is enabled.",
+    "Improved SMS and notification permission handling for Android app users."
   ]
 }
