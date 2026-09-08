@@ -10984,12 +10984,22 @@ function archiveProfile(
 
  // SMS detection and transaction notifications are Android-only features.
  // The shared website bundle never exposes their controls or attempts to use them.
+ function isNativeAndroidApp(){
+   try { const c=window.Capacitor; return !!(c&&((typeof c.isNativePlatform==='function'&&c.isNativePlatform())||c.platform==='android')); } catch (_) { return false; }
+ }
  function updateNativeSmsUiVisibility(){
    const card=document.getElementById('native-sms-detection-card');
    if(!card)return false;
+   const nativeApp=isNativeAndroidApp();
+   card.classList.toggle('hidden',!nativeApp);
+   return nativeApp;
+ }
+ function waitForNativeSmsPlugin(attempt=0){
+   updateNativeSmsUiVisibility();
    const plugin=getNativeSmsPlugin();
-   card.classList.toggle('hidden',!plugin);
-   return !!plugin;
+   if(plugin) return plugin;
+   if(isNativeAndroidApp()&&attempt<40) setTimeout(()=>waitForNativeSmsPlugin(attempt+1),250);
+   return null;
  }
  window.isNativeSmsDetectionAvailable=updateNativeSmsUiVisibility;
  function sync(){
@@ -11008,7 +11018,8 @@ function archiveProfile(
 Tap OK to open LedgerFlow app settings, or Cancel to stay here.');const p=getSmsPlugin();if(openSettings&&p?.openPermissionSettings)await p.openPermissionSettings();};
  window.toggleSmsDetection=async enabled=>{const p=getSmsPlugin();if(enabled){const ok=confirm('Enable Automatic Transaction Detection? LedgerFlow will process only transaction-related bank and UPI SMS messages and will ask you to review each transaction before adding it.');if(!ok){document.getElementById('sms-detection-toggle').checked=false;sync();return;}try{if(p){const r=await p.requestPermission();if(!r.granted){document.getElementById('sms-detection-toggle').checked=false;sync();await window.showSmsPermissionGuide();return;}await p.setEnabled({enabled:true});}}catch(e){document.getElementById('sms-detection-toggle').checked=false;sync();await window.showSmsPermissionGuide();return;}}else{try{if(p)await p.setEnabled({enabled:false});}catch(e){console.warn(e);}}await saveSmsDetectionSettings();};
  window.addEventListener('load',async()=>{
-   if(!updateNativeSmsUiVisibility()) return;
+    if(!updateNativeSmsUiVisibility()) return;
+    waitForNativeSmsPlugin();
    setTimeout(refreshSmsDetectionSettings,1200);
    try{const p=getSmsPlugin();if(p){const r=await p.getPendingSms();if(r.text){openTransactionImport();selectImportMode('message');showSmsImport();const tx=document.getElementById('import-sms-text');if(tx){tx.value=r.text;if(typeof parseImportSms==='function')parseImportSms();}await p.clearPendingSms();}}}catch(e){}
  });
