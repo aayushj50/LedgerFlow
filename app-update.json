@@ -1,9 +1,9 @@
 {
-  "version": "2.3.0",
-  "versionCode": 23,
+  "version": "2.3.1",
+  "versionCode": 24,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "sha256": "",
-  "message": "LedgerFlow 2.3.0 brings a major transaction automation update.",
+  "message": "LedgerFlow 2.3.1 fixes Android app scrolling and touch responsiveness.",
   "releaseNotes": {
     "newFeatures": [
       "AI-assisted transaction entry, SMS, PDF and receipt imports",
@@ -19,6 +19,8 @@
       "Direct in-app APK update downloading and installation flow"
     ],
     "bugFixes": [
+      "Fixed an Android WebView touch-handling issue that could freeze scrolling",
+      "Android app now uses its bundled, version-matched application files instead of loading the website as the app shell",
       "Removed the previous website redirect update flow",
       "Improved update handling inside the Android app"
     ]

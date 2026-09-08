@@ -1412,7 +1412,7 @@
     }
 
         /* ================================================================
-           LEDGERFLOW 2.3.0 — GLASSMORPHISM + LIQUID GLASS + AMBIENT UI
+           LEDGERFLOW 2.3.1 — GLASSMORPHISM + LIQUID GLASS + AMBIENT UI
            A visual layer only: existing functionality and IDs stay intact.
            ================================================================ */
         :root {
@@ -1627,7 +1627,7 @@
 
 
         /* ================================================================
-           LEDGERFLOW 2.3.0 — UNIFIED LIQUID UI + POPUP SYSTEM
+           LEDGERFLOW 2.3.1 — UNIFIED LIQUID UI + POPUP SYSTEM
            Shared visual contract for website and native Android shell.
            ================================================================ */
         :root {
@@ -2087,6 +2087,18 @@ html, body {
 }
 body.lf-mobile-modal-open { overflow: hidden !important; }
 #main-workspace { touch-action: pan-y !important; }
+html.lf-native-app,
+html.lf-native-app body {
+    height: auto !important;
+    min-height: 100% !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: auto !important;
+    touch-action: auto !important;
+}
+html.lf-native-app #main-workspace {
+    touch-action: auto !important;
+    overflow: visible !important;
+}
 
 /* Keep the application header and the workspace tab separator truly edge-to-edge. */
 html, body {
@@ -4320,6 +4332,30 @@ html, body {
         // The gesture handler is intentionally scoped to the workspace and never
         // cancels a vertical gesture, so normal page scrolling always remains available.
         (function enableMobileTabSwipe() {
+            // Android WebView has its own touch/scroll pipeline. Do not intercept
+            // native gestures here: a custom non-passive touchmove listener can
+            // leave the WebView's scroll gesture cancelled and make the app feel frozen.
+            // The website keeps the interactive drag-to-switch tab behaviour.
+            const isNativeApp = (() => {
+                try {
+                    return Boolean(
+                        (typeof window.Capacitor?.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) ||
+                        window.Capacitor?.getPlatform?.() === 'android' ||
+                        window.Capacitor?.platform === 'android'
+                    );
+                } catch {
+                    return false;
+                }
+            })();
+            if (isNativeApp) {
+                const nativeWorkspace = document.getElementById('main-workspace');
+                if (nativeWorkspace) {
+                    nativeWorkspace.style.touchAction = 'auto';
+                    nativeWorkspace.classList.remove('lf-swipe-active');
+                }
+                return;
+            }
+
             const tabOrder = ['dashboard', 'reports', 'settings'];
             let startX = 0;
             let startY = 0;
@@ -9934,7 +9970,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.0';
+        const LEDGERFLOW_APP_VERSION = '2.3.1';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
