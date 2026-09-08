@@ -1,21 +1,11 @@
 {
-  "version": "2.3.7",
+  "version": "2.3.8",
   "versionCode": 31,
-  "message": "LedgerFlow 2.3.7 fixes the Update Now flow so Android updates download directly and open the installer reliably.",
+  "message": "LedgerFlow 2.3.8 fixes the Update Now flow so Android updates download directly and open the installer reliably.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "releaseNotes": {
-    "newFeatures": [
-      "Update Now can automatically resume after granting Android install permission."
-    ],
-    "improvements": [
-      "Updates now download directly inside the LedgerFlow app instead of redirecting to the website.",
-      "The Android package installer opens automatically as soon as the APK download finishes.",
-      "The native update service now checks install permission before downloading and provides a reliable retry flow."
-    ],
-    "bugFixes": [
-      "Fixed Update Now appearing to do nothing on some Android devices.",
-      "Added the required Android install-packages permission for in-app APK updates.",
-      "Improved update download timeouts, cache handling and installer launch reliability."
-    ]
-  }
+  "releaseNotes": [
+    "Fixed Import History dialog alignment so it is properly centered and usable on Android screens.",
+    "Improved the SMS permission request flow and added an Android app-settings fallback when permission is denied or blocked.",
+    "Automatic Transaction Detection now verifies SMS permission before enabling detection."
+  ]
 }
