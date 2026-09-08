@@ -6802,7 +6802,15 @@ async function adoptCloudProfiles(
 
         function clearSelectedTx() {
             state.selectedTx = [];
+            document.querySelectorAll('.row-check').forEach(box => { box.checked = false; });
+            const selectAll = document.getElementById('select-all');
+            if (selectAll) { selectAll.checked = false; selectAll.indeterminate = false; }
             renderApp();
+            requestAnimationFrame(() => {
+                document.querySelectorAll('.row-check').forEach(box => { box.checked = false; });
+                const refreshed = document.getElementById('select-all');
+                if (refreshed) { refreshed.checked = false; refreshed.indeterminate = false; }
+            });
         }
 
         function deleteSelectedTx() {
@@ -9983,7 +9991,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.4';
+        const LEDGERFLOW_APP_VERSION = '2.3.5';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -10690,12 +10698,32 @@ function archiveProfile(
             return existing.some(e=>e.date===tx.date&&Number(e.amount)===Number(tx.amount)&&e.type===tx.type&&String(e.description).toLowerCase()===String(tx.description).toLowerCase());
         }
         function escapeImport(value){ const d=document.createElement('div');d.textContent=value==null?'':String(value);return d.innerHTML; }
+        function updateImportDraftField(index, field, value){
+            const tx=importDraft[index]; if(!tx) return;
+            if(field==='amount') tx.amount=Math.max(0,Number(value)||0);
+            else if(field==='type') tx.type=value==='Receive'?'Receive':'Payment';
+            else tx[field]=String(value||'').trim();
+        }
+        function recordImportCorrection(before, after){
+            try {
+                const key='ledgerflow_import_corrections_v1';
+                const list=JSON.parse(localStorage.getItem(key)||'[]');
+                const changed={}; ['date','description','amount','type'].forEach(k=>{ if(String(before?.[k])!==String(after?.[k])) changed[k]={from:before?.[k],to:after?.[k]}; });
+                if(!Object.keys(changed).length) return;
+                list.unshift({at:Date.now(),before,after,changed});
+                localStorage.setItem(key,JSON.stringify(list.slice(0,100)));
+            } catch(e){ console.warn('Could not save import correction',e); }
+        }
+        function applyImportEditsAndLearn(){
+            const before=(window.__importOriginalDraft||[]).map(x=>({...x}));
+            importDraft.forEach((tx,i)=>recordImportCorrection(before[i]||{},tx));
+        }
         function renderImportPreview(){
             const box=document.getElementById('import-preview'); if(!box)return;
+            window.__importOriginalDraft=importDraft.map(x=>({...x}));
             const profiles=getActiveProfiles();
-            const activeBlob=state.transactions||[];
-            const rows=importDraft.map((tx,i)=>`<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-2 text-center"><input type="checkbox" data-import-index="${i}" checked></td><td class="p-2 text-xs">${escapeImport(tx.date)}</td><td class="p-2 text-xs">${escapeImport(tx.description)}</td><td class="p-2 text-xs">${tx.type==='Receive'?'Receive':'Payment'}</td><td class="p-2 text-xs font-bold text-right whitespace-nowrap">${formatCurrency(tx.amount)}</td></tr>`).join('');
-            box.innerHTML=`<div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 dark:bg-slate-800 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between"><div><div class="font-bold text-sm text-slate-900 dark:text-white">Review ${importDraft.length} detected transaction${importDraft.length===1?'':'s'}</div><div class="text-xs text-slate-500 mt-1">Duplicates are checked against the selected profile when importing.</div></div><select id="import-profile-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">${profiles.map(p=>`<option value="${p.id}" ${p.id===state.activeProfileId?'selected':''}>${escapeImport(p.name)}</option>`).join('')}</select></div><div class="max-h-72 overflow-auto"><table class="w-full min-w-[680px]"><thead class="sticky top-0 bg-white dark:bg-slate-900 text-xs text-slate-500"><tr><th class="p-2">✓</th><th class="p-2 text-left">Date</th><th class="p-2 text-left">Description</th><th class="p-2 text-left">Type</th><th class="p-2 text-right">Amount</th></tr></thead><tbody>${rows}</tbody></table></div><div class="p-3 border-t border-slate-200 dark:border-slate-700 flex justify-end"><button type="button" onclick="commitImportedTransactions()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Import Selected</button></div></div>`;
+            const rows=importDraft.map((tx,i)=>`<tr class="border-t border-slate-100 dark:border-slate-800 align-top"><td class="p-2 text-center"><input type="checkbox" data-import-index="${i}" checked></td><td class="p-2"><input value="${escapeImport(tx.date)}" onchange="updateImportDraftField(${i},'date',this.value)" class="w-28 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"></td><td class="p-2"><input value="${escapeImport(tx.description)}" onchange="updateImportDraftField(${i},'description',this.value)" class="w-full min-w-40 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"></td><td class="p-2"><select onchange="updateImportDraftField(${i},'type',this.value)" class="rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"><option value="Receive" ${tx.type==='Receive'?'selected':''}>Receive</option><option value="Payment" ${tx.type!=='Receive'?'selected':''}>Payment</option></select></td><td class="p-2"><input type="number" step="0.01" min="0" value="${Number(tx.amount)||0}" onchange="updateImportDraftField(${i},'amount',this.value)" class="w-28 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs text-right"></td></tr>`).join('');
+            box.innerHTML=`<div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 dark:bg-slate-800 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between"><div><div class="font-bold text-sm text-slate-900 dark:text-white">Review and edit ${importDraft.length} detected transaction${importDraft.length===1?'':'s'}</div><div class="text-xs text-slate-500 mt-1">You can correct any field before importing. Corrections are saved locally and used to improve future import decisions for this device/profile.</div></div><select id="import-profile-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">${profiles.map(p=>`<option value="${p.id}" ${p.id===state.activeProfileId?'selected':''}>${escapeImport(p.name)}</option>`).join('')}</select></div><div class="max-h-72 overflow-auto"><table class="w-full min-w-[760px]"><thead class="sticky top-0 bg-white dark:bg-slate-900 text-xs text-slate-500"><tr><th class="p-2">✓</th><th class="p-2 text-left">Date</th><th class="p-2 text-left">Description</th><th class="p-2 text-left">Type</th><th class="p-2 text-right">Amount</th></tr></thead><tbody>${rows}</tbody></table></div><div class="p-3 border-t border-slate-200 dark:border-slate-700 flex justify-end"><button type="button" onclick="applyImportEditsAndLearn();commitImportedTransactions()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Import Selected</button></div></div>`;
             box.classList.remove('hidden');
         }
         const IMPORT_HISTORY_KEY = 'ledgerflow_import_history_v2';
