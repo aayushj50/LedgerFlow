@@ -1412,7 +1412,7 @@
     }
 
         /* ================================================================
-           LEDGERFLOW 2.3.1 — GLASSMORPHISM + LIQUID GLASS + AMBIENT UI
+           LEDGERFLOW 2.3.2 — GLASSMORPHISM + LIQUID GLASS + AMBIENT UI
            A visual layer only: existing functionality and IDs stay intact.
            ================================================================ */
         :root {
@@ -1627,7 +1627,7 @@
 
 
         /* ================================================================
-           LEDGERFLOW 2.3.1 — UNIFIED LIQUID UI + POPUP SYSTEM
+           LEDGERFLOW 2.3.2 — UNIFIED LIQUID UI + POPUP SYSTEM
            Shared visual contract for website and native Android shell.
            ================================================================ */
         :root {
@@ -1665,6 +1665,12 @@
             backdrop-filter: blur(26px) saturate(155%) !important;
             box-shadow: 0 28px 90px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.18) !important;
         }
+
+        /* Viewport-safe release notes: long notes scroll inside the dialog while the close/action buttons remain reachable. */
+        #custom-modal { overflow-y: auto !important; overscroll-behavior: contain; }
+        #custom-modal > div { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); display: flex !important; flex-direction: column; }
+        #modal-description { overflow-y: auto; overscroll-behavior: contain; min-height: 0; white-space: pre-line; -webkit-overflow-scrolling: touch; }
+        #modal-actions { flex-shrink: 0; }
 
         /* Every dashboard metric gets the same physical 3D construction. */
         #received-card, #payments-card, #balance-card {
@@ -3168,16 +3174,16 @@ html, body {
     </div>
 
     <!-- Custom Modal -->
-    <div id="custom-modal" onclick="if (event.target === this) closeModal()" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in cursor-pointer">
-        <div onclick="event.stopPropagation()" class="bg-white dark:bg-slate-800 rounded-2xl max-w-sm w-full p-6 border border-slate-100 dark:border-slate-700 transform scale-95 transition-all duration-300 cursor-default">
-            <div id="modal-icon-container" class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 mb-4">
+    <div id="custom-modal" onclick="if (event.target === this) closeModal()" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in cursor-pointer overflow-y-auto">
+        <div onclick="event.stopPropagation()" class="bg-white dark:bg-slate-800 rounded-2xl max-w-sm w-full max-h-[calc(100dvh-2rem)] p-6 border border-slate-100 dark:border-slate-700 transform scale-95 transition-all duration-300 cursor-default flex flex-col">
+            <div id="modal-icon-container" class="mx-auto flex items-center justify-center h-12 w-12 shrink-0 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 mb-4">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"></path>
                 </svg>
             </div>
-            <h3 id="modal-title" class="text-lg font-bold text-slate-900 dark:text-white text-center">Title</h3>
-            <p id="modal-description" class="text-sm text-slate-500 dark:text-slate-400 text-center mt-2 leading-relaxed">Description</p>
-            <div id="modal-actions" class="mt-6 flex gap-3 justify-center">
+            <h3 id="modal-title" class="text-lg font-bold text-slate-900 dark:text-white text-center shrink-0">Title</h3>
+            <p id="modal-description" class="text-sm text-slate-500 dark:text-slate-400 text-center mt-2 leading-relaxed whitespace-pre-line overflow-y-auto overscroll-contain min-h-0 pr-1">Description</p>
+            <div id="modal-actions" class="mt-6 flex gap-3 justify-center shrink-0">
                 <button onclick="closeModal()" class="w-full bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm">OK</button>
             </div>
         </div>
@@ -4336,25 +4342,9 @@ html, body {
             // native gestures here: a custom non-passive touchmove listener can
             // leave the WebView's scroll gesture cancelled and make the app feel frozen.
             // The website keeps the interactive drag-to-switch tab behaviour.
-            const isNativeApp = (() => {
-                try {
-                    return Boolean(
-                        (typeof window.Capacitor?.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) ||
-                        window.Capacitor?.getPlatform?.() === 'android' ||
-                        window.Capacitor?.platform === 'android'
-                    );
-                } catch {
-                    return false;
-                }
-            })();
-            if (isNativeApp) {
-                const nativeWorkspace = document.getElementById('main-workspace');
-                if (nativeWorkspace) {
-                    nativeWorkspace.style.touchAction = 'auto';
-                    nativeWorkspace.classList.remove('lf-swipe-active');
-                }
-                return;
-            }
+            // Use the same swipe engine on the website and in the Android WebView.
+            // `touch-action: pan-y` keeps vertical scrolling native while allowing
+            // the panel to visually follow deliberate horizontal drags.
 
             const tabOrder = ['dashboard', 'reports', 'settings'];
             let startX = 0;
@@ -4387,6 +4377,7 @@ html, body {
 
             const workspace = document.getElementById('main-workspace');
             if (!workspace) return;
+            workspace.style.touchAction = 'pan-y';
 
             workspace.addEventListener('touchstart', (event) => {
                 if (window.innerWidth >= 768 || event.touches.length !== 1 || tabTransitionInProgress) return;
@@ -4428,8 +4419,8 @@ html, body {
                 deltaX = canMove ? dx : dx * 0.18;
                 activePanel.style.transform = `translate3d(${deltaX}px, 0, 0)`;
 
-                // preventDefault is used only after an unambiguously horizontal swipe.
-                if (event.cancelable) event.preventDefault();
+                // Never call preventDefault here. Android WebView can otherwise cancel
+                // its scroll gesture pipeline and leave the app feeling frozen.
             }, { passive: false });
 
             workspace.addEventListener('touchend', () => {
@@ -9970,7 +9961,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.1';
+        const LEDGERFLOW_APP_VERSION = '2.3.2';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')

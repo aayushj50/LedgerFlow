@@ -1,29 +1,22 @@
 {
-  "version": "2.3.1",
-  "versionCode": 24,
+  "version": "2.3.2",
+  "versionCode": 25,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "sha256": "",
-  "message": "LedgerFlow 2.3.1 restores full Android feature parity while keeping the native Android integrations and scrolling fixes.",
+  "message": "LedgerFlow 2.3.2 improves Android tab navigation and makes long release notes easy to read and close.",
   "releaseNotes": {
     "newFeatures": [
-      "AI-assisted transaction entry, SMS, PDF and receipt imports",
-      "PDF, image and Android share integration",
-      "Scanned PDF OCR and bank-specific parser framework",
-      "Automatic transaction SMS detection and review notifications",
-      "Import history, batch undo and multi-statement imports"
+      "Interactive swipe navigation now works inside the Android app, with the active tab following your finger."
     ],
     "improvements": [
-      "Smarter AI categorization that learns from merchant names and your corrections",
-      "Expanded duplicate protection and transaction import review",
-      "Improved Google Sheets synchronization for transactions, settings and import data",
-      "Direct in-app APK update downloading and installation flow"
+      "Long update and release notes now scroll inside the popup while the action buttons remain reachable.",
+      "Improved touch handling so vertical scrolling and horizontal tab navigation work together more reliably on Android.",
+      "Kept website and Android navigation behavior consistent on mobile devices."
     ],
     "bugFixes": [
-      "Fixed an Android WebView touch-handling issue that could freeze scrolling",
-      "Improved update handling inside the Android app",
-      "Restored the deployed LedgerFlow app shell in Android so all website features are available in the APK",
-      "Kept native Android integrations for SMS detection, sharing and in-app APK updates",
-      "Preserved the Android scrolling and touch responsiveness fixes"
+      "Fixed mobile tab swiping being unavailable in the Android WebView.",
+      "Fixed large release-note popups trapping content off-screen and making the dialog difficult to close.",
+      "Avoided cancelling Android WebView touch events that could interfere with normal scrolling."
     ]
   }
 }
