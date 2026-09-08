@@ -2936,8 +2936,8 @@ html, body {
 
 
 
-            <!-- Automatic Transaction Detection -->
-            <div class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-6">
+            <!-- Automatic Transaction Detection: Android app only. Hidden in the website by default and revealed only when the native SMS plugin is available. -->
+            <div id="native-sms-detection-card" class="hidden lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-6">
                 <div class="flex items-start justify-between gap-4">
                     <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Automatic Transaction Detection</h3><p class="text-xs text-slate-500 mt-1">Optionally detect bank and UPI transaction SMS messages. Every transaction is reviewed before it is added.</p></div>
                     <label class="inline-flex items-center cursor-pointer"><input id="sms-detection-toggle" type="checkbox" class="sr-only" onchange="toggleSmsDetection(this.checked)"><span class="w-11 h-6 bg-slate-300 rounded-full relative transition-colors" id="sms-detection-track"><span class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform" id="sms-detection-thumb"></span></span></label>
@@ -10784,7 +10784,22 @@ function archiveProfile(
 <script>
 (function(){
  const key='ledgerflow_sms_detection_settings';
- window.getSmsPlugin=()=>window.Capacitor?.Plugins?.SmsDetection;
+ const getNativeSmsPlugin=()=>{
+   const plugin=window.Capacitor?.Plugins?.SmsDetection;
+   return plugin && typeof plugin.getStatus==='function' && typeof plugin.setEnabled==='function' ? plugin : null;
+ };
+ window.getSmsPlugin=getNativeSmsPlugin;
+
+ // SMS detection and transaction notifications are Android-only features.
+ // The shared website bundle never exposes their controls or attempts to use them.
+ function updateNativeSmsUiVisibility(){
+   const card=document.getElementById('native-sms-detection-card');
+   if(!card)return false;
+   const plugin=getNativeSmsPlugin();
+   card.classList.toggle('hidden',!plugin);
+   return !!plugin;
+ }
+ window.isNativeSmsDetectionAvailable=updateNativeSmsUiVisibility;
  function sync(){
    const enabled=!!document.getElementById('sms-detection-toggle')?.checked;
    const notifications=!!document.getElementById('sms-notification-toggle')?.checked;
@@ -10797,7 +10812,11 @@ function archiveProfile(
  window.refreshSmsDetectionSettings=async()=>{const saved=JSON.parse(localStorage.getItem(key)||'{}');const t=document.getElementById('sms-detection-toggle'),n=document.getElementById('sms-notification-toggle'),st=document.getElementById('sms-detection-status');if(!t)return;t.checked=!!saved.enabled;if(n)n.checked=saved.notifications!==false;try{const p=getSmsPlugin();if(p){const r=await p.getStatus();if(r.enabled!==undefined)t.checked=!!r.enabled;if(r.notifications!==undefined&&n)n.checked=!!r.notifications;if(st)st.textContent=r.granted?'SMS permission granted. Detection is optional and can be disabled anytime.':'SMS permission is required only when detection is enabled.'}}catch(e){if(st)st.textContent='Automatic SMS detection is available in the LedgerFlow Android app.'}sync();};
  window.saveSmsDetectionSettings=async()=>{const enabled=!!document.getElementById('sms-detection-toggle')?.checked;const notifications=!!document.getElementById('sms-notification-toggle')?.checked;localStorage.setItem(key,JSON.stringify({enabled,notifications}));try{const p=getSmsPlugin();if(p?.setNotificationsEnabled)await p.setNotificationsEnabled({enabled:notifications});}catch(e){console.warn('Notification preference could not be saved natively',e);}sync();};
  window.toggleSmsDetection=async enabled=>{const p=getSmsPlugin();if(enabled){const ok=confirm('Enable Automatic Transaction Detection? LedgerFlow will process only transaction-related bank and UPI SMS messages and will ask you to review each transaction before adding it.');if(!ok){document.getElementById('sms-detection-toggle').checked=false;sync();return;}try{if(p){const r=await p.requestPermission();if(!r.granted){alert('SMS permission was not granted.');document.getElementById('sms-detection-toggle').checked=false;sync();return;}await p.setEnabled({enabled:true});}}catch(e){alert('SMS detection permission could not be enabled: '+(e.message||e));document.getElementById('sms-detection-toggle').checked=false;}}else{try{if(p)await p.setEnabled({enabled:false});}catch(e){console.warn(e);}}await saveSmsDetectionSettings();};
- window.addEventListener('load',async()=>{setTimeout(refreshSmsDetectionSettings,1200);try{const p=getSmsPlugin();if(p){const r=await p.getPendingSms();if(r.text){openTransactionImport();selectImportMode('message');showSmsImport();const tx=document.getElementById('import-sms-text');if(tx){tx.value=r.text;if(typeof parseImportSms==='function')parseImportSms();}await p.clearPendingSms();}}}catch(e){}});
+ window.addEventListener('load',async()=>{
+   if(!updateNativeSmsUiVisibility()) return;
+   setTimeout(refreshSmsDetectionSettings,1200);
+   try{const p=getSmsPlugin();if(p){const r=await p.getPendingSms();if(r.text){openTransactionImport();selectImportMode('message');showSmsImport();const tx=document.getElementById('import-sms-text');if(tx){tx.value=r.text;if(typeof parseImportSms==='function')parseImportSms();}await p.clearPendingSms();}}}catch(e){}
+ });
 })();
         // Close floating navigation surfaces when the user taps outside them.
         document.addEventListener('pointerdown', (event) => {
