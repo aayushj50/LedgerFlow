@@ -1,12 +1,12 @@
 {
-  "version": "2.3.8",
-  "versionCode": 31,
-  "message": "LedgerFlow 2.3.8 improves Android permission guidance, notification controls, and Import History alignment.",
+  "version": "2.3.9",
+  "versionCode": 32,
+  "message": "LedgerFlow 2.3.9 removes the SMS detection and transaction notification settings for a cleaner settings experience.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": [
-    "Fixed Import History so the dialog is vertically centered and no longer appears stuck at the top in the Android app.",
-    "Added a step-by-step guide for Android restricted SMS permission, including how to enable Allow restricted settings for a sideloaded app.",
-    "Transaction notifications are now disabled by default and Android notification permission is requested only when the notification toggle is enabled.",
-    "Improved SMS and notification permission handling for Android app users."
+    "Removed Automatic Transaction Detection from the LedgerFlow settings in both the website and Android app.",
+    "Removed the Transaction Notifications setting from the website and Android app.",
+    "Removed the Android Allow restricted settings guidance and related SMS permission prompts from the user interface.",
+    "Improved the Settings experience by removing unused permission controls."
   ]
 }

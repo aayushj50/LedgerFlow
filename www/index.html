@@ -2962,17 +2962,6 @@ html, body {
                 </div>
             </div>
 
-
-
-            <!-- Automatic Transaction Detection: Android app only. Hidden in the website by default and revealed only when the native SMS plugin is available. -->
-            <div id="native-sms-detection-card" class="hidden lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-6">
-                <div class="flex items-start justify-between gap-4">
-                    <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Automatic Transaction Detection</h3><p class="text-xs text-slate-500 mt-1">Optionally detect bank and UPI transaction SMS messages. Every transaction is reviewed before it is added.</p></div>
-                    <label class="inline-flex items-center cursor-pointer"><input id="sms-detection-toggle" type="checkbox" class="sr-only" onchange="toggleSmsDetection(this.checked)"><span class="w-11 h-6 bg-slate-300 rounded-full relative transition-colors" id="sms-detection-track"><span class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform" id="sms-detection-thumb"></span></span></label>
-                </div>
-                <div class="mt-4 flex items-center justify-between gap-3"><div><div class="font-semibold text-sm text-slate-800 dark:text-slate-100">Transaction notifications</div><div class="text-xs text-slate-500">Show a notification when a transaction is detected.</div></div><label class="inline-flex items-center cursor-pointer"><input id="sms-notification-toggle" type="checkbox" class="sr-only" onchange="saveSmsDetectionSettings()"><span class="w-11 h-6 bg-emerald-600 rounded-full relative transition-colors" id="sms-notification-track"><span class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform" id="sms-notification-thumb"></span></span></label></div>
-                <p id="sms-detection-status" class="mt-4 text-xs text-slate-500"></p>
-            </div>
             <!-- Backup & Restore -->
             <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300">
                 <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Backup &amp; Restore</h3>
@@ -9999,7 +9988,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.8';
+        const LEDGERFLOW_APP_VERSION = '2.3.9';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -10871,7 +10860,7 @@ function archiveProfile(
             const modal=document.getElementById('import-history-modal'); if(!modal)return;
             const items=getImportHistory();
             const rows=items.length?items.map(x=>`<div class="border-b border-slate-200/70 dark:border-white/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">${escapeImport(x.source||'Import')} · ${Number(x.count)||0} transaction(s)</div><div class="text-xs text-slate-500 mt-1">${new Date(x.createdAt).toLocaleString()}${x.undone?' · Reversed':''}${x.files?.length?' · '+x.files.map(escapeImport).join(', '):''}</div></div>${!x.undone?`<button class="rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300 font-semibold px-4 py-2" onclick="undoImportBatchFromHistory('${x.id}')">Undo Import</button>`:'<span class="text-xs font-semibold text-slate-400">Reversed</span>'}</div>`).join(''):'<div class="p-8 text-center text-slate-500">No imports yet.</div>';
-            modal.innerHTML=`<div class="w-full max-w-2xl my-auto"><section class="w-full max-h-[calc(100dvh-2rem)] flex flex-col rounded-3xl bg-white/92 dark:bg-slate-900/88 backdrop-blur-2xl border border-white/60 dark:border-white/10 shadow-2xl overflow-hidden" role="dialog" aria-modal="true"><header class="p-5 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between"><div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Import History</h3><p class="text-xs text-slate-500 mt-1">Review or reverse previous imports.</p></div><button class="text-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white" onclick="closeImportHistory()">×</button></header><div class="min-h-0 flex-1 overflow-y-auto">${rows}</div></section></div>`;
+            modal.innerHTML=`<div class="w-full max-w-2xl my-auto"><section class="w-full max-h-[calc(100dvh-2rem)] flex flex-col rounded-3xl bg-white/92 dark:bg-slate-900/88 backdrop-blur-2xl border border-white/60 dark:border-white/10 shadow-2xl overflow-hidden" role="dialog" aria-modal="true"><header class="p-5 border-b border-slate-200/70 dark:border-white/10 grid grid-cols-[1fr_auto_1fr] items-center"><div aria-hidden="true"></div><div class="text-center"><h3 class="text-lg font-bold text-slate-900 dark:text-white">Import History</h3><p class="text-xs text-slate-500 mt-1">Review or reverse previous imports.</p></div><button class="justify-self-end text-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white" onclick="closeImportHistory()" aria-label="Close import history">×</button></header><div class="min-h-0 flex-1 overflow-y-auto">${rows}</div></section></div>`;
         }
         function undoImportBatchFromHistory(id){if(undoImportBatch(id)){renderImportHistoryModal();showModal('success','Import Reversed','The transactions from this import were removed.');}}
         function showImportHistory(){openImportHistory();}
@@ -10973,46 +10962,6 @@ function archiveProfile(
         }
     </script>
 
-<script>
-(function(){
- const key='ledgerflow_sms_detection_settings';
- const getNativeSmsPlugin=()=>{
-   const plugin=window.Capacitor?.Plugins?.SmsDetection;
-   return plugin && typeof plugin.getStatus==='function' && typeof plugin.setEnabled==='function' ? plugin : null;
- };
- window.getSmsPlugin=getNativeSmsPlugin;
-
- // SMS detection and transaction notifications are Android-only features.
- // The shared website bundle never exposes their controls or attempts to use them.
- function updateNativeSmsUiVisibility(){
-   const card=document.getElementById('native-sms-detection-card');
-   if(!card)return false;
-   const plugin=getNativeSmsPlugin();
-   card.classList.toggle('hidden',!plugin);
-   return !!plugin;
- }
- window.isNativeSmsDetectionAvailable=updateNativeSmsUiVisibility;
- function sync(){
-   const enabled=!!document.getElementById('sms-detection-toggle')?.checked;
-   const notifications=!!document.getElementById('sms-notification-toggle')?.checked;
-   const tr=document.getElementById('sms-detection-track'),th=document.getElementById('sms-detection-thumb');
-   if(tr)tr.className='w-11 h-6 '+(enabled?'bg-emerald-600':'bg-slate-300')+' rounded-full relative transition-colors'; if(th)th.style.transform=enabled?'translateX(20px)':'translateX(0)';
-   const nr=document.getElementById('sms-notification-track'),nh=document.getElementById('sms-notification-thumb');
-   if(nr)nr.className='w-11 h-6 '+(notifications?'bg-emerald-600':'bg-slate-300')+' rounded-full relative transition-colors'; if(nh)nh.style.transform=notifications?'translateX(20px)':'translateX(0)';
- }
- window.syncSmsToggleUi=sync;
- window.refreshSmsDetectionSettings=async()=>{const saved=JSON.parse(localStorage.getItem(key)||'{}');const t=document.getElementById('sms-detection-toggle'),n=document.getElementById('sms-notification-toggle'),st=document.getElementById('sms-detection-status');if(!t)return;t.checked=!!saved.enabled;if(n)n.checked=saved.notifications===true;try{const p=getSmsPlugin();if(p){const r=await p.getStatus();if(r.enabled!==undefined)t.checked=!!r.enabled;if(r.notifications!==undefined&&n)n.checked=!!r.notifications;if(st)st.textContent=r.granted?'SMS permission granted. Detection is optional and can be disabled anytime.':'SMS permission is required only when detection is enabled.'}}catch(e){if(st)st.textContent='Automatic SMS detection is available in the LedgerFlow Android app.'}sync();};
- window.saveSmsDetectionSettings=async()=>{const enabled=!!document.getElementById('sms-detection-toggle')?.checked;const notificationToggle=document.getElementById('sms-notification-toggle');let notifications=!!notificationToggle?.checked;const p=getSmsPlugin();try{if(notifications&&p?.requestNotificationPermission){const result=await p.requestNotificationPermission();if(!result.granted){notifications=false;if(notificationToggle)notificationToggle.checked=false;alert('Notification permission is required for transaction alerts. Tap Allow when Android asks for permission. You can enable notifications again later from this setting.');}}if(p?.setNotificationsEnabled)await p.setNotificationsEnabled({enabled:notifications});localStorage.setItem(key,JSON.stringify({enabled,notifications}));}catch(e){notifications=false;if(notificationToggle)notificationToggle.checked=false;localStorage.setItem(key,JSON.stringify({enabled,notifications:false}));console.warn('Notification permission could not be enabled',e);alert('LedgerFlow could not enable transaction notifications. Please allow notifications for LedgerFlow in Android settings and try again.');}sync();};
- window.showSmsPermissionGuide=async()=>{const message='SMS access was blocked by Android. If you installed LedgerFlow from an APK, Android may mark SMS as a restricted permission. To enable it: 1. Close this message. 2. Long-press the LedgerFlow app icon. 3. Tap App info. 4. Tap the three-dot menu in the top-right corner. 5. Choose Allow restricted settings. 6. Return to LedgerFlow and enable Automatic Transaction Detection again. You may then need to allow SMS permission.';const openSettings=confirm(message+'
-
-Tap OK to open LedgerFlow app settings, or Cancel to stay here.');const p=getSmsPlugin();if(openSettings&&p?.openPermissionSettings)await p.openPermissionSettings();};
- window.toggleSmsDetection=async enabled=>{const p=getSmsPlugin();if(enabled){const ok=confirm('Enable Automatic Transaction Detection? LedgerFlow will process only transaction-related bank and UPI SMS messages and will ask you to review each transaction before adding it.');if(!ok){document.getElementById('sms-detection-toggle').checked=false;sync();return;}try{if(p){const r=await p.requestPermission();if(!r.granted){document.getElementById('sms-detection-toggle').checked=false;sync();await window.showSmsPermissionGuide();return;}await p.setEnabled({enabled:true});}}catch(e){document.getElementById('sms-detection-toggle').checked=false;sync();await window.showSmsPermissionGuide();return;}}else{try{if(p)await p.setEnabled({enabled:false});}catch(e){console.warn(e);}}await saveSmsDetectionSettings();};
- window.addEventListener('load',async()=>{
-   if(!updateNativeSmsUiVisibility()) return;
-   setTimeout(refreshSmsDetectionSettings,1200);
-   try{const p=getSmsPlugin();if(p){const r=await p.getPendingSms();if(r.text){openTransactionImport();selectImportMode('message');showSmsImport();const tx=document.getElementById('import-sms-text');if(tx){tx.value=r.text;if(typeof parseImportSms==='function')parseImportSms();}await p.clearPendingSms();}}}catch(e){}
- });
-})();
         // Close floating navigation surfaces when the user taps outside them.
         document.addEventListener('pointerdown', (event) => {
             const profileMenu = document.getElementById('profile-menu');
