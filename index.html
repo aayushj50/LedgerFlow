@@ -6765,8 +6765,18 @@ async function adoptCloudProfiles(
                 selectAll.checked = visible.length > 0 && visible.every(txId => selected.has(txId));
                 selectAll.indeterminate = !selectAll.checked && visible.some(txId => selected.has(txId));
             }
+            const count = state.selectedTx.length;
             const selectedCount = document.getElementById('selected-count');
-            if (selectedCount) selectedCount.textContent = String(state.selectedTx.length);
+            if (selectedCount) selectedCount.textContent = String(count);
+            const bulkBar = document.getElementById('bulk-actions-bar');
+            if (bulkBar) bulkBar.classList.toggle('hidden', count === 0);
+            const bulkLabel = document.getElementById('bulk-selected-label');
+            if (bulkLabel) bulkLabel.textContent = `${count} selected`;
+            document.querySelectorAll('.lf-tx-row').forEach(row => {
+                const id = row.dataset.txId;
+                row.classList.toggle('bg-amber-50/60', !!id && selected.has(id));
+                row.classList.toggle('dark:bg-amber-950/20', !!id && selected.has(id));
+            });
         }
 
         function toggleSelectAll(checked) {
@@ -9973,7 +9983,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.3';
+        const LEDGERFLOW_APP_VERSION = '2.3.4';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -10026,7 +10036,7 @@ function archiveProfile(
             if (updatesCard) updatesCard.classList.toggle('hidden', !isNative);
         }
 
-        const LEDGERFLOW_UPDATE_CONFIG_URL = new URL('app-update.json', window.location.href).href;
+        const LEDGERFLOW_UPDATE_CONFIG_URL = 'https://ledgerflow-pink.vercel.app/app-update.json';
         const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card#android-app-download-card';
 
         async function openLedgerFlowDownloadPage(update = null) {

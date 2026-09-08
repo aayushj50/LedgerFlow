@@ -1,23 +1,22 @@
 {
-  "version": "2.3.3",
-  "versionCode": 26,
+  "version": "2.3.4",
+  "versionCode": 27,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "sha256": "",
-  "message": "LedgerFlow 2.3.3 brings smoother Android performance, direct in-app updates, improved received-money detection, smarter shared-file imports, and reliable individual transaction selection.",
+  "message": "LedgerFlow 2.3.4 improves update reliability, transaction selection, AI received-money detection, and version consistency.",
   "releaseNotes": {
     "newFeatures": [
-      "In-app updates now download the latest APK directly inside LedgerFlow and automatically open Android's installer."
+      "Improved native update reliability with clearer download and installation handling."
     ],
     "improvements": [
-      "Improved Android WebView responsiveness and reduced unnecessary transaction-table rendering for smoother interaction.",
-      "Shared images and PDFs now open the correct import flow automatically and begin AI extraction immediately.",
-      "AI transaction direction detection now gives stronger priority to explicit received/credited versus paid/debited wording."
+      "Transaction selection now updates the bulk action bar immediately.",
+      "AI import gives stronger priority to explicit received and credited wording in screenshots."
     ],
     "bugFixes": [
-      "Fixed Update Now redirecting to the website instead of starting the in-app APK update flow.",
-      "Fixed individual transaction checkboxes being unreliable in the Android app while Select All worked.",
-      "Fixed received-money images being too easily classified as Payment.",
-      "Fixed shared images and PDFs opening the import screen without immediately preparing the extracted transactions."
+      "Fixed Check for Updates appearing unresponsive.",
+      "Fixed individual transaction selection not showing selected count and bulk actions.",
+      "Fixed version metadata drifting between website, package files and Android update configuration.",
+      "Improved Update Now error reporting and native installer launch handling."
     ]
   }
 }

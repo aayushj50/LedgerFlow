@@ -40,12 +40,15 @@ public class ApkUpdatePlugin extends Plugin {
                 if (!dir.exists() && !dir.mkdirs()) throw new Exception("Cannot create update directory");
                 File apk = new File(dir, "LedgerFlow-update.apk");
                 HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setInstanceFollowRedirects(true);
                 connection.setConnectTimeout(20000);
                 connection.setReadTimeout(60000);
                 connection.setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*");
                 connection.connect();
-                if (connection.getResponseCode() < 200 || connection.getResponseCode() >= 300) throw new Exception("Download failed: HTTP " + connection.getResponseCode());
+                int responseCode = connection.getResponseCode();
+                if (responseCode < 200 || responseCode >= 300) throw new Exception("Download failed: HTTP " + responseCode);
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                call.setKeepAlive(true);
                 try (InputStream input = connection.getInputStream(); FileOutputStream output = new FileOutputStream(apk)) {
                     byte[] buffer = new byte[8192]; int count;
                     while ((count = input.read(buffer)) != -1) { output.write(buffer, 0, count); digest.update(buffer, 0, count); }
