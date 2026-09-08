@@ -1412,7 +1412,7 @@
     }
 
         /* ================================================================
-           LEDGERFLOW 2.3.2 — GLASSMORPHISM + LIQUID GLASS + AMBIENT UI
+           LEDGERFLOW 2.3.3 — GLASSMORPHISM + LIQUID GLASS + AMBIENT UI
            A visual layer only: existing functionality and IDs stay intact.
            ================================================================ */
         :root {
@@ -1627,7 +1627,7 @@
 
 
         /* ================================================================
-           LEDGERFLOW 2.3.2 — UNIFIED LIQUID UI + POPUP SYSTEM
+           LEDGERFLOW 2.3.3 — UNIFIED LIQUID UI + POPUP SYSTEM
            Shared visual contract for website and native Android shell.
            ================================================================ */
         :root {
@@ -6749,12 +6749,24 @@ async function adoptCloudProfiles(
         function toggleTxSelect(id, checked) {
             state.selectedTx = state.selectedTx.filter(x => x !== id);
             if (checked) state.selectedTx.push(id);
-            const preservedScrollX = window.scrollX;
-            const preservedScrollY = window.scrollY;
-            renderApp();
-            requestAnimationFrame(() => {
-                window.scrollTo({ left: preservedScrollX, top: preservedScrollY, behavior: 'auto' });
+
+            // Re-rendering the complete transaction table on every checkbox tap
+            // is expensive in Android WebView and can make individual ticks appear
+            // unresponsive. Keep the tapped control native and update only the
+            // selection affordances that depend on the selection state.
+            const selected = new Set(state.selectedTx);
+            document.querySelectorAll('.row-check').forEach(box => {
+                const boxId = box.dataset.id;
+                if (boxId) box.checked = selected.has(boxId);
             });
+            const selectAll = document.getElementById('select-all-check');
+            if (selectAll) {
+                const visible = state.transactions.filter(tx => matchesCurrentFilters(tx)).map(tx => tx.id);
+                selectAll.checked = visible.length > 0 && visible.every(txId => selected.has(txId));
+                selectAll.indeterminate = !selectAll.checked && visible.some(txId => selected.has(txId));
+            }
+            const selectedCount = document.getElementById('selected-count');
+            if (selectedCount) selectedCount.textContent = String(state.selectedTx.length);
         }
 
         function toggleSelectAll(checked) {
@@ -9961,7 +9973,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.2';
+        const LEDGERFLOW_APP_VERSION = '2.3.3';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -10017,28 +10029,27 @@ function archiveProfile(
         const LEDGERFLOW_UPDATE_CONFIG_URL = new URL('app-update.json', window.location.href).href;
         const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card#android-app-download-card';
 
-        async function openLedgerFlowDownloadPage() {
-            const target = LEDGERFLOW_DOWNLOAD_PAGE_URL;
-
-            // Native update prompts must leave the WebView and open the public
-            // website in Chrome, already pointed at Settings and the download card.
+        async function openLedgerFlowDownloadPage(update = null) {
+            // Native Android builds download the APK in-app and immediately open
+            // Android's package installer. Android itself requires the user to
+            // confirm installation; a third-party app cannot silently install an APK.
             if (isNativeLedgerFlowApp()) {
                 try {
-                    const externalBrowser = window.Capacitor?.Plugins?.ExternalBrowser;
-                    if (externalBrowser?.open) {
-                        await externalBrowser.open({ url: target });
+                    const updater = window.Capacitor?.Plugins?.ApkUpdater;
+                    const apkUrl = String(update?.apkUrl || LEDGERFLOW_UPDATE_CONFIG_URL.replace(/app-update\.json.*$/i, 'LedgerFlow.apk'));
+                    if (updater?.installFromUrl) {
+                        showToast('Downloading the latest LedgerFlow update…');
+                        await updater.installFromUrl({ url: apkUrl, sha256: String(update?.sha256 || '') });
                         return;
                     }
                 } catch (error) {
-                    console.warn('Native external browser launch failed:', error);
+                    console.warn('Native update installation failed:', error);
+                    showModal('error', 'Update Download Failed', error?.message || 'LedgerFlow could not download the update. Please try again.');
+                    return;
                 }
-
-                // Fallback for older APKs that do not yet include ExternalBrowser.
-                const popup = window.open(target, '_system');
-                if (popup) return;
             }
 
-            window.location.assign(target);
+            window.location.assign(LEDGERFLOW_DOWNLOAD_PAGE_URL);
         }
 
         function showLedgerFlowUpdateNotice(update, installedVersion) {
@@ -10054,7 +10065,7 @@ function archiveProfile(
                 `LedgerFlow ${latestVersion} is available`,
                 update?.message || `You are using version ${installedVersion}. Update now for the latest features, improvements, stability fixes, and bug fixes.`,
                 'Update Now',
-                openLedgerFlowDownloadPage
+                () => openLedgerFlowDownloadPage(update)
             );
         }
 
@@ -10657,7 +10668,7 @@ function archiveProfile(
             }catch(e){console.error(e);const fallback=parseMessageText(text,'SMS / Shared Message');if(fallback){importDraft=[fallback];setImportStatus('Transaction detected locally. Review before importing.','success');renderImportPreview();}else setImportStatus(e.message||'AI analysis failed.','error');}
         }
         async function handleImportSharedPdf(payload){
-            try{if(!payload?.base64)throw new Error('The shared PDF could not be transferred.');const binary=atob(payload.base64);const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);const file=new File([bytes],payload.name||'shared-statement.pdf',{type:'application/pdf'});openTransactionImport();await handleImportPdf(file);
+            try{if(!payload?.base64)throw new Error('The shared PDF could not be transferred.');const binary=atob(payload.base64);const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);const file=new File([bytes],payload.name||'shared-statement.pdf',{type:'application/pdf'});openTransactionImport();selectImportMode('pdf');setImportStatus('Reading the shared PDF…');await handleImportPdf(file);
             }catch(e){setImportStatus(e.message||'Unable to open the shared PDF.','error');}}
         function parseImportSms(){ const text=document.getElementById('import-sms-text')?.value||''; const tx=parseMessageText(text,'SMS / Shared Message'); if(!tx){setImportStatus('No transaction amount could be detected in that message.','error');return;} importDraft=[tx]; setImportStatus('Transaction detected. Review it before importing.','success'); renderImportPreview(); }
 
@@ -10807,7 +10818,20 @@ function archiveProfile(
             const detail=event.detail||{}; openTransactionImport();
             if(detail.text){ showSmsImport(); const area=document.getElementById('import-sms-text'); if(area){area.value=detail.text; parseImportSms();} } else if(detail.pdfBase64){ handleImportSharedPdf({base64:detail.pdfBase64,name:detail.name}); } else if(detail.imageBase64){ handleImportSharedImage(detail); }
         });
-        async function handleImportSharedImage(payload){try{const mime=payload.mimeType||'image/jpeg';const dataUrl=`data:${mime};base64,${payload.imageBase64}`;const tx=await aiInterpretImport({imageDataUrl:dataUrl,fileName:payload.name||'shared-receipt',kind:'shared receipt'});if(!tx.length)throw new Error('No transaction could be extracted from the shared image.');importDraft=normalizeImportedTransactions(tx,'Shared Receipt');renderImportPreview();setImportStatus(`${importDraft.length} transaction(s) extracted from shared receipt. Review before importing.`,'success');}catch(e){setImportStatus(e.message||'Unable to read shared image.','error');}}
+        async function handleImportSharedImage(payload){
+            openTransactionImport();
+            selectImportMode('image');
+            setImportStatus('Reading the shared image with AI…');
+            try{
+                const mime=payload.mimeType||'image/jpeg';
+                const dataUrl=`data:${mime};base64,${payload.imageBase64}`;
+                const tx=await aiInterpretImport({imageDataUrl:dataUrl,fileName:payload.name||'shared-receipt',kind:'shared receipt'});
+                if(!tx.length)throw new Error('No transaction could be extracted from the shared image.');
+                importDraft=normalizeImportedTransactions(tx,'Shared Receipt');
+                renderImportPreview();
+                setImportStatus(`${importDraft.length} transaction(s) extracted and ready to import from the shared image.`,'success');
+            }catch(e){setImportStatus(e.message||'Unable to read shared image.','error');}
+        }
         (function consumePendingSharedText(){
             try{ const text=localStorage.getItem('ledgerflow_pending_share_text'); if(text){localStorage.removeItem('ledgerflow_pending_share_text'); setTimeout(()=>window.dispatchEvent(new CustomEvent('ledgerflow-share',{detail:{text}})),600);} }catch(e){}
         })();

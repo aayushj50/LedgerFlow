@@ -69,7 +69,10 @@ public class MainActivity extends BridgeActivity {
         startupOverlay = findViewById(R.id.native_startup_overlay);
 
         if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().setBackgroundColor(STARTUP_COLOR);
+            WebView webView = getBridge().getWebView();
+            webView.setBackgroundColor(STARTUP_COLOR);
+            webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            webView.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
         }
 
         final Window window = getWindow();

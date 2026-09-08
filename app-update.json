@@ -1,22 +1,23 @@
 {
-  "version": "2.3.2",
-  "versionCode": 25,
+  "version": "2.3.3",
+  "versionCode": 26,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "sha256": "",
-  "message": "LedgerFlow 2.3.2 improves Android tab navigation and makes long release notes easy to read and close.",
+  "message": "LedgerFlow 2.3.3 brings smoother Android performance, direct in-app updates, improved received-money detection, smarter shared-file imports, and reliable individual transaction selection.",
   "releaseNotes": {
     "newFeatures": [
-      "Interactive swipe navigation now works inside the Android app, with the active tab following your finger."
+      "In-app updates now download the latest APK directly inside LedgerFlow and automatically open Android's installer."
     ],
     "improvements": [
-      "Long update and release notes now scroll inside the popup while the action buttons remain reachable.",
-      "Improved touch handling so vertical scrolling and horizontal tab navigation work together more reliably on Android.",
-      "Kept website and Android navigation behavior consistent on mobile devices."
+      "Improved Android WebView responsiveness and reduced unnecessary transaction-table rendering for smoother interaction.",
+      "Shared images and PDFs now open the correct import flow automatically and begin AI extraction immediately.",
+      "AI transaction direction detection now gives stronger priority to explicit received/credited versus paid/debited wording."
     ],
     "bugFixes": [
-      "Fixed mobile tab swiping being unavailable in the Android WebView.",
-      "Fixed large release-note popups trapping content off-screen and making the dialog difficult to close.",
-      "Avoided cancelling Android WebView touch events that could interfere with normal scrolling."
+      "Fixed Update Now redirecting to the website instead of starting the in-app APK update flow.",
+      "Fixed individual transaction checkboxes being unreliable in the Android app while Select All worked.",
+      "Fixed received-money images being too easily classified as Payment.",
+      "Fixed shared images and PDFs opening the import screen without immediately preparing the extracted transactions."
     ]
   }
 }
