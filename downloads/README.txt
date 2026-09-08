@@ -1,0 +1,1 @@
+Place the signed production LedgerFlow.apk in the website root as LedgerFlow.apk before deployment. The Download Android App button and app-update.json use /LedgerFlow.apk so desktop and mobile browsers download the same public file.

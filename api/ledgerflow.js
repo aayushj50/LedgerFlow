@@ -1168,7 +1168,10 @@ async function readProfile(
       'profileColor',
       'archived',
       'archivedAt',
-      'updatedAt'
+      'updatedAt',
+      'importHistory',
+      'categoryLearning',
+      'ledgerFlowSettings'
     ]);
 
   for (
@@ -1190,8 +1193,16 @@ async function readProfile(
       continue;
     }
 
-    settings[key] =
-      row[2] ?? '';
+    const rawValue = row[2] ?? '';
+    if (key === 'importHistory' || key === 'categoryLearning' || key === 'ledgerFlowSettings') {
+      try {
+        settings[key] = rawValue === '' ? (key === 'importHistory' ? [] : {}) : JSON.parse(String(rawValue));
+      } catch (_) {
+        settings[key] = key === 'importHistory' ? [] : {};
+      }
+    } else {
+      settings[key] = rawValue;
+    }
   }
 
   return {
@@ -1350,6 +1361,18 @@ async function upsertProfileSettings(
     [
       'reconcileEnabled',
       reconcileEnabled
+    ],
+    [
+      'importHistory',
+      JSON.stringify(Array.isArray(incoming.importHistory) ? incoming.importHistory : [])
+    ],
+    [
+      'categoryLearning',
+      JSON.stringify(incoming.categoryLearning && typeof incoming.categoryLearning === 'object' ? incoming.categoryLearning : {})
+    ],
+    [
+      'ledgerFlowSettings',
+      JSON.stringify(incoming.ledgerFlowSettings && typeof incoming.ledgerFlowSettings === 'object' ? incoming.ledgerFlowSettings : {})
     ]
   ];
 

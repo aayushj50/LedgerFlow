@@ -3,6 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('lf_theme');
+          var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+          document.documentElement.style.backgroundColor = dark ? '#0b1220' : '#eef7f5';
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (_) {}
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes">
     <title>LedgerFlow - Personal Accounting</title>
     <link rel="icon" type="image/png" href="./icon-192.png">
@@ -18,6 +29,11 @@
         const state = params.get('state');
         if (!code || !state) return;
 
+        const showError = () => {
+          document.documentElement.innerHTML = `<body style="margin:0;background:#242835;color:#fff;font-family:system-ui;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center">Google sign-in could not be completed. Return to LedgerFlow and try again.
+</body>`;
+        };
+
         try {
           const response = await fetch('/api/ledgerflow?action=mobile-oauth-complete', {
             method: 'POST',
@@ -30,9 +46,9 @@
             window.location.replace(payload.callbackUrl);
             return;
           }
-          document.documentElement.innerHTML = '<body style="margin:0;background:#242835;color:#fff;font-family:system-ui;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center">Google sign-in could not be completed. Return to LedgerFlow and try again.</body>';
+          showError();
         } catch (_) {
-          document.documentElement.innerHTML = '<body style="margin:0;background:#242835;color:#fff;font-family:system-ui;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center">Google sign-in could not be completed. Return to LedgerFlow and try again.</body>';
+          showError();
         }
       })();
     </script>
@@ -106,24 +122,26 @@
 
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            transition: background-color 0.3s ease, color 0.3s ease;
+            transition: background-color 0.18s ease, color 0.18s ease;
         }
 
-        /* Android uses a native startup overlay. The website must never show a
-           startup screen, and the WebView must not introduce a second splash that
-           can briefly lose the logo during the native-to-web hand-off. */
+        /* Keep the native and web startup surfaces visually continuous. */
+        html { background: #eef7f5; color-scheme: light; }
+        html.dark { background: #0b1220; color-scheme: dark; }
+        html.lf-native-app { background: #0b1220; }
         #startup-splash {
             position: fixed;
             inset: 0;
             z-index: 2147483647;
-            display: none !important;
+            display: none;
             align-items: center;
             justify-content: center;
             background: #059669;
             opacity: 1;
             visibility: visible;
-            pointer-events: none;
+            transition: opacity 120ms ease, visibility 120ms ease;
         }
+        html.lf-native-app #startup-splash { display: flex; }
         #startup-splash.lf-hidden {
             opacity: 0;
             visibility: hidden;
@@ -806,24 +824,25 @@
         animation: none !important;
         clip-path: inset(0);
     }
-    #tx-tbody tr.lf-row > td:first-child {
-        position: relative;
+    /* Keep transaction-row hover completely clean: no vertical accent bars or cell separators. */
+    #tx-tbody tr.lf-row > td:first-child { position: relative; }
+    #tx-tbody tr.lf-row > td:first-child::before { content: none !important; display: none !important; }
+
+    /* Clear desktop hover state: highlight the entire transaction being inspected. */
+    @media (hover: hover) and (pointer: fine) {
+        #tx-tbody tr.lf-tx-row {
+            transition: background-color .16s ease, box-shadow .16s ease, transform .16s ease;
+        }
+        #tx-tbody tr.lf-tx-row:hover > td {
+            background-color: rgba(5, 150, 105, .075) !important;
+        }
+        .dark #tx-tbody tr.lf-tx-row:hover > td {
+            background-color: rgba(16, 185, 129, .13) !important;
+        }
+        #tx-tbody tr.lf-tx-row:hover {
+            box-shadow: inset 0 1px 0 rgba(5, 150, 105, .22), inset 0 -1px 0 rgba(5, 150, 105, .22);
+        }
     }
-    #tx-tbody tr.lf-row > td:first-child::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 10px;
-        bottom: 10px;
-        width: 3px;
-        border-radius: 3px;
-        background: linear-gradient(180deg, #10b981, #34d399);
-        opacity: 0;
-        transform: scaleY(0.3);
-        transform-origin: center;
-        transition: opacity 0.22s var(--ease-spring), transform 0.22s var(--ease-spring);
-    }
-    #tx-tbody tr.lf-row:hover > td:first-child::before { opacity: 1; transform: scaleY(1); }
 
     /* Nav tabs: the active underline draws itself in from the left with a spring. */
     #tab-dashboard, #tab-reports, #tab-settings { position: relative; }
@@ -1392,8 +1411,723 @@
         }
     }
 
-    </style>
-<script>(function(){try{var c=window.Capacitor;if(c&&((typeof c.isNativePlatform==='function'&&c.isNativePlatform())||c.platform==='android'||c.platform==='ios'))){document.documentElement.classList.add('lf-native-app');}}catch(e){}})();</script>
+        /* ================================================================
+           LEDGERFLOW 2.3.0 — GLASSMORPHISM + LIQUID GLASS + AMBIENT UI
+           A visual layer only: existing functionality and IDs stay intact.
+           ================================================================ */
+        :root {
+            --lf-glass-bg: rgba(255, 255, 255, 0.66);
+            --lf-glass-strong: rgba(255, 255, 255, 0.80);
+            --lf-glass-border: rgba(255, 255, 255, 0.72);
+            --lf-glass-shadow: 0 18px 50px rgba(15, 23, 42, 0.10), 0 2px 8px rgba(15, 23, 42, 0.04);
+            --lf-liquid-green: rgba(5, 150, 105, 0.20);
+            --lf-liquid-cyan: rgba(34, 211, 238, 0.13);
+            --lf-liquid-violet: rgba(139, 92, 246, 0.11);
+            --lf-surface-radius: 22px;
+        }
+
+        html:not(.dark) { background: #eef7f5; }
+        html.dark {
+            --lf-glass-bg: rgba(15, 23, 42, 0.62);
+            --lf-glass-strong: rgba(15, 23, 42, 0.78);
+            --lf-glass-border: rgba(148, 163, 184, 0.16);
+            --lf-glass-shadow: 0 22px 65px rgba(0, 0, 0, 0.28), 0 2px 10px rgba(0, 0, 0, 0.16);
+            --lf-liquid-green: rgba(16, 185, 129, 0.18);
+            --lf-liquid-cyan: rgba(6, 182, 212, 0.11);
+            --lf-liquid-violet: rgba(139, 92, 246, 0.14);
+            background: #0b1220;
+        }
+
+        body {
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at 8% 10%, var(--lf-liquid-green) 0, transparent 31rem),
+                radial-gradient(circle at 93% 16%, var(--lf-liquid-cyan) 0, transparent 28rem),
+                radial-gradient(circle at 58% 96%, var(--lf-liquid-violet) 0, transparent 34rem),
+                linear-gradient(135deg, rgba(248,250,252,.94), rgba(236,253,245,.86) 48%, rgba(239,246,255,.92)) !important;
+            background-attachment: fixed !important;
+        }
+        .dark body {
+            background:
+                radial-gradient(circle at 8% 10%, var(--lf-liquid-green) 0, transparent 31rem),
+                radial-gradient(circle at 93% 16%, var(--lf-liquid-cyan) 0, transparent 28rem),
+                radial-gradient(circle at 58% 96%, var(--lf-liquid-violet) 0, transparent 34rem),
+                linear-gradient(135deg, #0b1220, #101827 48%, #0c1725) !important;
+        }
+
+        /* Floating ambient highlights that make surfaces feel layered, not flat. */
+        body::before,
+        body::after {
+            content: "";
+            position: fixed;
+            width: 34vmax;
+            height: 34vmax;
+            max-width: 720px;
+            max-height: 720px;
+            border-radius: 999px;
+            pointer-events: none;
+            filter: blur(52px);
+            opacity: .38;
+            z-index: -1;
+            animation: lfAmbientDrift 20s ease-in-out infinite alternate;
+        }
+        body::before { top: -14vmax; left: -12vmax; background: rgba(5,150,105,.30); }
+        body::after { right: -16vmax; bottom: -18vmax; background: rgba(59,130,246,.22); animation-delay: -7s; }
+        @keyframes lfAmbientDrift {
+            from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+            to { transform: translate3d(3%, 2%, 0) scale(1.08); }
+        }
+
+        /* Shared glass surfaces. These intentionally override legacy opaque cards. */
+        header,
+        .lf-pill,
+        .lf-tbl,
+        #profile-menu,
+        #profile-manager-content,
+        #custom-modal > div,
+        #auth-gate > div,
+        div.rounded-3xl.border,
+        div.rounded-2xl.border,
+        div.rounded-xl.border,
+        section.rounded-2xl,
+        section.rounded-xl {
+            background-color: var(--lf-glass-bg) !important;
+            border-color: var(--lf-glass-border) !important;
+            box-shadow: var(--lf-glass-shadow) !important;
+            -webkit-backdrop-filter: blur(22px) saturate(150%);
+            backdrop-filter: blur(22px) saturate(150%);
+        }
+
+        /* Stronger glass for navigation and dialogs. */
+        header,
+        #profile-menu,
+        #custom-modal > div,
+        #auth-gate > div {
+            background:
+                linear-gradient(135deg, rgba(255,255,255,.84), rgba(255,255,255,.54)) !important;
+        }
+        .dark header,
+        .dark #profile-menu,
+        .dark #custom-modal > div,
+        .dark #auth-gate > div {
+            background:
+                linear-gradient(135deg, rgba(30,41,59,.88), rgba(15,23,42,.58)) !important;
+        }
+
+        /* Liquid edge highlight for major cards. */
+        div.rounded-2xl.border,
+        div.rounded-xl.border,
+        .lf-tbl {
+            position: relative;
+            isolation: isolate;
+        }
+        div.rounded-2xl.border::before,
+        div.rounded-xl.border::before,
+        .lf-tbl::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            padding: 1px;
+            background: linear-gradient(135deg, rgba(255,255,255,.82), rgba(255,255,255,.08) 45%, rgba(5,150,105,.22));
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+            z-index: -1;
+        }
+        .dark div.rounded-2xl.border::before,
+        .dark div.rounded-xl.border::before,
+        .dark .lf-tbl::before {
+            background: linear-gradient(135deg, rgba(255,255,255,.18), rgba(255,255,255,.02) 48%, rgba(52,211,153,.20));
+        }
+
+        /* Inputs become subtle frosted controls without reducing contrast. */
+        input:not([type="checkbox"]):not([type="radio"]),
+        textarea,
+        select {
+            background-color: rgba(255,255,255,.54) !important;
+            border-color: rgba(148,163,184,.34) !important;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 4px 14px rgba(15,23,42,.035);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+        }
+        .dark input:not([type="checkbox"]):not([type="radio"]),
+        .dark textarea,
+        .dark select {
+            background-color: rgba(30,41,59,.56) !important;
+            border-color: rgba(148,163,184,.22) !important;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 5px 16px rgba(0,0,0,.12);
+        }
+        input:focus, textarea:focus, select:focus {
+            box-shadow: 0 0 0 4px rgba(5,150,105,.11), 0 8px 22px rgba(5,150,105,.08) !important;
+        }
+
+        /* Adaptive interaction: cards gain depth only on precise-pointer devices. */
+        @media (hover: hover) and (pointer: fine) {
+            div.rounded-2xl.border,
+            div.rounded-xl.border,
+            .lf-pill {
+                transition: transform .24s cubic-bezier(.2,.8,.2,1), box-shadow .24s ease, border-color .24s ease, background-color .24s ease;
+            }
+            div.rounded-2xl.border:hover,
+            div.rounded-xl.border:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 24px 60px rgba(15,23,42,.14), 0 4px 14px rgba(15,23,42,.06) !important;
+                border-color: rgba(5,150,105,.24) !important;
+            }
+        }
+
+        /* Touch-first adaptation: larger tap surfaces and less visual density. */
+        @media (pointer: coarse) {
+            button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+            .lf-pill { min-height: 42px; }
+        }
+
+        /* Small-screen adaptive glass: reduce blur cost and tighten geometry. */
+        @media (max-width: 767px) {
+            :root { --lf-surface-radius: 18px; }
+            body::before, body::after { filter: blur(38px); opacity: .28; }
+            header,
+            .lf-pill,
+            .lf-tbl,
+            #profile-menu,
+            #profile-manager-content,
+            #custom-modal > div,
+            div.rounded-2xl.border,
+            div.rounded-xl.border {
+                -webkit-backdrop-filter: blur(14px) saturate(135%);
+                backdrop-filter: blur(14px) saturate(135%);
+            }
+            div.rounded-2xl.border,
+            div.rounded-xl.border { border-radius: var(--lf-surface-radius) !important; }
+        }
+
+        /* Keep the native Android shell polished and continuous with the app UI. */
+        html.lf-native-app body {
+            overscroll-behavior-y: none;
+        }
+        html.lf-native-app header {
+            padding-top: max(0px, env(safe-area-inset-top));
+        }
+
+        /* Accessibility and battery-friendly fallback. */
+        @media (prefers-reduced-motion: reduce) {
+            body::before, body::after { animation: none !important; }
+            *, *::before, *::after { scroll-behavior: auto !important; }
+        }
+        @media (prefers-contrast: more) {
+            :root { --lf-glass-bg: rgba(255,255,255,.94); --lf-glass-border: rgba(100,116,139,.58); }
+            .dark { --lf-glass-bg: rgba(15,23,42,.94); --lf-glass-border: rgba(148,163,184,.42); }
+            div.rounded-2xl.border::before,
+            div.rounded-xl.border::before,
+            .lf-tbl::before { display: none; }
+        }
+
+
+
+        /* ================================================================
+           LEDGERFLOW 2.3.0 — UNIFIED LIQUID UI + POPUP SYSTEM
+           Shared visual contract for website and native Android shell.
+           ================================================================ */
+        :root {
+            --lf-popup-blur: 18px;
+            --lf-popup-dim: rgba(2, 6, 23, .62);
+            --lf-popup-border: rgba(255,255,255,.56);
+            --lf-popup-surface: rgba(255,255,255,.82);
+            --lf-card-depth: 0 14px 28px rgba(15,23,42,.12), 0 30px 60px rgba(15,23,42,.08), inset 0 1px 0 rgba(255,255,255,.72), inset 0 -2px 5px rgba(15,23,42,.06);
+        }
+        html.dark {
+            --lf-popup-dim: rgba(2, 6, 23, .68);
+            --lf-popup-border: rgba(148,163,184,.18);
+            --lf-popup-surface: rgba(15,23,42,.84);
+            --lf-card-depth: 0 16px 34px rgba(0,0,0,.30), 0 34px 72px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.08), inset 0 -2px 6px rgba(0,0,0,.18);
+        }
+
+        /* One consistent blur/dimming level for every modal and detail sheet. */
+        #custom-modal,
+        #export-modal,
+        #transaction-import-modal,
+        #import-history-modal,
+        #mobile-tx-details-modal {
+            background: var(--lf-popup-dim) !important;
+            -webkit-backdrop-filter: blur(var(--lf-popup-blur)) saturate(145%) !important;
+            backdrop-filter: blur(var(--lf-popup-blur)) saturate(145%) !important;
+        }
+        #custom-modal > div,
+        #export-modal > div,
+        #transaction-import-panel,
+        #import-history-modal section,
+        .lf-mobile-detail-sheet {
+            background: var(--lf-popup-surface) !important;
+            border-color: var(--lf-popup-border) !important;
+            -webkit-backdrop-filter: blur(26px) saturate(155%) !important;
+            backdrop-filter: blur(26px) saturate(155%) !important;
+            box-shadow: 0 28px 90px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.18) !important;
+        }
+
+        /* Every dashboard metric gets the same physical 3D construction. */
+        #received-card, #payments-card, #balance-card {
+            overflow: hidden !important;
+            perspective: 1000px;
+            box-shadow: var(--lf-card-depth) !important;
+            background-image: linear-gradient(145deg, rgba(255,255,255,.20), rgba(255,255,255,.025) 48%, rgba(15,23,42,.035)) !important;
+        }
+        .dark #received-card, .dark #payments-card, .dark #balance-card {
+            background-image: linear-gradient(145deg, rgba(255,255,255,.07), rgba(255,255,255,.018) 48%, rgba(0,0,0,.12)) !important;
+        }
+        #received-card::before, #payments-card::before, #balance-card::before {
+            z-index: 1 !important;
+            inset: 1px !important;
+            border: 1px solid rgba(255,255,255,.20);
+            background: linear-gradient(145deg, rgba(255,255,255,.26), transparent 42%, rgba(15,23,42,.05)) !important;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.30), inset 0 -2px 5px rgba(15,23,42,.05) !important;
+        }
+        .dark #received-card::before, .dark #payments-card::before, .dark #balance-card::before {
+            border-color: rgba(255,255,255,.07);
+            background: linear-gradient(145deg, rgba(255,255,255,.09), transparent 45%, rgba(0,0,0,.14)) !important;
+        }
+        #received-card > *, #payments-card > *, #balance-card > * { z-index: 3 !important; }
+        #received-card .lf-chip, #payments-card .lf-chip, #balance-card .lf-chip,
+        #balance-card [class*="rounded"] {
+            transform: translateZ(48px);
+            box-shadow: 0 10px 20px rgba(15,23,42,.14), inset 0 1px 0 rgba(255,255,255,.32);
+        }
+        @media (hover: hover) and (pointer: fine) {
+            #received-card:hover, #payments-card:hover, #balance-card:hover {
+                transform: translateY(-5px) rotateX(1.2deg) !important;
+                box-shadow: 0 22px 42px rgba(15,23,42,.16), 0 42px 82px rgba(15,23,42,.10), inset 0 1px 0 rgba(255,255,255,.7), inset 0 -3px 7px rgba(15,23,42,.07) !important;
+            }
+            .dark #received-card:hover, .dark #payments-card:hover, .dark #balance-card:hover {
+                box-shadow: 0 24px 50px rgba(0,0,0,.34), 0 44px 90px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.10) !important;
+            }
+        }
+        @media (hover:none), (pointer:coarse) {
+            #received-card, #payments-card, #balance-card {
+                box-shadow: var(--lf-card-depth) !important;
+                transform: translateZ(0) !important;
+            }
+        }
+
+        /* Keep adaptive ambient depth visible in both themes without reducing readability. */
+        .lf-card, .lf-tbl, header, #profile-manager-content {
+            -webkit-backdrop-filter: blur(22px) saturate(145%);
+            backdrop-filter: blur(22px) saturate(145%);
+        }
+        /* Mobile controls stay fully readable; the menu uses an opaque liquid surface instead of low-contrast transparency. */
+        #mobile-menu { z-index: 90; }
+        #mobile-menu > div {
+            background: rgba(255,255,255,.98) !important;
+            border-color: rgba(203,213,225,.96) !important;
+            box-shadow: 0 22px 60px rgba(15,23,42,.22) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+            backdrop-filter: blur(20px) saturate(140%) !important;
+        }
+        .dark #mobile-menu > div {
+            background: rgba(15,23,42,.985) !important;
+            border-color: rgba(71,85,105,.96) !important;
+            box-shadow: 0 24px 70px rgba(0,0,0,.45) !important;
+        }
+        #mobile-menu button, #mobile-menu span { text-shadow: none; }
+        #mobile-profile-menu {
+            background: rgba(255,255,255,.985) !important;
+            color: #0f172a;
+            -webkit-backdrop-filter: blur(24px) saturate(150%);
+            backdrop-filter: blur(24px) saturate(150%);
+        }
+        .dark #mobile-profile-menu { background: rgba(15,23,42,.99) !important; color: #f8fafc; }
+
+        @media (max-width: 767px) {
+            :root { --lf-popup-blur: 15px; }
+            #custom-modal, #export-modal, #transaction-import-modal, #import-history-modal, #mobile-tx-details-modal {
+                -webkit-backdrop-filter: blur(var(--lf-popup-blur)) saturate(135%) !important;
+                backdrop-filter: blur(var(--lf-popup-blur)) saturate(135%) !important;
+            }
+        }
+
+    
+    /* ── Final layout polish: compact, even mobile spacing and clean table hover ── */
+    @media (max-width: 639px) {
+        #mobile-menu { padding: 0 0.5rem 0.65rem !important; }
+        #mobile-menu > div { border-radius: 18px !important; }
+        #mobile-menu .p-1\.5 { padding: 0.45rem !important; }
+        #mobile-profile-direct-section {
+            padding: 0.55rem 0.6rem 0.6rem !important;
+            margin: 0 !important;
+        }
+        #mobile-profile-direct-section > div:first-child {
+            padding-bottom: 0.4rem !important;
+            line-height: 1 !important;
+        }
+        #mobile-profile-direct-list { gap: 0.25rem !important; }
+        #mobile-menu button { min-height: 42px !important; }
+    }
+
+    /* A hovered transaction is one continuous surface, never a set of visibly split columns. */
+    table.lf-tbl { border-collapse: collapse !important; border-spacing: 0 !important; }
+    #tx-tbody tr.lf-tx-row:hover,
+    #tx-tbody tr.lf-tx-row:hover > td {
+        box-shadow: none !important;
+        border-left-color: transparent !important;
+        border-right-color: transparent !important;
+        background-image: none !important;
+    }
+    #tx-tbody tr.lf-tx-row:hover > td {
+        background-color: inherit !important;
+        border-left-width: 0 !important;
+        border-right-width: 0 !important;
+    }
+    #tx-tbody tr.lf-tx-row > td {
+        border-left: 0 !important;
+        border-right: 0 !important;
+    }
+
+    /* Final desktop transaction hover fix: render the hover color on the row only.
+       Cells remain transparent and borderless so no vertical column partitions can appear. */
+    @media (min-width: 640px) {
+        #tx-tbody tr.lf-tx-row,
+        #tx-tbody tr.lf-tx-row:hover {
+            background-clip: padding-box !important;
+        }
+        #tx-tbody tr.lf-tx-row > td,
+        #tx-tbody tr.lf-tx-row:hover > td {
+            background: transparent !important;
+            background-color: transparent !important;
+            background-image: none !important;
+            border: 0 !important;
+            border-left: 0 !important;
+            border-right: 0 !important;
+            outline: 0 !important;
+            box-shadow: none !important;
+        }
+        #tx-tbody tr.lf-tx-row > td::before,
+        #tx-tbody tr.lf-tx-row > td::after {
+            display: none !important;
+            content: none !important;
+        }
+        #tx-tbody tr.lf-tx-row {
+            border-bottom: 1px solid rgb(241 245 249 / 1) !important;
+        }
+        .dark #tx-tbody tr.lf-tx-row {
+            border-bottom-color: rgb(51 65 85 / 1) !important;
+        }
+    }
+
+    /* Mobile menu layout: cloud status first, then the direct profile switcher,
+       then profile management and appearance controls. Keep the existing UI skin. */
+    @media (max-width: 639px) {
+        #mobile-menu {
+            padding: 0.35rem 0.55rem 0.55rem !important;
+        }
+        #mobile-menu > div {
+            border-radius: 1.35rem !important;
+            overflow: hidden !important;
+        }
+        #mobile-menu .p-1\.5 {
+            padding: 0.45rem !important;
+        }
+        #mobile-profile-direct-section {
+            margin-top: 0.1rem !important;
+            padding: 0.55rem 0.4rem 0.4rem !important;
+        }
+        #mobile-profile-direct-list {
+            gap: 0.2rem !important;
+        }
+        #mobile-profile-direct-list > button {
+            min-height: 44px !important;
+            padding: 0.5rem 0.65rem !important;
+            border-radius: 0.9rem !important;
+        }
+        #mobile-menu > div > .border-t {
+            padding: 0.45rem !important;
+        }
+    }
+
+</style>
+<script>(function(){try{var c=window.Capacitor;if(c&&((typeof c.isNativePlatform==='function'&&c.isNativePlatform())||c.platform==='android'||c.platform==='ios')){document.documentElement.classList.add('lf-native-app');}}catch(e){}})();</script>
+
+<style id="lf-v2333-final-fixes">
+/* Desktop profile dropdown: use a stable grid so every profile name starts on the same vertical line. */
+@media (min-width: 640px) {
+    #profile-menu-list > button {
+        display: grid !important;
+        grid-template-columns: 1.5rem minmax(0, 1fr) max-content 0.55rem !important;
+        align-items: center !important;
+        column-gap: 0.55rem !important;
+        width: 100% !important;
+        min-height: 2.5rem !important;
+        padding: 0.5rem 0.65rem !important;
+    }
+    #profile-menu-list > button > span:nth-child(2) {
+        min-width: 0 !important;
+        text-align: left !important;
+        justify-self: stretch !important;
+    }
+    #profile-menu-list > button > span:nth-child(3) {
+        justify-self: end !important;
+        text-align: right !important;
+    }
+    #profile-menu-list > button > span:nth-child(4) {
+        width: 0.55rem !important;
+        text-align: center !important;
+        justify-self: center !important;
+    }
+}
+
+/* Phone menu: retain the current design while reducing vertical density. */
+@media (max-width: 639px) {
+    #mobile-menu { padding: 0.25rem 0.4rem 0.4rem !important; }
+    #mobile-menu > div { border-radius: 1.15rem !important; }
+    #mobile-menu .p-1\\.5 { padding: 0.3rem !important; }
+    #mobile-menu .p-1\\.5 > button,
+    #mobile-menu > div > .border-t > button {
+        min-height: 2.2rem !important;
+        padding-top: 0.45rem !important;
+        padding-bottom: 0.45rem !important;
+    }
+    #mobile-profile-direct-section {
+        margin-top: 0 !important;
+        padding: 0.45rem 0.35rem 0.35rem !important;
+    }
+    #mobile-profile-direct-section > div:first-child {
+        padding: 0 0.25rem 0.25rem !important;
+        font-size: 0.62rem !important;
+        line-height: 1 !important;
+    }
+    #mobile-profile-direct-list { gap: 0.12rem !important; }
+    #mobile-profile-direct-list > button {
+        min-height: 2.2rem !important;
+        padding: 0.4rem 0.55rem !important;
+        border-radius: 0.7rem !important;
+    }
+    #mobile-profile-direct-list > button > span:first-child {
+        width: 1.45rem !important;
+        height: 1.45rem !important;
+    }
+    #mobile-profile-direct-section > button {
+        margin-top: 0.2rem !important;
+        min-height: 2.2rem !important;
+        padding: 0.4rem 0.55rem !important;
+        border-radius: 0.7rem !important;
+    }
+    #mobile-menu > div > .border-t { padding: 0.3rem !important; }
+}
+
+/* Desktop transaction hover: one continuous row surface with no cell seams. */
+@media (hover: hover) and (pointer: fine) and (min-width: 640px) {
+    #tx-tbody tr.lf-tx-row,
+    #tx-tbody tr.lf-tx-row:hover {
+        background-image: none !important;
+        background-clip: border-box !important;
+        box-shadow: none !important;
+        isolation: auto !important;
+    }
+    #tx-tbody tr.lf-tx-row:hover {
+        background-color: rgb(236 253 245) !important;
+    }
+    .dark #tx-tbody tr.lf-tx-row:hover {
+        background-color: rgba(6, 78, 59, 0.55) !important;
+    }
+    #tx-tbody tr.lf-tx-row > td,
+    #tx-tbody tr.lf-tx-row:hover > td {
+        position: static !important;
+        z-index: auto !important;
+        background: transparent !important;
+        background-color: transparent !important;
+        background-image: none !important;
+        border: none !important;
+        border-left: none !important;
+        border-right: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+    #tx-tbody tr.lf-tx-row > td::before,
+    #tx-tbody tr.lf-tx-row > td::after {
+        content: none !important;
+        display: none !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+    #tx-tbody tr.lf-tx-row {
+        border-bottom: 1px solid rgb(241 245 249) !important;
+    }
+    .dark #tx-tbody tr.lf-tx-row {
+        border-bottom-color: rgb(51 65 85) !important;
+    }
+}
+</style>
+
+
+<style id="lf-v234-final-layout-fixes">
+/* Desktop profile switcher: vertically center every item and keep the amount truly right-aligned. */
+@media (min-width: 640px) {
+    #profile-menu-list > button {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        min-height: 2.65rem !important;
+        padding: 0.5rem 0.7rem !important;
+        box-sizing: border-box !important;
+    }
+
+    #profile-menu-list > button > span {
+        align-self: center !important;
+        line-height: 1.2 !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+    }
+
+    #profile-menu-list > button > span:nth-child(1) {
+        flex: 0 0 1.5rem !important;
+    }
+
+    #profile-menu-list > button > span:nth-child(2) {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        text-align: left !important;
+    }
+
+    #profile-menu-list > button > span:nth-child(3) {
+        flex: 0 0 auto !important;
+        margin-left: auto !important;
+        text-align: right !important;
+    }
+
+    #profile-menu-list > button > span:nth-child(4) {
+        flex: 0 0 0.55rem !important;
+        margin-left: 0.45rem !important;
+        text-align: center !important;
+    }
+}
+
+/* Transaction rows intentionally have no hover highlight or hover decoration. */
+@media (hover: hover) and (pointer: fine) {
+    #tx-tbody tr.lf-row:hover,
+    #tx-tbody tr.lf-tx-row:hover {
+        background: transparent !important;
+        box-shadow: none !important;
+        transform: none !important;
+        filter: none !important;
+    }
+
+    #tx-tbody tr.lf-row:hover > td,
+    #tx-tbody tr.lf-tx-row:hover > td {
+        background: transparent !important;
+        box-shadow: none !important;
+        border-left-color: inherit !important;
+        border-right-color: inherit !important;
+    }
+
+    .dark #tx-tbody tr.lf-row:hover,
+    .dark #tx-tbody tr.lf-tx-row:hover,
+    .dark #tx-tbody tr.lf-row:hover > td,
+    .dark #tx-tbody tr.lf-tx-row:hover > td {
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+}
+
+/* The workspace tab bar always spans the complete available viewport width. */
+.lf-workspace-tabs-wrap {
+    width: 100% !important;
+    max-width: none !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-sizing: border-box !important;
+}
+
+.lf-workspace-tabs {
+    width: 100% !important;
+    max-width: none !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    margin: 0 !important;
+}
+
+.lf-workspace-tabs > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: 1 1 0 !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+}
+
+@media (max-width: 639px) {
+    .lf-workspace-tabs > button {
+        padding-left: 0.25rem !important;
+        padding-right: 0.25rem !important;
+    }
+}
+</style>
+
+<style id="lf-v235-final-profile-tilt-header-fixes">
+/* Desktop profile dropdown heading: balanced inset so the label is not glued to the top edge. */
+@media (min-width: 640px) {
+    #profile-menu-title {
+        display: flex !important;
+        align-items: center !important;
+        min-height: 2rem !important;
+        margin: 0 !important;
+        padding: 0.58rem 0.72rem 0.42rem !important;
+        box-sizing: border-box !important;
+        line-height: 1 !important;
+        text-align: left !important;
+    }
+}
+
+/* Keep the application header and the workspace tab separator truly edge-to-edge. */
+html, body {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    overflow-x: hidden !important;
+}
+
+#app-header,
+#workspace-tabs-bar {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    align-self: stretch !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    box-sizing: border-box !important;
+}
+
+#app-header::after,
+#workspace-tabs-bar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    width: 100vw;
+    height: 1px;
+    background: currentColor;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#app-header, #workspace-tabs-bar {
+    position: relative;
+    border-left: 0 !important;
+    border-right: 0 !important;
+}
+
+#workspace-tabs-bar .lf-workspace-tabs-wrap,
+#workspace-tabs-bar .lf-workspace-tabs {
+    width: 100% !important;
+    max-width: none !important;
+}
+
+/* Preserve the visible border independently of any transformed child content. */
+#app-header { border-bottom-width: 1px !important; }
+#workspace-tabs-bar { border-bottom-width: 1px !important; }
+</style>
+
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
 
@@ -1414,7 +2148,7 @@
                 <svg viewBox="0 0 24 24" class="h-5 w-5" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.23c0-.74-.07-1.45-.21-2.13H12v4.03h5.24a4.48 4.48 0 0 1-1.94 2.94v2.44h3.14c1.84-1.69 2.91-4.18 2.91-7.28Z"/><path fill="#34A853" d="M12 21.68c2.63 0 4.84-.87 6.45-2.36l-3.14-2.44c-.87.58-1.98.92-3.31.92-2.54 0-4.7-1.72-5.47-4.03H3.28v2.52A9.75 9.75 0 0 0 12 21.68Z"/><path fill="#FBBC05" d="M6.53 13.77A5.86 5.86 0 0 1 6.22 12c0-.61.11-1.21.31-1.77V7.71H3.28A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.05 1.03 4.29l3.25-2.52Z"/><path fill="#EA4335" d="M12 6.2c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.83 3.3 14.63 2.32 12 2.32a9.75 9.75 0 0 0-8.72 5.39l3.25 2.52 3.25-2.52C7.3 7.92 9.46 6.2 12 6.2Z"/></svg>
                 <span>Continue with Google</span>
             </button>
-            <a id="auth-android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" download class="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-[0.98] sm:hidden">
+            <a id="auth-android-download-btn" href="https://ledgerflow-pink.vercel.app/LedgerFlow.apk" target="_blank" rel="noopener" class="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-[0.98] sm:hidden">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75" /></svg>
                 <span>Get LedgerFlow for Android</span>
             </a>
@@ -1423,7 +2157,7 @@
     </div>
 
     <!-- Header Navigation -->
-    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 transition-colors duration-300 w-full">
+    <header id="app-header" class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 transition-colors duration-300 w-full">
         <div class="w-full px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between gap-x-2 gap-y-2 min-h-16 py-2">
                 <div class="flex items-center space-x-2">
@@ -1458,11 +2192,11 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
                             </svg>
                         </button>
-                        <div id="profile-menu" class="hidden absolute right-0 mt-2 w-64 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700  z-40 overflow-hidden">
-                            <div class="py-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Profiles</div>
-                            <div id="profile-menu-list" class="max-h-64 overflow-y-auto"></div>
+                        <div id="profile-menu" class="hidden fixed z-[90] w-56 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+                            <div id="profile-menu-title" class="py-1 px-2.5 text-[9px] font-bold uppercase tracking-wider text-slate-400 leading-none">Profiles</div>
+                            <div id="profile-menu-list" class="max-h-40 overflow-y-auto"></div>
                             <div class="border-t border-slate-100 dark:border-slate-700">
-                                <button type="button" onclick="closeProfileMenu(); switchTab('settings'); scrollToProfileManager();" class="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                                <button type="button" onclick="closeProfileMenu(); openProfileManagerInSettings();" class="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 flex-shrink-0">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
                                     </svg>
@@ -1484,6 +2218,19 @@
                         </span>
                     </button>
                     </div>
+                    <!-- Mobile profile switcher: opens as a floating popover, never expands the tab/navigation bar. -->
+                    <button id="mobile-profile-menu-btn" onclick="toggleMobileProfileMenu(event)" class="hidden lf-icon-btn sm:hidden items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-slate-800/95 border border-white/70 dark:border-slate-600/70 text-slate-700 dark:text-slate-100 shadow-sm" aria-label="Switch Profile">
+                        <span id="mobile-profile-avatar" class="w-7 h-7 rounded-full text-white flex items-center justify-center text-[10px] font-bold">P</span>
+                        <span id="mobile-profile-name" class="text-xs font-semibold max-w-[72px] truncate">Personal</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5 flex-shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+                    </button>
+                    <div id="mobile-profile-menu" class="hidden sm:hidden fixed z-[80] w-[min(20rem,calc(100vw-1rem))] max-h-[58vh] overflow-y-auto rounded-2xl border border-white/70 dark:border-slate-600/70 bg-white dark:bg-slate-900 shadow-2xl">
+                        <div class="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Profiles</div>
+                        <div id="mobile-profile-popover-list"></div>
+                        <div class="border-t border-slate-200 dark:border-slate-700 p-1.5">
+                            <button type="button" onclick="closeMobileProfileMenu(); openProfileManagerInSettings();" class="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors">Manage Profiles</button>
+                        </div>
+                    </div>
                     <!-- Mobile hamburger button (phones only) -->
                     <button id="hamburger-btn" onclick="toggleMobileMenu(event)" class="lf-icon-btn items-center justify-center w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 transition-all" aria-label="Menu">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
@@ -1503,20 +2250,18 @@
                         </svg>
                         <span>Install App</span>
                     </button>
-                    <button type="button" onclick="closeMobileMenu(); switchTab('settings')" class="w-full flex items-center gap-2.5 px-3 py-2.5 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
-                        <span id="mobile-sync-dot" class="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0"></span>
+                    <button type="button" onclick="closeMobileMenu(); switchTab('settings')" class="w-full flex items-center gap-3 px-3 py-3 text-left text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                        <span id="mobile-sync-dot" class="w-3 h-3 rounded-full bg-emerald-500 flex-shrink-0"></span>
                         <span id="mobile-sync-text" class="flex-1 truncate">Cloud Connected</span>
                     </button>
-                </div>
-                <div class="border-t border-slate-100 dark:border-slate-700 p-1.5">
-                    <div class="py-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Profiles</div>
-                    <div id="mobile-profile-list" class="max-h-56 overflow-y-auto"></div>
-                    <button type="button" onclick="closeMobileMenu(); switchTab('settings'); scrollToProfileManager();" class="w-full flex items-center gap-2.5 px-3 py-2.5 text-left text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 flex-shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
-                        </svg>
-                        <span>Manage Profiles</span>
-                    </button>
+                    <div id="mobile-profile-direct-section" class="px-3 pt-3 pb-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                        <div class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500 px-1 pb-2">Profiles</div>
+                        <div id="mobile-profile-direct-list" class="space-y-1"></div>
+                        <button type="button" onclick="closeMobileMenu(); openProfileManagerInSettings();" class="mt-2 w-full flex items-center gap-3 px-3 py-3 text-left text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 flex-shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                            <span>Manage Profiles</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="border-t border-slate-100 dark:border-slate-700 p-1.5">
                     <button type="button" onclick="toggleDarkMode(); closeMobileMenu()" class="w-full flex items-center gap-2.5 px-3 py-2.5 text-left text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
@@ -1534,8 +2279,8 @@
     </header>
 
     <!-- Workspace Tabs Navigation -->
-    <div class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 transition-all duration-300 w-full">
-        <div class="w-full px-4 sm:px-6 lg:px-8">
+    <div id="workspace-tabs-bar" class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 transition-all duration-300 w-full">
+        <div class="w-full px-4 sm:px-6 lg:px-8 lf-workspace-tabs-wrap">
             <nav class="flex space-x-8 lf-workspace-tabs" aria-label="Tabs">
                 <button onclick="switchTab('dashboard')" id="tab-dashboard" class="border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
@@ -1767,6 +2512,9 @@
                                     <input type="number" step="0.01" min="0.01" id="tx-amount" placeholder="0.00" required class="w-full bg-transparent border-0 pl-10 pr-4 py-3 text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:outline-none font-semibold transition-all">
                                 </div>
                             </div>
+                            <button id="import-transactions-btn" type="button" onclick="openTransactionImport()" class="w-full border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white/55 dark:bg-slate-900/35 backdrop-blur-xl hover:bg-slate-50/80 dark:hover:bg-slate-800/70 text-emerald-700 dark:text-emerald-300 font-bold py-3 px-4 rounded-xl transition-all duration-300 flex justify-center items-center gap-2 shadow-sm hover:shadow-lg">
+                                <span class="text-lg">📥</span> Import Transactions
+                            </button>
                             <button type="submit" id="form-submit-btn" class="lf-cta lf-success-btn w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl hover: transition-all flex justify-center items-center gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path></svg>
                                 Add Transaction
@@ -2050,7 +2798,6 @@
                 <p class="text-slate-500 dark:text-slate-400 text-sm">Cloud sync, data export, and application preferences</p>
             </div>
 
-
             <!-- Profile Manager -->
 
             <div id="profile-manager" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300 overflow-hidden">
@@ -2187,6 +2934,17 @@
                 </div>
             </div>
 
+
+
+            <!-- Automatic Transaction Detection -->
+            <div class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-6">
+                <div class="flex items-start justify-between gap-4">
+                    <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Automatic Transaction Detection</h3><p class="text-xs text-slate-500 mt-1">Optionally detect bank and UPI transaction SMS messages. Every transaction is reviewed before it is added.</p></div>
+                    <label class="inline-flex items-center cursor-pointer"><input id="sms-detection-toggle" type="checkbox" class="sr-only" onchange="toggleSmsDetection(this.checked)"><span class="w-11 h-6 bg-slate-300 rounded-full relative transition-colors" id="sms-detection-track"><span class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform" id="sms-detection-thumb"></span></span></label>
+                </div>
+                <div class="mt-4 flex items-center justify-between gap-3"><div><div class="font-semibold text-sm text-slate-800 dark:text-slate-100">Transaction notifications</div><div class="text-xs text-slate-500">Show a notification when a transaction is detected.</div></div><label class="inline-flex items-center cursor-pointer"><input id="sms-notification-toggle" type="checkbox" checked class="sr-only" onchange="saveSmsDetectionSettings()"><span class="w-11 h-6 bg-emerald-600 rounded-full relative transition-colors" id="sms-notification-track"><span class="absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform" id="sms-notification-thumb"></span></span></label></div>
+                <p id="sms-detection-status" class="mt-4 text-xs text-slate-500"></p>
+            </div>
             <!-- Backup & Restore -->
             <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300">
                 <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Backup &amp; Restore</h3>
@@ -2264,11 +3022,28 @@
                             <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Download and install the latest LedgerFlow APK. Installed Android versions automatically check for newer releases.</p>
                         </div>
                     </div>
-                    <a id="settings-android-download-btn" href="https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk" download class="inline-flex min-h-11 flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-[0.98]">
+                    <a id="settings-android-download-btn" href="https://ledgerflow-pink.vercel.app/LedgerFlow.apk" download="LedgerFlow.apk" rel="noopener" class="inline-flex min-h-11 flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 active:scale-[0.98]">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4m-5 6.75A2.25 2.25 0 0 0 5.25 20h13.5A2.25 2.25 0 0 0 21 17.75" /></svg>
                         <span>Download Android App</span>
                     </a>
                 </div>
+            </div>
+
+            <!-- App Updates: intentionally kept at the bottom of Settings. -->
+            <div id="ledgerflow-app-updates-card" class="hidden lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 sm:p-6 transition-colors duration-300">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900 dark:text-white">App Updates</h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">See what changed in LedgerFlow and check for the latest available update.</p>
+                    </div>
+                    <span id="ledgerflow-update-version-badge" class="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">Version 2.3.0</span>
+                </div>
+                <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current Version</div><div id="ledgerflow-current-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">2.3.0</div></div>
+                    <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Latest Version</div><div id="ledgerflow-latest-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">Checking…</div></div>
+                </div>
+                <div id="ledgerflow-release-notes" class="mt-4 space-y-3"></div>
+                <button type="button" onclick="checkLedgerFlowUpdate(true)" class="lf-cta mt-5 w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700">Check for Updates</button>
             </div>
 
         </div>
@@ -2283,7 +3058,7 @@
     </footer>
 
     <!-- Export Modal -->
-    <div id="export-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+    <div id="export-modal" onclick="if(event.target===this)closeExportModal()" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
         <div class="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-md p-5 sm:p-6  border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
             <div class="flex items-start justify-between gap-4 mb-5">
                 <div>
@@ -2336,7 +3111,7 @@
                 </label>
             </fieldset>
 
-            <div id="export-range" class="hidden mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="export-range" class="hidden mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
                     <label for="export-from" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">From</label>
                     <input
@@ -2387,16 +3162,25 @@
     </div>  
 
     <!-- Undo toast — appears after destructive actions; restore via Undo -->
-    <div id="undo-toast" class="hidden fixed bottom-6 left-0 right-0 z-50 flex justify-center pointer-events-none">
-        <div class="pointer-events-auto flex items-center gap-3 bg-slate-900/95 dark:bg-white/95 text-white dark:text-slate-900 backdrop-blur px-4 py-3 rounded-xl border border-white/10 shadow-lg max-w-[90vw] animate-fade-in">
-            <span id="undo-toast-label" class="text-sm font-medium truncate">Action</span>
-            <button onclick="undoLast()" class="bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 border border-slate-300 dark:border-slate-600 text-sm font-bold py-1.5 px-3 rounded-lg transition-all whitespace-nowrap">Undo</button>
+    <div id="undo-toast" class="hidden fixed bottom-6 left-0 right-0 z-[999] flex justify-center pointer-events-none">
+        <div class="pointer-events-auto flex items-center gap-3 bg-white/98 dark:bg-slate-950/98 text-slate-950 dark:text-white backdrop-blur-xl px-4 py-3 rounded-xl border border-white/10 shadow-lg max-w-[90vw] animate-fade-in">
+            <span id="undo-toast-label" class="text-sm font-bold truncate text-slate-950 dark:text-white">Action</span>
+            <button onclick="undoLast()" class="bg-slate-950 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-200 text-white dark:text-slate-950 border border-slate-800 dark:border-slate-200 text-sm font-bold py-1.5 px-3 rounded-lg transition-all whitespace-nowrap">Undo</button>
             <button onclick="hideUndoToast()" aria-label="Dismiss" class="text-slate-400 hover:text-slate-200 dark:hover:text-slate-600 transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
             </button>
         </div>
     </div>
 
+
+<style id="undo-contrast-fix">
+#undo-toast > div { background: rgba(255,255,255,.98) !important; color: #0f172a !important; border-color: rgba(15,23,42,.18) !important; box-shadow: 0 16px 45px rgba(15,23,42,.22) !important; }
+#undo-toast-label { color: #0f172a !important; }
+#undo-toast button[onclick="undoLast()"] { background:#0f172a !important; color:#fff !important; border-color:#0f172a !important; }
+.dark #undo-toast > div { background: rgba(15,23,42,.98) !important; color:#fff !important; border-color:rgba(255,255,255,.18) !important; box-shadow:0 16px 45px rgba(0,0,0,.5) !important; }
+.dark #undo-toast-label { color:#fff !important; }
+.dark #undo-toast button[onclick="undoLast()"] { background:#fff !important; color:#0f172a !important; border-color:#fff !important; }
+</style>
     <!-- JavaScript Application Logic -->
     <script>
         // Application State
@@ -2772,7 +3556,11 @@
 
                     cloudDirty:
                         existingProfileData.cloudDirty ===
-                        true
+                        true,
+
+                    importHistory: getImportHistory(state.activeProfileId),
+
+                    categoryLearning: getCategoryLearning(state.activeProfileId)
                 }
             );
         }
@@ -2988,9 +3776,25 @@
                 avatarEl.style.background = active ? PROFILE_COLORS[active.color % PROFILE_COLORS.length] : '#64748b';
             }
             if (nameEl) nameEl.textContent = active ? active.name : 'Profile';
+            const mobileAvatar = document.getElementById('mobile-profile-avatar');
+            const mobileName = document.getElementById('mobile-profile-name');
+            if (mobileAvatar) {
+                mobileAvatar.textContent = (active && active.name ? active.name.charAt(0) : 'P').toUpperCase();
+                mobileAvatar.style.background = active ? PROFILE_COLORS[active.color % PROFILE_COLORS.length] : '#64748b';
+            }
+            if (mobileName) mobileName.textContent = active ? active.name : 'Profile';
 
             populateProfileList(document.getElementById('profile-menu-list'));
-            populateProfileList(document.getElementById('mobile-profile-list'));
+            populateProfileList(document.getElementById('mobile-profile-popover-list'));
+            populateProfileList(document.getElementById('mobile-profile-direct-list'));
+            const mobileMenuProfile = getActiveProfile();
+            const mobileMenuName = document.getElementById('mobile-menu-profile-name');
+            const mobileMenuAvatar = document.getElementById('mobile-menu-profile-avatar');
+            if (mobileMenuProfile && mobileMenuName && mobileMenuAvatar) {
+                mobileMenuName.textContent = mobileMenuProfile.name || 'Personal';
+                mobileMenuAvatar.textContent = (mobileMenuProfile.name || 'P').trim().charAt(0).toUpperCase();
+                mobileMenuAvatar.style.background = mobileMenuProfile.color || '#059669';
+            }
         }
 
         // Net balance across a profile's full transaction history (all-time,
@@ -3031,6 +3835,7 @@
                 btn.onclick = () => {
                     closeProfileMenu();
                     closeMobileMenu();
+                    closeMobileProfileMenu();
                     switchProfile(p.id);
                 };
 
@@ -3101,14 +3906,81 @@
             });
         }
 
-        function toggleProfileMenu(event) {
-            event.stopPropagation();
+        // Desktop profile switcher is a true floating popover. Keeping it fixed
+        // prevents the header/tab bar from growing when the profile list opens.
+        function positionProfileMenu() {
+            const btn = document.getElementById('profile-menu-btn');
             const menu = document.getElementById('profile-menu');
-            if (menu) menu.classList.toggle('hidden');
+            if (!btn || !menu) return;
+            // Keep the desktop popover out of the header DOM so it can never expand the tab/header bar.
+            if (menu.parentElement !== document.body) document.body.appendChild(menu);
+            menu.style.position = 'fixed';
+            menu.style.zIndex = '999';
+            const rect = btn.getBoundingClientRect();
+            const gap = 10;
+            const width = Math.min(224, window.innerWidth - 16);
+            const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width));
+            menu.style.width = width + 'px';
+            menu.style.left = left + 'px';
+            menu.style.top = Math.min(window.innerHeight - 16, rect.bottom + gap) + 'px';
+        }
+
+        function toggleProfileMenu(event) {
+            if (event) { event.preventDefault(); event.stopPropagation(); }
+            const menu = document.getElementById('profile-menu');
+            if (!menu) return;
+            const opening = menu.classList.contains('hidden');
+            closeMobileMenu();
+            closeMobileProfileMenu();
+            if (opening) {
+                menu.classList.remove('hidden');
+                positionProfileMenu();
+            } else {
+                menu.classList.add('hidden');
+            }
         }
 
         function closeProfileMenu() {
             const menu = document.getElementById('profile-menu');
+            if (menu) menu.classList.add('hidden');
+        }
+
+        function openMobileProfileFromMenu(event) {
+            if (event) { event.preventDefault(); event.stopPropagation(); }
+            closeMobileMenu();
+            const menu = document.getElementById('mobile-profile-menu');
+            const anchor = document.getElementById('hamburger-btn');
+            if (!menu) return;
+            menu.classList.remove('hidden');
+            menu.style.position = 'fixed';
+            menu.style.zIndex = '999';
+            if (anchor) {
+                const rect = anchor.getBoundingClientRect();
+                const width = Math.min(320, window.innerWidth - 16);
+                menu.style.width = width + 'px';
+                menu.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width)) + 'px';
+                menu.style.top = Math.min(window.innerHeight - 16, rect.bottom + 10) + 'px';
+            }
+        }
+
+        function positionMobileProfileMenu() {
+            const btn = document.getElementById('mobile-profile-menu-btn');
+            const menu = document.getElementById('mobile-profile-menu');
+            if (!btn || !menu) return;
+            const rect = btn.getBoundingClientRect();
+            const width = Math.min(320, window.innerWidth - 16);
+            const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width));
+            menu.style.width = width + 'px';
+            menu.style.left = left + 'px';
+            menu.style.top = Math.min(window.innerHeight - 24, rect.bottom + 10) + 'px';
+        }
+
+        function toggleMobileProfileMenu(event) {
+            openMobileProfileFromMenu(event);
+        }
+
+        function closeMobileProfileMenu() {
+            const menu = document.getElementById('mobile-profile-menu');
             if (menu) menu.classList.add('hidden');
         }
 
@@ -3119,6 +3991,7 @@
             if (!menu) return;
             menu.classList.toggle('open');
             closeProfileMenu();
+            closeMobileProfileMenu();
         }
 
         function closeMobileMenu() {
@@ -3177,10 +4050,33 @@
 
         function scrollToProfileManager() {
             const el = document.getElementById('profile-manager');
-            if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                setTimeout(() => renderProfileManager(), 300);
+            if (!el) return;
+
+            const content = document.getElementById('profile-manager-content');
+            if (content && content.classList.contains('profile-manager-collapsed')) {
+                content.classList.remove('profile-manager-collapsed');
+                const toggle = document.getElementById('profile-manager-toggle');
+                if (toggle) toggle.setAttribute('aria-expanded', 'true');
+                const chevron = document.getElementById('profile-manager-chevron');
+                if (chevron) chevron.style.transform = 'rotate(180deg)';
             }
+
+            renderProfileManager();
+
+            requestAnimationFrame(() => {
+                const top = el.getBoundingClientRect().top + window.scrollY - 12;
+                window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+            });
+        }
+
+        function openProfileManagerInSettings() {
+            const wasAlreadyOnSettings = currentTab === 'settings';
+            switchTab('settings');
+
+            // On phones the tab transition lasts 300ms. Scrolling before the
+            // incoming Settings panel has finished entering measures the wrong layout.
+            const delay = wasAlreadyOnSettings ? 40 : (window.innerWidth < 768 ? 360 : 60);
+            window.setTimeout(scrollToProfileManager, delay);
         }
 
         function toggleWebhookCode() {
@@ -3201,6 +4097,11 @@
         function toggleDarkMode() {
             const root = document.documentElement;
             const isDark = root.classList.toggle('dark');
+            try { localStorage.setItem('lf_theme', isDark ? 'dark' : 'light'); } catch (_) {}
+            root.style.backgroundColor = isDark ? '#0b1220' : '#eef7f5';
+            root.style.colorScheme = isDark ? 'dark' : 'light';
+            const themeMeta = document.querySelector('meta[name=\"theme-color\"]');
+            if (themeMeta) themeMeta.setAttribute('content', isDark ? '#0b1220' : '#eef7f5');
 
             const preservedScrollX = window.scrollX;
             const preservedScrollY = window.scrollY;
@@ -3327,7 +4228,7 @@
         let currentTab = 'dashboard';
         let tabTransitionInProgress = false;
 
-        function switchTab(tabId, direction = null, animate = true) {
+        function switchTab(tabId, direction = null) {
             const validTabs = ['dashboard', 'reports', 'settings'];
             if (!validTabs.includes(tabId)) tabId = 'dashboard';
 
@@ -3337,7 +4238,7 @@
             const previousIndex = validTabs.indexOf(previousTab);
             const nextIndex = validTabs.indexOf(tabId);
             const resolvedDirection = direction || (nextIndex > previousIndex ? 'left' : 'right');
-            const useMobileAnimation = animate && window.innerWidth < 768 && previousIndex !== -1;
+            const useMobileAnimation = window.innerWidth < 768 && previousIndex !== -1;
 
             const previousPanel = document.getElementById('panel-' + previousTab);
             const nextPanel = document.getElementById('panel-' + tabId);
@@ -3389,293 +4290,127 @@
                     }
                     #main-workspace.lf-swipe-active {
                         overflow: hidden;
-                        contain: layout paint;
                     }
                     .lf-swipe-panel-moving {
                         will-change: transform;
                         backface-visibility: hidden;
-                        -webkit-backface-visibility: hidden;
-                        transform-style: preserve-3d;
+                    }
+                    .lf-swipe-overlay {
+                        position: absolute !important;
+                        display: block !important;
+                        margin: 0 !important;
+                        pointer-events: none !important;
                     }
                 }
             `;
             document.head.appendChild(style);
         })();
 
-        // Mobile horizontal swipe navigation.
-        // Keep both real panels at the exact same layout width. The incoming panel
-        // is temporarily positioned above the workspace instead of moving either
-        // panel into a wider flex container, which prevents responsive layouts
-        // from reflowing or stretching while the finger is moving.
+        // Mobile horizontal swipe navigation. The active panel follows the finger,
+        // while the next panel remains hidden until the tab change is committed.
+        // This avoids off-screen panels leaking into the layout or appearing early.
         (function enableMobileTabSwipe() {
             const tabOrder = ['dashboard', 'reports', 'settings'];
-            const PANEL_GAP = 24;
             let startX = 0;
             let startY = 0;
+            let deltaX = 0;
             let tracking = false;
+            let dragging = false;
             let ignored = false;
-            let horizontalGesture = false;
-            let dragState = null;
+            let activePanel = null;
 
             const shouldIgnoreSwipe = (target) => Boolean(target?.closest(
                 'input, textarea, select, button, a, [role="button"], canvas, [data-no-tab-swipe], #custom-modal, #export-modal, #mobile-menu'
             ));
 
-            const setTabButtons = (tabId) => {
-                tabOrder.forEach((tab) => {
-                    const button = document.getElementById(`tab-${tab}`);
-                    if (!button) return;
-                    button.className = tab === tabId
-                        ? 'border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active'
-                        : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all';
-                });
-            };
-
-            const withoutSwipeAnimation = (className) => className
-                .replace(/\banimate-fade-in\b/g, '')
-                .replace(/\s+/g, ' ')
-                .trim();
-
-            const restoreInlineStyle = (element, cssText) => {
-                element.style.cssText = cssText;
-                element.classList.remove('lf-swipe-panel-moving');
-            };
-
-            const restoreDragDom = (commit) => {
-                if (!dragState) return;
-                const {
-                    workspace,
-                    currentPanel,
-                    targetPanel,
-                    currentClass,
-                    targetClass,
-                    currentStyle,
-                    targetStyle
-                } = dragState;
-
-                // Restore the final tab state before removing inline positioning.
-                // The animation class is deliberately removed so there is no
-                // second fade/reflow "jerk" after the finger animation finishes.
-                currentPanel.className = withoutSwipeAnimation(currentClass);
-                targetPanel.className = withoutSwipeAnimation(targetClass);
-
-                restoreInlineStyle(currentPanel, currentStyle);
-                restoreInlineStyle(targetPanel, targetStyle);
-
-                if (commit) {
-                    currentPanel.classList.add('hidden');
-                    targetPanel.classList.remove('hidden');
-                } else {
-                    currentPanel.classList.remove('hidden');
-                    targetPanel.classList.add('hidden');
+            const reset = () => {
+                if (activePanel) {
+                    activePanel.classList.remove('lf-swipe-panel-moving');
+                    activePanel.style.removeProperty('transform');
+                    activePanel.style.removeProperty('transition');
                 }
-
-                workspace.classList.remove('lf-swipe-active');
-                workspace.style.minHeight = '';
-                dragState = null;
-            };
-
-            const prepareDrag = (direction) => {
-                const currentIndex = tabOrder.indexOf(currentTab);
-                const targetIndex = currentIndex + (direction < 0 ? 1 : -1);
-                if (targetIndex < 0 || targetIndex >= tabOrder.length) return false;
-
-                const workspace = document.getElementById('main-workspace');
-                const currentPanel = document.getElementById(`panel-${currentTab}`);
-                const targetPanel = document.getElementById(`panel-${tabOrder[targetIndex]}`);
-                if (!workspace || !currentPanel || !targetPanel) return false;
-
-                const currentClass = currentPanel.className;
-                const targetClass = targetPanel.className;
-                const currentStyle = currentPanel.style.cssText;
-                const targetStyle = targetPanel.style.cssText;
-
-                currentPanel.classList.remove(
-                    'hidden',
-                    'animate-fade-in',
-                    'lf-slide-out-left',
-                    'lf-slide-out-right',
-                    'lf-slide-in-left',
-                    'lf-slide-in-right'
-                );
-
-                // Measure the current panel first, then take the target panel out
-                // of normal document flow before revealing it. This prevents the
-                // second panel from ever pushing the active layout sideways or up.
-                const currentRect = currentPanel.getBoundingClientRect();
-                const width = Math.max(1, Math.round(currentRect.width));
-                const currentTop = currentPanel.offsetTop;
-                const currentLeft = currentPanel.offsetLeft;
-
-                targetPanel.classList.remove(
-                    'hidden',
-                    'animate-fade-in',
-                    'lf-slide-out-left',
-                    'lf-slide-out-right',
-                    'lf-slide-in-left',
-                    'lf-slide-in-right'
-                );
-                targetPanel.style.position = 'absolute';
-                targetPanel.style.top = `${currentTop}px`;
-                targetPanel.style.left = `${currentLeft}px`;
-                targetPanel.style.width = `${width}px`;
-                targetPanel.style.maxWidth = `${width}px`;
-                targetPanel.style.margin = '0';
-                targetPanel.style.visibility = 'hidden';
-
-                const targetHeight = Math.max(
-                    Math.ceil(targetPanel.getBoundingClientRect().height),
-                    Math.ceil(targetPanel.scrollHeight || 0)
-                );
-                const height = Math.max(Math.ceil(currentRect.height), targetHeight);
-                const travel = width + PANEL_GAP;
-                targetPanel.style.visibility = 'visible';
-
-                currentPanel.classList.add('lf-swipe-panel-moving');
-                targetPanel.classList.add('lf-swipe-panel-moving');
-
-                workspace.classList.add('lf-swipe-active');
-                workspace.style.minHeight = `${height}px`;
-
-                // Both panels keep the exact same measured width and top position.
-                // Only GPU transforms change while the finger moves, so no responsive
-                // grid, flex, chart or card layout is recalculated during a swipe.
-                currentPanel.style.position = 'relative';
-                currentPanel.style.width = `${width}px`;
-                currentPanel.style.maxWidth = `${width}px`;
-                currentPanel.style.margin = '0';
-                currentPanel.style.zIndex = '2';
-                currentPanel.style.pointerEvents = 'none';
-                currentPanel.style.transition = 'none';
-                currentPanel.style.transform = 'translate3d(0,0,0)';
-
-                targetPanel.style.position = 'absolute';
-                targetPanel.style.top = `${currentTop}px`;
-                targetPanel.style.left = `${currentLeft}px`;
-                targetPanel.style.width = `${width}px`;
-                targetPanel.style.maxWidth = `${width}px`;
-                targetPanel.style.margin = '0';
-                targetPanel.style.zIndex = '1';
-                targetPanel.style.pointerEvents = 'none';
-                targetPanel.style.transition = 'none';
-                targetPanel.style.transform = `translate3d(${direction < 0 ? travel : -travel}px,0,0)`;
-
-                dragState = {
-                    workspace,
-                    currentPanel,
-                    targetPanel,
-                    currentClass,
-                    targetClass,
-                    currentStyle,
-                    targetStyle,
-                    targetTab: tabOrder[targetIndex],
-                    direction,
-                    width,
-                    travel
-                };
-                return true;
-            };
-
-            const updateDrag = (rawDeltaX) => {
-                if (!dragState) return;
-                const { currentPanel, targetPanel, direction, travel } = dragState;
-                const delta = direction < 0
-                    ? Math.max(-travel, Math.min(0, rawDeltaX))
-                    : Math.min(travel, Math.max(0, rawDeltaX));
-                const targetStart = direction < 0 ? travel : -travel;
-
-                // A constant PANEL_GAP is retained between the two panel edges
-                // throughout the entire interactive drag.
-                currentPanel.style.transform = `translate3d(${delta}px,0,0)`;
-                targetPanel.style.transform = `translate3d(${targetStart + delta}px,0,0)`;
-            };
-
-            const finishDrag = (commit) => {
-                if (!dragState) return;
-                const state = dragState;
-                const { currentPanel, targetPanel, direction, travel, targetTab } = state;
-                tabTransitionInProgress = true;
-
-                const duration = commit ? 150 : 120;
-                const easing = 'cubic-bezier(.2,.7,.25,1)';
-                currentPanel.style.transition = `transform ${duration}ms ${easing}`;
-                targetPanel.style.transition = `transform ${duration}ms ${easing}`;
-
-                if (commit) {
-                    currentPanel.style.transform = `translate3d(${direction < 0 ? -travel : travel}px,0,0)`;
-                    targetPanel.style.transform = 'translate3d(0,0,0)';
-                } else {
-                    currentPanel.style.transform = 'translate3d(0,0,0)';
-                    targetPanel.style.transform = `translate3d(${direction < 0 ? travel : -travel}px,0,0)`;
-                }
-
-                window.setTimeout(() => {
-                    if (commit) {
-                        currentTab = targetTab;
-                        restoreDragDom(true);
-                        setTabButtons(targetTab);
-                        if (targetTab === 'reports') {
-                            requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
-                        }
-                    } else {
-                        restoreDragDom(false);
-                    }
-                    tabTransitionInProgress = false;
-                }, duration + 24);
+                document.getElementById('main-workspace')?.classList.remove('lf-swipe-active');
+                startX = startY = deltaX = 0;
+                tracking = dragging = ignored = false;
+                activePanel = null;
             };
 
             document.addEventListener('touchstart', (event) => {
                 if (window.innerWidth >= 768 || event.touches.length !== 1 || tabTransitionInProgress) return;
                 tracking = true;
+                dragging = false;
                 ignored = shouldIgnoreSwipe(event.target);
-                horizontalGesture = false;
                 startX = event.touches[0].clientX;
                 startY = event.touches[0].clientY;
+                deltaX = 0;
+                activePanel = document.getElementById('panel-' + currentTab);
             }, { passive: true });
 
             document.addEventListener('touchmove', (event) => {
-                if (!tracking || ignored || window.innerWidth >= 768 || event.touches.length !== 1) return;
+                if (!tracking || ignored || !activePanel || window.innerWidth >= 768) return;
                 const touch = event.touches[0];
-                const deltaX = touch.clientX - startX;
-                const deltaY = touch.clientY - startY;
-                const absX = Math.abs(deltaX);
-                const absY = Math.abs(deltaY);
+                const dx = touch.clientX - startX;
+                const dy = touch.clientY - startY;
 
-                if (!horizontalGesture) {
-                    if (absY > 10 && absY > absX) {
-                        tracking = false;
+                if (!dragging) {
+                    if (Math.abs(dx) < 8) return;
+                    if (Math.abs(dx) <= Math.abs(dy) * 1.15) {
+                        ignored = true;
                         return;
                     }
-                    if (absX < 8 || absX <= absY * 1.15) return;
-                    horizontalGesture = true;
-                    if (!prepareDrag(deltaX < 0 ? -1 : 1)) {
-                        tracking = false;
-                        horizontalGesture = false;
-                        return;
-                    }
+                    dragging = true;
+                    activePanel.classList.add('lf-swipe-panel-moving');
+                    document.getElementById('main-workspace')?.classList.add('lf-swipe-active');
                 }
 
+                const index = tabOrder.indexOf(currentTab);
+                const canMove = (dx < 0 && index < tabOrder.length - 1) || (dx > 0 && index > 0);
+                deltaX = canMove ? dx : dx * 0.18;
+                activePanel.style.transform = `translate3d(${deltaX}px, 0, 0)`;
                 if (event.cancelable) event.preventDefault();
-                updateDrag(deltaX);
             }, { passive: false });
 
-            document.addEventListener('touchend', (event) => {
-                if (!tracking || ignored || !horizontalGesture || !dragState) {
-                    tracking = ignored = horizontalGesture = false;
+            document.addEventListener('touchend', () => {
+                if (!tracking || ignored || !dragging || !activePanel) { reset(); return; }
+                const width = window.innerWidth || 1;
+                const threshold = Math.max(72, width * 0.22);
+                const index = tabOrder.indexOf(currentTab);
+                const nextIndex = index + (deltaX < 0 ? 1 : -1);
+                const shouldSwitch = Math.abs(deltaX) >= threshold && nextIndex >= 0 && nextIndex < tabOrder.length;
+                const direction = deltaX < 0 ? -1 : 1;
+                tabTransitionInProgress = true;
+                activePanel.style.transition = 'transform 220ms cubic-bezier(.22,.8,.25,1)';
+
+                if (!shouldSwitch) {
+                    activePanel.style.transform = 'translate3d(0, 0, 0)';
+                    window.setTimeout(() => { tabTransitionInProgress = false; reset(); }, 230);
                     return;
                 }
 
-                const touch = event.changedTouches[0];
-                const distance = Math.abs((touch?.clientX || startX) - startX);
-                const commit = distance >= Math.max(56, dragState.width * 0.22);
-
-                tracking = ignored = horizontalGesture = false;
-                finishDrag(commit);
+                activePanel.style.transform = `translate3d(${direction * width}px, 0, 0)`;
+                const nextTab = tabOrder[nextIndex];
+                window.setTimeout(() => {
+                    activePanel.style.removeProperty('transform');
+                    activePanel.style.removeProperty('transition');
+                    activePanel.classList.add('hidden');
+                    currentTab = nextTab;
+                    tabOrder.forEach(t => {
+                        const panel = document.getElementById('panel-' + t);
+                        const tabBtn = document.getElementById('tab-' + t);
+                        if (panel) panel.classList.toggle('hidden', t !== nextTab);
+                        if (tabBtn) tabBtn.className = t === nextTab
+                            ? "border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active"
+                            : "border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all";
+                    });
+                    if (nextTab === 'reports') requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
+                    tabTransitionInProgress = false;
+                    reset();
+                }, 230);
             }, { passive: true });
 
             document.addEventListener('touchcancel', () => {
-                tracking = ignored = horizontalGesture = false;
-                finishDrag(false);
+                if (activePanel) activePanel.style.transform = 'translate3d(0, 0, 0)';
+                window.setTimeout(reset, 0);
             }, { passive: true });
         })();
 
@@ -4003,14 +4738,29 @@
             if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
                 menu.classList.add('hidden');
             }
+            const mobileProfileMenu = document.getElementById('mobile-profile-menu');
+            const mobileProfileBtn = document.getElementById('mobile-profile-menu-btn');
+            if (mobileProfileMenu && mobileProfileBtn && !mobileProfileMenu.contains(e.target) && !mobileProfileBtn.contains(e.target)) {
+                mobileProfileMenu.classList.add('hidden');
+            }
             const mobMenu = document.getElementById('mobile-menu');
             const mobBtn = document.getElementById('hamburger-btn');
             if (mobMenu && mobBtn && !mobMenu.contains(e.target) && !mobBtn.contains(e.target)) {
                 mobMenu.classList.remove('open');
             }
         });
+        window.addEventListener('resize', () => {
+            const menu = document.getElementById('profile-menu');
+            if (menu && !menu.classList.contains('hidden')) positionProfileMenu();
+            const mobileMenu = document.getElementById('mobile-profile-menu');
+            if (mobileMenu && !mobileMenu.classList.contains('hidden')) positionMobileProfileMenu();
+        });
+        window.addEventListener('scroll', () => {
+            const menu = document.getElementById('profile-menu');
+            if (menu && !menu.classList.contains('hidden')) positionProfileMenu();
+        }, true);
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') { closeProfileMenu(); closeMobileMenu(); }
+            if (e.key === 'Escape') { closeProfileMenu(); closeMobileMenu(); closeMobileProfileMenu(); }
         });
 
         // Toggle type UI in form
@@ -4026,6 +4776,13 @@
                 if (submitBtn) {
                     submitBtn.classList.remove('lf-success-btn', 'lf-danger-btn');
                     submitBtn.classList.add(type === 'Payment' ? 'lf-danger-btn' : 'lf-success-btn');
+                }
+                const importBtn = document.getElementById('import-transactions-btn');
+                if (importBtn) {
+                    importBtn.classList.remove('text-emerald-700','dark:text-emerald-300','text-rose-700','dark:text-rose-300','hover:shadow-lg');
+                    importBtn.classList.add(type === 'Payment' ? 'text-rose-700' : 'text-emerald-700');
+                    importBtn.classList.add(type === 'Payment' ? 'dark:text-rose-300' : 'dark:text-emerald-300');
+                    importBtn.style.boxShadow = type === 'Payment' ? '0 0 24px rgba(244,63,94,.16)' : '0 0 24px rgba(5,150,105,.14)';
                 }
                 rxBtn.className = "lf-type-btn border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 rounded-xl px-4 py-3 flex items-center justify-center gap-2 cursor-pointer font-semibold transition-all text-sm";
                 pmBtn.className = "lf-type-btn border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 rounded-xl px-4 py-3 flex items-center justify-center gap-2 cursor-pointer font-semibold transition-all text-sm";
@@ -5097,6 +5854,7 @@ async function adoptCloudProfiles(
 
         // Core Render loop
         function renderApp() {
+            migrateImportAndLearning();
             updateReconcileUI();
             const reconcileInput = document.getElementById("reconcile-date");
 
@@ -5308,7 +6066,7 @@ async function adoptCloudProfiles(
                     filtered.forEach((tx, i) => {
                         const isSelected = state.selectedTx.includes(tx.id);
                         const row = document.createElement('tr');
-                        row.className = (isSelected ? "bg-amber-50/60 dark:bg-amber-950/20 " : "") + "lf-row lf-tx-row hover:bg-slate-50/70 dark:hover:bg-slate-700/50 border-b border-slate-100 dark:border-slate-700 transition-colors duration-150";
+                        row.className = (isSelected ? "bg-amber-50/60 dark:bg-amber-950/20 " : "") + "lf-row lf-tx-row border-b border-slate-100 dark:border-slate-700 transition-colors duration-150";
                         row.dataset.txId = String(tx.id);
                         row.setAttribute('aria-expanded', 'false');
                         // Staggered spring entrance
@@ -5819,7 +6577,7 @@ async function adoptCloudProfiles(
                 const tx = state.transactions.find(t => t.id === editingId);
                 if (tx) {
                     pushUndo('Transaction edited');
-                    tx.date = dateValue; tx.type = typeValue; tx.description = descValue; tx.amount = amountValue; tx.timestamp = Date.now();
+                    tx.date = dateValue; tx.type = typeValue; tx.description = descValue; tx.amount = amountValue; tx.timestamp = Date.now(); if(tx.category) learnCategory(descValue,tx.category);
                 }
                 editingId = null;
                 const formTitle = document.getElementById('form-title');
@@ -6742,6 +7500,64 @@ async function adoptCloudProfiles(
             word-break: break-word !important;
         }
     }
+
+    /* Final transaction hover and compact mobile menu correction. */
+    @media (min-width: 640px) {
+        table.lf-tbl { border-collapse: collapse !important; border-spacing: 0 !important; }
+        #tx-tbody tr.lf-tx-row,
+        #tx-tbody tr.lf-tx-row:hover {
+            background: transparent !important;
+            box-shadow: none !important;
+        }
+        #tx-tbody tr.lf-tx-row:hover {
+            background-color: rgb(240 253 250) !important;
+        }
+        .dark #tx-tbody tr.lf-tx-row:hover {
+            background-color: rgb(6 78 59 / 0.42) !important;
+        }
+        #tx-tbody tr.lf-tx-row > td,
+        #tx-tbody tr.lf-tx-row:hover > td {
+            background: transparent !important;
+            background-color: transparent !important;
+            border-left: 0 !important;
+            border-right: 0 !important;
+            outline: 0 !important;
+            box-shadow: none !important;
+            background-image: none !important;
+        }
+        #tx-tbody tr.lf-tx-row > td::before,
+        #tx-tbody tr.lf-tx-row > td::after { content: none !important; display: none !important; }
+    }
+
+    @media (max-width: 639px) {
+        #mobile-menu { padding: 0.45rem 0.55rem 0.65rem !important; }
+        #mobile-menu > div {
+            border-radius: 1.35rem !important;
+            overflow: hidden !important;
+        }
+        #mobile-menu .p-1\.5 { padding: 0.5rem !important; }
+        #mobile-profile-direct-section {
+            margin-top: 0.2rem !important;
+            padding: 0.65rem 0.45rem 0.45rem !important;
+        }
+        #mobile-profile-direct-section > div:first-child {
+            padding-bottom: 0.3rem !important;
+            padding-left: 0.35rem !important;
+        }
+        #mobile-profile-direct-list { gap: 0.2rem !important; }
+        #mobile-profile-direct-list > button {
+            min-height: 46px !important;
+            padding: 0.55rem 0.7rem !important;
+            border-radius: 0.8rem !important;
+        }
+        #mobile-profile-direct-section > button {
+            margin-top: 0.35rem !important;
+            padding: 0.6rem 0.7rem !important;
+            min-height: 44px !important;
+            border-radius: 0.8rem !important;
+        }
+        #mobile-menu > div > .border-t { padding: 0.5rem !important; }
+    }
 </style>
 </head>
 <body>
@@ -6784,6 +7600,7 @@ async function adoptCloudProfiles(
             <div id="mobile-tx-details-content"></div>
         </div>
     </div>
+
 </body>
 </html>`;
 
@@ -8548,116 +9365,61 @@ function archiveProfile(
         });
     });
 
-        // 3D card tilt: cursor-following rotateX/rotateY with a glare that
-        // tracks the pointer. Desktop-only (hover+fine pointer) and skipped
-        // entirely for reduced-motion users. Uses inline style so it composes
-        // with the card's Tailwind transitions instead of fighting them.
+        // 3D card tilt: pointer-following rotation. Inline transforms are
+        // intentionally applied with !important so older card hover rules cannot
+        // override the live pointer rotation.
         function initCardTilt() {
-            const cards = [
-                document.getElementById('received-card'),
-                document.getElementById('payments-card'),
-                document.getElementById('balance-card')
-            ].filter(Boolean);
-        
-            if (
-                window.matchMedia(
-                    '(prefers-reduced-motion: reduce)'
-                ).matches
-            ) {
-                return;
-            }
-        
-            if (
-                !window.matchMedia(
-                    '(hover: hover) and (pointer: fine)'
-                ).matches
-            ) {
-                return;
-            }
-        
-            const maxTilt = 8;
-            const perspective = 1100;
-        
+            const cards = Array.from(document.querySelectorAll('[data-tilt]'));
+            if (!cards.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            const maxTilt = 9;
+            const perspective = 1200;
+
             cards.forEach((card) => {
-                let animationFrame = null;
-        
-                card.addEventListener(
-                    'mousemove',
-                    (event) => {
-                        const rect =
-                            card.getBoundingClientRect();
-        
-                        const x =
-                            (event.clientX - rect.left) /
-                            rect.width;
-        
-                        const y =
-                            (event.clientY - rect.top) /
-                            rect.height;
-        
-                        const rotateX =
-                            (0.5 - y) * maxTilt;
-        
-                        const rotateY =
-                            (x - 0.5) * maxTilt;
-        
-                        card.style.setProperty(
-                            '--gx',
-                            `${(x * 100).toFixed(2)}%`
-                        );
-        
-                        card.style.setProperty(
-                            '--gy',
-                            `${(y * 100).toFixed(2)}%`
-                        );
-        
-                        if (animationFrame) {
-                            cancelAnimationFrame(
-                                animationFrame
-                            );
-                        }
-        
-                        animationFrame =
-                            requestAnimationFrame(() => {
-                                card.style.transition =
-                                    'transform 0.08s linear, box-shadow 0.2s ease';
-        
-                                card.style.transform =
-                                    `perspective(${perspective}px) ` +
-                                    `rotateX(${rotateX.toFixed(2)}deg) ` +
-                                    `rotateY(${rotateY.toFixed(2)}deg) ` +
-                                    'translateY(-10px) ' +
-                                    'scale(1.015)';
-                            });
-                    }
-                );
-        
-                card.addEventListener(
-                    'mouseleave',
-                    () => {
-                        if (animationFrame) {
-                            cancelAnimationFrame(
-                                animationFrame
-                            );
-        
-                            animationFrame = null;
-                        }
-        
-                        card.style.transition =
-                            'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), ' +
-                            'box-shadow 0.45s ease';
-        
-                        card.style.transform =
-                            `perspective(${perspective}px) ` +
-                            'rotateX(0deg) ' +
-                            'rotateY(0deg) ' +
-                            'translateY(0) ' +
-                            'scale(1)';
-        
-                        card.style.removeProperty('--gx');
-                        card.style.removeProperty('--gy');
-                    }
-                );
+                if (card.dataset.tiltBound === 'true') return;
+                card.dataset.tiltBound = 'true';
+                let frame = null;
+
+                const applyTransform = (value) => {
+                    card.style.setProperty('transform', value, 'important');
+                };
+
+                const reset = () => {
+                    if (frame) cancelAnimationFrame(frame);
+                    frame = null;
+                    card.style.setProperty('transition', 'transform 420ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 320ms ease', 'important');
+                    applyTransform(`perspective(${perspective}px) rotateX(0deg) rotateY(0deg) translateY(0) scale(1)`);
+                    card.style.removeProperty('--gx');
+                    card.style.removeProperty('--gy');
+                };
+
+                card.addEventListener('pointerenter', (event) => {
+                    if (event.pointerType === 'touch') return;
+                    card.style.setProperty('transform-style', 'preserve-3d', 'important');
+                }, { passive: true });
+
+                card.addEventListener('pointermove', (event) => {
+                    if (event.pointerType === 'touch') return;
+                    const rect = card.getBoundingClientRect();
+                    if (!rect.width || !rect.height) return;
+
+                    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+                    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+                    const rotateX = (0.5 - y) * maxTilt;
+                    const rotateY = (x - 0.5) * maxTilt;
+                    const transform = `perspective(${perspective}px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-7px) scale(1.015)`;
+
+                    card.style.setProperty('--gx', `${(x * 100).toFixed(2)}%`);
+                    card.style.setProperty('--gy', `${(y * 100).toFixed(2)}%`);
+                    if (frame) cancelAnimationFrame(frame);
+                    frame = requestAnimationFrame(() => {
+                        card.style.setProperty('transition', 'transform 70ms linear, box-shadow 180ms ease', 'important');
+                        applyTransform(transform);
+                    });
+                }, { passive: true });
+
+                card.addEventListener('pointerleave', reset, { passive: true });
+                card.addEventListener('pointercancel', reset, { passive: true });
             });
         }
 
@@ -9049,18 +9811,9 @@ function archiveProfile(
             }
         }
 
-            // An external update notification can explicitly request the final
-            // Android download section. In that case Settings must win over every
-            // normal startup listener that would otherwise restore Dashboard.
-            const startupUrlParams = new URLSearchParams(window.location.search);
-            const startupRequestedTarget = startupUrlParams.get('scroll') || window.location.hash.replace(/^#/, '');
-            const startupRequestsSettings =
-                startupUrlParams.get('tab') === 'settings' ||
-                startupRequestedTarget === 'android-app-download-card';
-
-            // Force Dashboard to be the initial screen only when no explicit
-            // destination was supplied in the URL.
-            if (!startupRequestsSettings) switchTab('dashboard');
+            // Force Dashboard to be the initial screen and ensure
+            // its navigation tab remains visually selected.
+            switchTab('dashboard');
             
             toggleTypeUI('Receive');
             renderProfileManager();
@@ -9069,7 +9822,7 @@ function archiveProfile(
             // Reapply the active Dashboard state after startup rendering.
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
-                    if (!startupRequestsSettings) switchTab('dashboard');
+                    switchTab('dashboard');
                 });
             });
             
@@ -9078,7 +9831,7 @@ function archiveProfile(
             window.addEventListener(
                 'load',
                 () => {
-                    if (!startupRequestsSettings) switchTab('dashboard');
+                    switchTab('dashboard');
                 },
                 { once: true }
             );
@@ -9102,15 +9855,12 @@ function archiveProfile(
             // the legacy synchronization implementation. The current cloud
             // implementation is loaded below from js/auto-cloud.js and starts
             // after the window load event.
-            // On Android the native overlay owns the complete startup hand-off.
-            // Do not independently hide this WebView splash, otherwise its logo can
-            // disappear and reappear between the native and web startup surfaces.
-            if (!isNativeLedgerFlowApp()) {
-                if (document.readyState === 'complete') {
-                    finishStartupSplash();
-                } else {
-                    window.addEventListener('load', finishStartupSplash, { once: true });
-                }
+            if (document.readyState === 'complete') {
+                finishStartupSplash();
+            } else {
+                window.addEventListener('load', finishStartupSplash, { once: true });
+                // Never keep the splash indefinitely if a third-party resource stalls.
+                window.setTimeout(finishStartupSplash, 1800);
             }
 
             // Task #7: enable the 3D tilt cards (desktop only, auto-skipped on
@@ -9149,9 +9899,9 @@ function archiveProfile(
             }
         });
 
-        const LEDGERFLOW_APK_URL = 'https://github.com/aayushj50/LedgerFlow/releases/latest/download/LedgerFlow.apk';
+        const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.2.10';
+        const LEDGERFLOW_APP_VERSION = '2.3.0';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -9197,12 +9947,15 @@ function archiveProfile(
             const isNative = isNativeLedgerFlowApp();
             const downloadCard = document.getElementById('android-app-download-card');
             const authDownloadButton = document.getElementById('auth-android-download-btn');
+            const updatesCard = document.getElementById('ledgerflow-app-updates-card');
             if (downloadCard) downloadCard.classList.toggle('hidden', isNative);
             if (authDownloadButton) authDownloadButton.classList.toggle('hidden', isNative);
+            // App update controls belong only to the installed Android application.
+            if (updatesCard) updatesCard.classList.toggle('hidden', !isNative);
         }
 
         const LEDGERFLOW_UPDATE_CONFIG_URL = new URL('app-update.json', window.location.href).href;
-        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&download=android&source=app-update';
+        const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card#android-app-download-card';
 
         async function openLedgerFlowDownloadPage() {
             const target = LEDGERFLOW_DOWNLOAD_PAGE_URL;
@@ -9245,102 +9998,70 @@ function archiveProfile(
             );
         }
 
-        async function checkLedgerFlowUpdate() {
-            if (!isNativeLedgerFlowApp()) return;
-
-            let update = null;
-            try {
-                const response = await fetch(`${LEDGERFLOW_UPDATE_CONFIG_URL}?t=${Date.now()}`, {
-                    cache: 'no-store',
-                    headers: { Accept: 'application/json' }
-                });
-                if (!response.ok) throw new Error(`Update configuration lookup failed (${response.status})`);
-                update = await response.json();
-            } catch (error) {
-                console.warn('LedgerFlow update check failed:', error);
-                return;
-            }
-
-            const latestVersion = String(update?.version || '').replace(/^v/i, '');
-            if (!latestVersion) return;
-
-            const nativeVersion = await getNativeLedgerFlowVersion();
-            const installedVersion = nativeVersion || LEDGERFLOW_APP_VERSION;
-
-            console.info(
-                `LedgerFlow update check: installed ${installedVersion}, latest ${latestVersion}`
-            );
-
-            if (compareVersions(latestVersion, installedVersion) > 0) {
-                showLedgerFlowUpdateNotice(update, installedVersion);
-            }
+        function renderLedgerFlowReleaseNotes(update) {
+            const container = document.getElementById('ledgerflow-release-notes');
+            if (!container) return;
+            const notes = update?.releaseNotes || {};
+            const sections = [
+                ['New Features', notes.newFeatures || []],
+                ['Enhanced', notes.improvements || []],
+                ['Bug Fixes', notes.bugFixes || []]
+            ].filter(([, items]) => Array.isArray(items) && items.length);
+            if (!sections.length) { container.innerHTML = '<p class="text-xs text-slate-500 dark:text-slate-400">Release details will appear here when an update is published.</p>'; return; }
+            container.innerHTML = sections.map(([title, items]) => `<div class="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900"><div class="text-[11px] font-bold text-slate-700 dark:text-slate-200">${title}</div><ul class="mt-2 space-y-1 text-xs leading-5 text-slate-500 dark:text-slate-400">${items.map(item => `<li>• ${String(item)}</li>`).join('')}</ul></div>`).join('');
         }
 
-        // When the public website is opened from an update notification, force
-        // Settings to be visible before scrolling. This does not rely on a hash
-        // anchor because the target card initially lives inside a hidden panel.
-        (function openRequestedDownloadDestination() {
-            const params = new URLSearchParams(window.location.search);
-            const requestedTab = params.get('tab');
-            const requestedTarget = params.get('scroll') || window.location.hash.replace(/^#/, '');
-            const requestsDownload =
-                params.get('download') === 'android' ||
-                requestedTarget === 'android-app-download-card';
+        async function showLedgerFlowPostUpdateNotes(update, installedVersion) {
+            if (!update?.releaseNotes) return;
+            const version = String(installedVersion || '').replace(/^v/i, '');
+            const key = 'ledgerflow-last-release-notes-version';
+            if (localStorage.getItem(key) === version) return;
+            localStorage.setItem(key, version);
+            const notes = update.releaseNotes;
+            const lines = [
+                ...(notes.newFeatures || []).map(item => `New: ${item}`),
+                ...(notes.improvements || []).map(item => `Enhanced: ${item}`),
+                ...(notes.bugFixes || []).map(item => `Fixed: ${item}`)
+            ];
+            if (!lines.length) return;
+            showModal('success', `LedgerFlow ${version} Updated`, `What's new:\n\n${lines.map(item => `• ${item}`).join('\n')}`, 'Got it');
+        }
 
-            if (requestedTab !== 'settings' && !requestsDownload) return;
-
-            if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-
-            const forceDestination = () => {
-                const panelIds = ['dashboard', 'reports', 'settings'];
-                panelIds.forEach((id) => {
-                    const panel = document.getElementById(`panel-${id}`);
-                    if (!panel) return;
-                    panel.classList.toggle('hidden', id !== 'settings');
-                    panel.classList.remove(
-                        'lf-slide-out-left',
-                        'lf-slide-out-right',
-                        'lf-slide-in-left',
-                        'lf-slide-in-right'
-                    );
-                });
-
-                currentTab = 'settings';
-                panelIds.forEach((id) => {
-                    const button = document.getElementById(`tab-${id}`);
-                    if (!button) return;
-                    button.className = id === 'settings'
-                        ? 'border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active'
-                        : 'border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all';
-                });
-
-                const card = document.getElementById('android-app-download-card');
-                if (!card) return;
-                // This page is opened in Chrome, never inside the native WebView.
-                card.classList.remove('hidden');
-
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                        card.scrollIntoView({ behavior: 'auto', block: 'start', inline: 'nearest' });
-                        window.scrollBy({ top: -20, left: 0, behavior: 'auto' });
-                    });
-                });
-            };
-
-            // Reapply after all startup stages. Profile/cloud initialization can
-            // otherwise restore another tab after the first route attempt.
-            [0, 50, 150, 300, 600, 1000, 1600, 2500, 4000, 6000].forEach((delay) => {
-                window.setTimeout(forceDestination, delay);
-            });
-            window.addEventListener('load', forceDestination, { once: true });
-            window.addEventListener('pageshow', forceDestination, { once: true });
-        })();
+        async function checkLedgerFlowUpdate(manual = false) {
+            let update = null;
+            try {
+                const response = await fetch(`${LEDGERFLOW_UPDATE_CONFIG_URL}?t=${Date.now()}`, { cache: 'no-store', headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error(`Update configuration lookup failed (${response.status})`);
+                update = await response.json();
+                const latestVersion = String(update?.version || '').replace(/^v/i, '');
+                const installedVersion = (isNativeLedgerFlowApp() ? await getNativeLedgerFlowVersion() : null) || LEDGERFLOW_APP_VERSION;
+                const currentEl = document.getElementById('ledgerflow-current-version');
+                const latestEl = document.getElementById('ledgerflow-latest-version');
+                const badge = document.getElementById('ledgerflow-update-version-badge');
+                if (currentEl) currentEl.textContent = installedVersion;
+                if (latestEl) latestEl.textContent = latestVersion || 'Unavailable';
+                if (badge) badge.textContent = `Version ${installedVersion}`;
+                renderLedgerFlowReleaseNotes(update);
+                if (latestVersion && compareVersions(latestVersion, installedVersion) > 0) {
+                    if (isNativeLedgerFlowApp()) showLedgerFlowUpdateNotice(update, installedVersion);
+                    else if (manual) showModal('info', `LedgerFlow ${latestVersion} is available`, update?.message || 'Download the latest Android APK to update.');
+                } else {
+                    await showLedgerFlowPostUpdateNotes(update, installedVersion);
+                    if (manual) showModal('success', 'You are up to date', `LedgerFlow ${installedVersion} is the latest version.`);
+                }
+            } catch (error) {
+                console.warn('LedgerFlow update check failed:', error);
+                const latestEl = document.getElementById('ledgerflow-latest-version');
+                if (latestEl) latestEl.textContent = 'Unable to check';
+                if (manual) showModal('error', 'Update Check Failed', 'LedgerFlow could not check for updates. Please try again later.');
+            }
+        }
 
         configureAndroidDownloadAvailability();
 
         window.addEventListener('load', () => {
             configureAndroidDownloadAvailability();
-            setTimeout(checkLedgerFlowUpdate, 1200);
+            if (isNativeLedgerFlowApp()) setTimeout(() => checkLedgerFlowUpdate(false), 1200);
         });
 
         // PWA Install Prompt
@@ -9399,7 +10120,641 @@ function archiveProfile(
         });
     </script>
 
-    <script src="./js/auto-cloud.js?v=28"></script>
+<script>
+        // ==========================================================
+        // TRANSACTION IMPORT CENTER
+        // PDF statements, password-protected PDFs, pasted/shared SMS,
+        // source detection, duplicate protection and batch importing.
+        // ==========================================================
+        let importDraft = [];
+        let importPdfJsPromise = null;
+
+        function openTransactionImport() {
+            let modal = document.getElementById('transaction-import-modal');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'transaction-import-modal';
+                modal.className = 'fixed inset-0 z-[100] hidden bg-slate-950/70 backdrop-blur-md lf-unified-modal p-3 sm:p-6 overflow-y-auto';
+                modal.innerHTML = `
+                    <div class="min-h-full flex items-center justify-center" data-import-backdrop="true">
+                    <div id="transaction-import-panel" role="dialog" aria-modal="true" class="w-full max-w-3xl bg-white/90 dark:bg-slate-900/85 backdrop-blur-2xl rounded-3xl shadow-2xl border border-white/60 dark:border-white/10 overflow-hidden">
+                      <div class="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-700">
+                        <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Import Transactions</h3><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Import a statement, payment message or shared transaction details.</p></div>
+                        <div class="flex items-center gap-3"><button type="button" onclick="openImportHistory()" class="text-xs font-bold text-emerald-600">History</button><button type="button" onclick="closeTransactionImport()" class="text-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white">×</button></div>
+                      </div>
+                      <div class="p-5 space-y-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <label id="import-mode-pdf" onclick="selectImportMode('pdf')" class="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-5 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-colors">
+                            <input id="import-pdf-input" type="file" accept="application/pdf,.pdf" class="hidden" onchange="selectImportMode('pdf');handleImportPdf(this.files[0])">
+                            <div class="text-2xl mb-2">📄</div><div class="font-bold text-slate-900 dark:text-white">Import PDF Statement</div><div class="text-xs text-slate-500 mt-1">Paytm, GPay, PhonePe, bank statements, etc.</div>
+                          </label>
+                          <label id="import-mode-image" onclick="selectImportMode('image')" class="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"><input id="import-image-input" type="file" accept="image/*" class="hidden" onchange="selectImportMode('image');handleImportImage(this.files[0])"><div class="text-2xl mb-2">🧾</div><div class="font-bold text-slate-900 dark:text-white">Import Receipt Image</div><div class="text-xs text-slate-500 mt-1">Screenshots and receipts with AI extraction</div></label>
+                          <button id="import-mode-message" type="button" onclick="selectImportMode('message');showSmsImport()" class="text-left rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                            <div class="text-2xl mb-2">💬</div><div class="font-bold text-slate-900 dark:text-white">Import from Message</div><div class="text-xs text-slate-500 mt-1">Paste or import a transaction SMS/message</div>
+                          </button>
+                        </div>
+                        <div id="import-status" class="hidden text-sm rounded-xl p-3"></div>
+                        <div id="import-sms-area" class="hidden space-y-3">
+                          <textarea id="import-sms-text" rows="5" placeholder="Paste a bank, UPI or payment transaction message here..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 p-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                          <div class="flex gap-2 flex-wrap"><button type="button" onclick="parseImportSms()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Read Message</button><button type="button" onclick="aiParseImportText()" class="font-bold px-4 py-2.5 rounded-xl border border-indigo-300 text-indigo-700 dark:text-indigo-300">✨ AI Read & Verify</button></div>
+                        </div>
+                        <div id="import-preview" class="hidden"></div>
+                      </div>
+                    </div></div>`;
+                document.body.appendChild(modal);
+            }
+            modal.onclick = (event) => { const panel=document.getElementById('transaction-import-panel'); if (panel && !panel.contains(event.target)) closeTransactionImport(); };
+            modal.classList.remove('hidden');
+            importDraft = [];
+            const preview = document.getElementById('import-preview'); if (preview) preview.classList.add('hidden');
+            setImportStatus('', '');
+        }
+        function clearImportSourceData(){
+            const pdf=document.getElementById('import-pdf-input'); const image=document.getElementById('import-image-input'); const sms=document.getElementById('import-sms-text');
+            if(pdf) pdf.value=''; if(image) image.value=''; if(sms) sms.value='';
+            window.__ledgerflowImportFiles=[];
+        }
+        function selectImportMode(mode){
+            ['pdf','image','message'].forEach(name=>{ const el=document.getElementById('import-mode-'+name); if(el) el.classList.remove('bg-emerald-50/70','dark:bg-emerald-950/25','shadow-[0_0_28px_rgba(5,150,105,.16)]'); });
+            const selected=document.getElementById('import-mode-'+mode); if(selected) selected.classList.add('bg-emerald-50/70','dark:bg-emerald-950/25','shadow-[0_0_28px_rgba(5,150,105,.16)]');
+            if(mode!=='message'){ const area=document.getElementById('import-sms-area'); if(area) area.classList.add('hidden'); const sms=document.getElementById('import-sms-text'); if(sms) sms.value=''; }
+            if(mode!=='pdf'){ const pdf=document.getElementById('import-pdf-input'); if(pdf) pdf.value=''; }
+            if(mode!=='image'){ const image=document.getElementById('import-image-input'); if(image) image.value=''; }
+            importDraft=[]; const preview=document.getElementById('import-preview'); if(preview) preview.classList.add('hidden');
+            setImportStatus('', '');
+        }
+        function closeTransactionImport() { document.getElementById('transaction-import-modal')?.classList.add('hidden'); clearImportSourceData(); importDraft=[]; }
+        document.addEventListener('keydown',(event)=>{ if(event.key==='Escape'&&!document.getElementById('transaction-import-modal')?.classList.contains('hidden')) closeTransactionImport(); });
+        function setImportStatus(message, kind='info') {
+            const el=document.getElementById('import-status'); if(!el) return;
+            if(!message){el.className='hidden';el.textContent='';return;}
+            const cls=kind==='error'?'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300':kind==='success'?'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300':'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200';
+            el.className='text-sm rounded-xl p-3 '+cls; el.textContent=message;
+        }
+        function showSmsImport(){ document.getElementById('import-sms-area')?.classList.remove('hidden'); document.getElementById('import-pdf-input') && (document.getElementById('import-pdf-input').value=''); document.getElementById('import-image-input') && (document.getElementById('import-image-input').value=''); document.getElementById('import-sms-text')?.focus(); }
+
+        async function loadPdfJs() {
+            if (window.pdfjsLib) {
+                if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                return window.pdfjsLib;
+            }
+            if (importPdfJsPromise) return importPdfJsPromise;
+            importPdfJsPromise = new Promise((resolve,reject)=>{
+                const script=document.createElement('script');
+                script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+                script.onload=()=>{
+                    if(!window.pdfjsLib){ reject(new Error('PDF reader failed to initialize.')); return; }
+                    window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                    resolve(window.pdfjsLib);
+                };
+                script.onerror=()=>reject(new Error('PDF reader could not be loaded. Check your internet connection.'));
+                document.head.appendChild(script);
+            });
+            return importPdfJsPromise;
+        }
+
+        function pdfPageTextByRows(content) {
+            const rows=[];
+            for (const item of content.items||[]) {
+                const text=String(item.str||'').trim(); if(!text) continue;
+                const y=Math.round((item.transform?.[5]||0)*2)/2;
+                const x=item.transform?.[4]||0;
+                let row=rows.find(r=>Math.abs(r.y-y)<=2.5);
+                if(!row){row={y,items:[]};rows.push(row);}
+                row.items.push({x,text});
+            }
+            return rows.sort((a,b)=>b.y-a.y).map(r=>r.items.sort((a,b)=>a.x-b.x).map(i=>i.text).join(' | ')).join('\n');
+        }
+
+        function ledgerFlowApiUrl(path){
+            if(window.location.protocol==='http:' || window.location.protocol==='https:') return path;
+            return 'https://ledgerflow-pink.vercel.app'+path;
+        }
+        async function aiInterpretImport({text='', imageDataUrl='', fileName='', kind='transaction'}) {
+            const body = imageDataUrl ? {imageDataUrl,fileName,kind,text} : {text,fileName,kind};
+            try {
+                const r=await fetch(ledgerFlowApiUrl('/api/parse-transaction'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+                const data=await r.json().catch(()=>({})); if(!r.ok) throw new Error(data.error||'AI analysis failed'); return data.transactions||[];
+            } catch(error) {
+                // Text imports still work offline/local without a deployed API.
+                if(text.trim()){ const parsed=parseStatementText(text,detectImportSource(text+' '+fileName)); if(parsed.length) return parsed; }
+                throw new Error((window.location.protocol==='file:'?'AI server could not be reached. Connect to the internet or deploy LedgerFlow first. ': '')+(error.message||'AI analysis failed'));
+            }
+        }
+        async function handleImportImage(file) {
+            if(!file) return; setImportStatus('AI is reading '+file.name+'…');
+            try { const dataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(new Error('Unable to read image'));r.readAsDataURL(file);});
+                const tx=await aiInterpretImport({imageDataUrl:dataUrl,fileName:file.name,kind:'receipt'});
+                if(!tx.length) throw new Error('No transaction could be confidently extracted from this image.');
+                importDraft=normalizeImportedTransactions(tx,'AI Receipt'); renderImportPreview(); setImportStatus(`${importDraft.length} transaction(s) extracted from receipt image. Review before importing.`,'success');
+            } catch(e){setImportStatus(e.message||'Unable to read receipt image.','error');}
+        }
+        function normalizeImportedTransactions(items, fallbackSource='Imported') { return (items||[]).map(t=>({...t,date:t.date||new Date().toISOString().slice(0,10),description:t.description||'Imported transaction',amount:Math.abs(Number(t.amount)||0),type:/receive|income|credit/i.test(t.type||'')?'Receive':'Payment',source:t.source||fallbackSource,referenceId:t.referenceId||''})).filter(t=>t.amount>0); }
+        async function handleImportPdf(file) {
+            if (!file) return;
+            setImportStatus('Reading '+file.name+'…');
+            try {
+                const pdfjs = await loadPdfJs();
+                const data = new Uint8Array(await file.arrayBuffer());
+                let password = '';
+                let task = pdfjs.getDocument({data, password});
+                let pdf;
+                try { pdf=await task.promise; }
+                catch(err) {
+                    if (err?.name === 'PasswordException' || /password/i.test(String(err?.message||''))) {
+                        password = window.prompt('This PDF is password protected. Enter the PDF password:') || '';
+                        if (!password) throw new Error('A password is required to read this statement.');
+                        task = pdfjs.getDocument({data, password}); pdf=await task.promise;
+                    } else throw err;
+                }
+                let text='';
+                for(let pageNo=1; pageNo<=pdf.numPages; pageNo++) {
+                    const page=await pdf.getPage(pageNo); const content=await page.getTextContent();
+                    text += '\n' + pdfPageTextByRows(content);
+                }
+                const source=detectImportSource(text+' '+file.name);
+                if (!text.trim()) {
+                    setImportStatus('No selectable text found. Running scanned-PDF OCR page by page…');
+                    text = await ocrScannedPdf(pdf, file.name);
+                    if (!text.trim()) throw new Error('OCR could not extract readable transaction information from this scanned PDF.');
+                }
+                const parsedStatement=parseImportedStatement(text,file.name); const provider=parsedStatement.provider||source; let transactions=parsedStatement.transactions||[];
+                // Statement parsers are the source of truth when they found actual rows. AI is used as a fallback,
+                // preventing a statement summary/total from replacing many correctly parsed transactions.
+                if (!transactions.length) {
+                    const ai=await aiInterpretImport({text, fileName:file.name, kind:'PDF statement'});
+                    transactions=normalizeImportedTransactions(ai, source+' AI');
+                }
+                transactions=transactions.filter(tx=>Number(tx.amount)>0 && !/^(?:total|opening|closing|available|summary)\b/i.test(String(tx.description||'').trim()));
+                if (!transactions.length) throw new Error('No individual transactions could be confidently detected. Try another statement format or import the transaction message instead.');
+                importDraft=transactions;
+                setImportStatus(`${transactions.length} transaction${transactions.length===1?'':'s'} detected from ${provider}. Review them before importing.`, 'success');
+                renderImportPreview();
+            } catch(err) { console.error('PDF import failed',err); setImportStatus(err.message||'Unable to read this PDF.', 'error'); }
+        }
+
+        async function ocrScannedPdf(pdf, fileName) {
+            let extracted='';
+            for (let pageNo=1; pageNo<=pdf.numPages; pageNo++) {
+                setImportStatus(`Running OCR on page ${pageNo} of ${pdf.numPages}…`);
+                const page=await pdf.getPage(pageNo);
+                const viewport=page.getViewport({scale:1.5});
+                const canvas=document.createElement('canvas'); canvas.width=Math.ceil(viewport.width); canvas.height=Math.ceil(viewport.height);
+                const ctx=canvas.getContext('2d',{willReadFrequently:false});
+                await page.render({canvasContext:ctx,viewport}).promise;
+                // Keep images below typical request limits while preserving readable statement text.
+                const dataUrl=canvas.toDataURL('image/jpeg',0.82);
+                try {
+                    const tx=await aiInterpretImport({imageDataUrl:dataUrl,fileName:`${fileName} page ${pageNo}`,kind:'scanned bank statement OCR'});
+                    if(tx?.length) extracted += '\n'+tx.map(t=>`${t.date||''} | ${t.description||''} | ${t.amount||''} | ${t.type||''} | ${t.referenceId||''}`).join('\n');
+                } catch(error) { console.warn('OCR page failed',pageNo,error); }
+            }
+            return extracted;
+        }
+
+
+        // Multi-provider statement import. Provider detection always happens before bank detection:
+        // a Paytm/UPI statement may mention several banks in its transaction rows.
+        const STATEMENT_PROVIDERS = {
+            Paytm: /paytm statement|passbook payments history|payments done by you on paytm|paytm passbook/i,
+            'Google Pay': /google pay|gpay|googlepay/i,
+            PhonePe: /phonepe|phone pe/i,
+            'Navi UPI': /navi(?:\s+upi)?/i
+        };
+        function detectStatementProvider(text, fileName='') {
+            const sample=String(text||'')+' '+String(fileName||'');
+            for (const [provider,rx] of Object.entries(STATEMENT_PROVIDERS)) if(rx.test(sample)) return provider;
+            return null;
+        }
+        function statementLines(text) {
+            return String(text||'').replace(/\u0000/g,'').split(/\n+/).map(line=>line.trim()).filter(Boolean);
+        }
+        function parseStatementDate(value) {
+            const m=String(value||'').match(/(\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})/);
+            return m ? normalizeDate(m[1]) : '';
+        }
+        function transactionBlocks(text, startAt='') {
+            let lines=statementLines(text);
+            if(startAt){ const i=lines.findIndex(line=>startAt.test(line)); if(i>=0) lines=lines.slice(i+1); }
+            const blocks=[]; let current=null;
+            for(const line of lines){
+                if(/^(?:page\s+\d+|transaction details|passbook payments history|date\s*(?:&|and)?\s*time|description|amount|status|notes?|tags?|account)\b/i.test(line)) continue;
+                const date=parseStatementDate(line);
+                if(date){ if(current?.lines?.length) blocks.push(current); current={date,lines:[line]}; }
+                else if(current) current.lines.push(line);
+            }
+            if(current?.lines?.length) blocks.push(current);
+            return blocks;
+        }
+        function transactionAmountFromBlock(lines) {
+            const candidates=[];
+            for(let lineIndex=0;lineIndex<lines.length;lineIndex++){
+                const line=String(lines[lineIndex]);
+                if(/\b(?:total money|opening balance|closing balance|available balance|summary|statement period)\b/i.test(line)) continue;
+                for(const m of line.matchAll(/([+\-])\s*(?:₹|rs\.?|inr)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/gi)) candidates.push({amount:amountFrom(m[2]),sign:m[1],score:10+lineIndex});
+                for(const m of line.matchAll(/(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/gi)) candidates.push({amount:amountFrom(m[1]),sign:'',score:5+lineIndex});
+            }
+            candidates.sort((a,b)=>b.score-a.score);
+            return candidates.find(x=>x.amount>0)||null;
+        }
+        function transactionDescriptionFromBlock(lines, provider, amount) {
+            const all=[];
+            for(const original of lines){
+                let line=String(original)
+                    .replace(/\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}/g,' ')
+                    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:am|pm))?\b/ig,' ')
+                    .replace(/(?:[+\-]\s*)?(?:₹|rs\.?|inr)\s*[0-9][0-9,]*(?:\.\d{1,2})?/ig,' ')
+                    .replace(/\|/g,' ').replace(/\s+/g,' ').trim();
+                if(!line || /^[-+]?\s*[0-9,.]+$/.test(line)) continue;
+                if(/^(?:tag|tags?|account|bank|notes?|status|success|completed|upi|transaction id|utr|reference|ref)\s*[:|]/i.test(line)) continue;
+                if(/\b(?:kotak|hdfc|icici|axis|state bank|sbi|punjab national bank|pnb)\b/i.test(line) && !/^(?:paid|payment|received|money|sent|transferred|bill)/i.test(line)) continue;
+                if(/^(?:passbook|payments history|page\s+\d+|total money|statement)/i.test(line)) continue;
+                all.push(line);
+            }
+            const preferred=all.find(x=>/\b(?:paid|payment|received|money sent|sent to|transferred|bill payment|credited|debited)\b/i.test(x))||all[0]||'Imported transaction';
+            return cleanImportedDescription([preferred], '');
+        }
+        function parsePaytmStatement(text) {
+            const start=/passbook payments history/i;
+            const blocks=transactionBlocks(text,start);
+            const out=[];
+            for(const block of blocks){
+                const joined=block.lines.join(' | ');
+                if(/\b(?:total money paid|total money received|number of payments|summary)\b/i.test(joined)) continue;
+                const money=transactionAmountFromBlock(block.lines); if(!money) continue;
+                const description=transactionDescriptionFromBlock(block.lines,'Paytm',money.amount);
+                if(!description || /^(?:total|summary|imported transaction)$/i.test(description)) continue;
+                const type=money.sign==='+' || /\b(?:received|credited|refund|cashback)\b/i.test(joined) ? 'Receive' : 'Payment';
+                out.push(makeImportedTx({date:block.date,description,amount:money.amount,type,source:'Paytm'}));
+            }
+            return dedupeImportedTransactions(out);
+        }
+        function parseProviderStatement(text, provider) {
+            if(provider==='Paytm') return parsePaytmStatement(text);
+            // Other providers have different layouts. This block parser is deliberately conservative and
+            // falls back to the generic row parser rather than converting statement summaries into transactions.
+            const blocks=transactionBlocks(text);
+            const out=[];
+            for(const block of blocks){
+                const joined=block.lines.join(' | ');
+                if(/\b(?:total|opening balance|closing balance|available balance|summary|statement period)\b/i.test(joined)) continue;
+                const money=transactionAmountFromBlock(block.lines); if(!money) continue;
+                const description=transactionDescriptionFromBlock(block.lines,provider,money.amount);
+                const type=money.sign==='+' || /\b(?:received|credited|refund|cashback|deposit)\b/i.test(joined) ? 'Receive':'Payment';
+                if(description && description!=='Imported transaction') out.push(makeImportedTx({date:block.date,description,amount:money.amount,type,source:provider}));
+            }
+            return dedupeImportedTransactions(out);
+        }
+        function dedupeImportedTransactions(items) {
+            const seen=new Set();
+            return (items||[]).filter(tx=>{
+                const key=[tx.date,Number(tx.amount).toFixed(2),tx.type,String(tx.description||'').toLowerCase().replace(/\s+/g,' ').trim()].join('|');
+                if(seen.has(key)) return false; seen.add(key); return true;
+            });
+        }
+        function parseImportedStatement(text, fileName='') {
+            const provider=detectStatementProvider(text,fileName);
+            if(provider){ const rows=parseProviderStatement(text,provider); if(rows.length) return {provider,transactions:rows}; }
+            const bank=detectBank(text);
+            if(bank){ const rows=parseDedicatedBankStatement(text,bank); if(rows.length) return {provider:bank,transactions:rows}; }
+            return {provider:'Statement',transactions:parseStatementText(text,'Statement')};
+        }
+
+        const BANK_PARSERS = {
+            'State Bank of India': /state bank of india|\bsbi\b/i,
+            'HDFC Bank': /hdfc bank/i,
+            'ICICI Bank': /icici bank/i,
+            'Axis Bank': /axis bank/i,
+            'Kotak Mahindra Bank': /kotak/i,
+            'IDFC FIRST Bank': /idfc first|idfc bank/i,
+            'AU Small Finance Bank': /au small finance|\bau bank\b/i
+        };
+        function detectBank(text) {
+            for (const [bank,rx] of Object.entries(BANK_PARSERS)) if(rx.test(String(text))) return bank;
+            return null;
+        }
+        function parseDedicatedBankStatement(text, bank) {
+            // Preserve PDF row boundaries. Flattening whitespace here merged an entire
+            // statement into one synthetic row and could turn statement totals into a
+            // single transaction.
+            const cleaned=String(text)
+              .split(/\n+/)
+              .map(line=>line
+                .replace(/\b(?:Opening Balance|Closing Balance|Available Balance|Page \d+ of \d+)\b.*$/i,'')
+                .replace(/\b(?:Txn Date|Transaction Date|Value Date|Narration|Particulars|Withdrawal|Deposit|Debit|Credit)\b/gi,' ')
+                .replace(/[ \t]{2,}/g,' ')
+                .trim())
+              .filter(Boolean)
+              .join('\n');
+            return parseStatementText(cleaned, bank||'Bank Statement').map(tx=>({...tx,source:bank||tx.source}));
+        }
+
+        function detectImportSource(text) {
+            const provider=detectStatementProvider(text); if(provider) return provider;
+            const t=String(text).toLowerCase();
+            const bank=detectBank(text); if(bank) return bank;
+            if(t.includes('paytm')) return 'Paytm';
+            if(t.includes('google pay')||t.includes('gpay')) return 'Google Pay';
+            if(t.includes('phonepe')||t.includes('phone pe')) return 'PhonePe';
+            if(t.includes('navi')) return 'Navi';
+            if(t.includes('upi')) return 'UPI / Bank';
+            return 'Bank Statement';
+        }
+        function normalizeDate(value) {
+            if(!value) return null;
+            let v=String(value).trim().replace(/\./g,'/').replace(/-/g,'/');
+            const iso=/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(v);
+            if(iso) return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+            const dmy=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(v);
+            if(dmy){ let y=dmy[3]; if(y.length===2)y='20'+y; return `${y}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`; }
+            const d=new Date(value); if(!Number.isNaN(d.getTime())) return d.toISOString().slice(0,10);
+            return null;
+        }
+        function amountFrom(value){ const n=Number(String(value||'').replace(/[^0-9.]/g,'')); return Number.isFinite(n)&&n>0?n:null; }
+        function inferType(text, debit, credit) {
+            if(credit && !debit) return 'Receive'; if(debit && !credit) return 'Payment';
+            const t=String(text).toLowerCase();
+            if(/credited|received|refund|salary|deposit|cashback/.test(t)) return 'Receive';
+            return 'Payment';
+        }
+        function makeImportedTx({date,description,amount,type,source,referenceId=''}){
+            const normalizedDescription=(description||'Imported transaction').trim().slice(0,300); const learned=learnedCategory(normalizedDescription); return {id:crypto.randomUUID(),date:normalizeDate(date)||new Date().toISOString().slice(0,10),description:normalizedDescription,amount:Number(amount),type:type==='Receive'?'Receive':'Payment',timestamp:Date.now(),source:source||'Imported',referenceId,category:learned||undefined,categorySource:learned?'learned':undefined};
+        }
+        function cleanImportedDescription(parts, type) {
+            const ignored=/^(?:tag|category|bank|account|a\/c|ref(?:erence)?|utr|upi|txn(?:\s*id)?|transaction id|balance|status|mode|payment mode)\s*:?$/i;
+            const cleaned=(parts||[]).map(part=>String(part||'')
+                .replace(/\b(?:\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})\b/g,' ')
+                .replace(/(?:₹|rs\.?|inr)\s*[+\-]?\s*[0-9][0-9,]*(?:\.\d{1,2})?/gi,' ')
+                .replace(/^[+\-]\s*(?:₹|rs\.?|inr)?\s*$/i,' ')
+                .replace(/^\s*(?:tag|category|bank|account|a\/c)\s*:\s*/i,'')
+                .replace(/\b(?:debit|credit|dr|cr)\b/gi,' ')
+                .replace(/\s+/g,' ').trim())
+                .filter(Boolean)
+                .filter(part=>!ignored.test(part))
+                .filter(part=>!/^[-+]?\d+(?:\.\d+)?$/.test(part));
+            const preferred=cleaned.filter(part=>!/(?:^|\s)(?:kotak|hdfc|icici|axis|sbi|state bank|bank)$/i.test(part));
+            const value=(preferred.join(' ').trim()||cleaned.join(' ').trim()||'Imported transaction').slice(0,300);
+            if(/^(received from|payment to|paid to|sent to|credited by|debited to)\b/i.test(value)) return value;
+            return value;
+        }
+        function parseStatementText(text, source) {
+            const lines=String(text||'').replace(/\u0000/g,'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+            const isSummary=line=>/\b(?:total(?: amount| money| paid| received)?|opening balance|closing balance|available balance|grand total|statement period|total transactions|number of payments|page\s+\d+)\b/i.test(line);
+            const dateRx=/(\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[a-z]*\s*,?\s*\d{2,4})/i;
+            const blocks=[]; let current=null;
+            for(const line of lines){
+                if(isSummary(line)) { if(current) current.lines.push(line); continue; }
+                const match=line.match(dateRx);
+                if(match){ if(current?.lines?.length) blocks.push(current); current={date:match[1],lines:[line]}; }
+                else if(current) current.lines.push(line);
+            }
+            if(current?.lines?.length) blocks.push(current);
+            const found=[];
+            for(const block of blocks){
+                const joined=block.lines.join(' | ');
+                if(isSummary(joined)) continue;
+                const money=[];
+                for(let idx=0;idx<block.lines.length;idx++){
+                    const line=block.lines[idx];
+                    for(const m of line.matchAll(/([+\-])\s*(?:₹|rs\.?|inr)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/gi)) money.push({value:amountFrom(m[2]),sign:m[1],score:20-idx});
+                    for(const m of line.matchAll(/(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/gi)) money.push({value:amountFrom(m[1]),sign:'',score:15-idx});
+                    for(const m of line.matchAll(/\b(?:amount|amt|paid|debited|credited|received)\s*(?:of|is|:|\-)?\s*₹?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/gi)) money.push({value:amountFrom(m[1]),sign:'',score:10-idx});
+                }
+                const amount=money.filter(x=>x.value>0).sort((a,b)=>b.score-a.score)[0];
+                if(!amount) continue;
+                const type=amount.sign==='+'||/\b(?:received|credited|refund|cashback|deposit|money added)\b/i.test(joined)?'Receive':'Payment';
+                const useful=block.lines.map(line=>String(line)
+                    .replace(dateRx,' ')
+                    .replace(/(?:[+\-]\s*)?(?:₹|rs\.?|inr)?\s*[0-9][0-9,]*(?:\.\d{1,2})?/gi,' ')
+                    .replace(/\b(?:tag|bank|account|status|utr|upi ref(?:erence)?|transaction id|reference id|ref)\s*:?\s*[^|]*/gi,' ')
+                    .replace(/\|/g,' ').replace(/\s+/g,' ').trim())
+                    .filter(line=>line && !isSummary(line) && !/^(?:paytm|google pay|phonepe|navi|kotak|hdfc|icici|axis|sbi|bank)$/i.test(line));
+                const preferred=useful.find(x=>/\b(?:received from|paid to|payment to|sent to|credited by|debited to|transfer(?:red)?|cashback|refund)\b/i.test(x))||useful.find(x=>/[a-z]{3,}/i.test(x));
+                const description=cleanImportedDescription([preferred||'Imported transaction'],type);
+                if(!description || /^imported transaction$/i.test(description)) continue;
+                found.push(makeImportedTx({date:block.date,description,amount:amount.value,type,source}));
+            }
+            if(!found.length){
+                // A strict line parser for one-line statement rows.
+                for(const line of lines){
+                    if(isSummary(line)||!dateRx.test(line)) continue;
+                    const amountMatch=[...line.matchAll(/(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/gi)].pop();
+                    if(!amountMatch) continue;
+                    const amount=amountFrom(amountMatch[1]); if(!amount) continue;
+                    const dm=line.match(dateRx); const type=inferType(line,/\b(?:paid|debited|dr)\b|\-/i.test(line),/\b(?:received|credited|cr)\b|\+/i.test(line));
+                    const description=cleanImportedDescription([line],type);
+                    if(description && description!=='Imported transaction') found.push(makeImportedTx({date:dm?.[1],description,amount,type,source}));
+                }
+            }
+            const unique=new Map();
+            for(const tx of found){const key=[tx.date,tx.amount,tx.type,tx.description.toLowerCase().replace(/\s+/g,' ')].join('|');if(!unique.has(key))unique.set(key,tx);}
+            return [...unique.values()].slice(0,1000);
+        }
+        function extractMessageAmount(raw) {
+            const matches=[];
+            const patterns=[
+                /(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/gi,
+                /\b(?:amount|amt|paid|debited|credited|received|payment of|purchase of)\s*(?:of|is|:|\-)?\s*₹?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/gi
+            ];
+            for(const rx of patterns) for(const m of raw.matchAll(rx)){const value=amountFrom(m[1]); if(value) matches.push(value);}
+            return matches[0]||null;
+        }
+        function cleanParty(value='') {
+            return String(value).replace(/(?:\s+(?:on|ref(?:erence)?|upi|utr|txn|transaction|id|using|via|from account|a\/?c)\b.*|[.,;].*)$/i,'').replace(/\b(?:upi|utr)\b.*$/i,'').trim().replace(/\s{2,}/g,' ').slice(0,120);
+        }
+        function parseMessageText(text, source='Message') {
+            const raw=String(text||'').replace(/\s+/g,' ').trim(); if(!raw) return null;
+            const amount=extractMessageAmount(raw); if(!amount) return null;
+            const dateMatch=raw.match(/(\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})/);
+            const type=inferType(raw,/debited|paid|sent|spent|withdrawn|purchase/i.test(raw),/credited|received|deposit|refund/i.test(raw));
+            const partyPatterns=type==='Receive'
+                ? [/(?:received from|credited(?:\s+by|\s+from)?|from)\s+([^,.;]+?)(?=\s+(?:on|ref|upi|utr|txn|transaction|id|using|via)\b|[.,;]|$)/i]
+                : [/(?:paid to|sent to|payment to|upi payment to|merchant|at)\s+([^,.;]+?)(?=\s+(?:on|ref|upi|utr|txn|transaction|id|using|via)\b|[.,;]|$)/i, /\bto\s+([^,.;]+?)(?=\s+(?:on|ref|upi|utr|txn|transaction|id|using|via)\b|[.,;]|$)/i];
+            let party=''; for(const rx of partyPatterns){const m=raw.match(rx); if(m?.[1]){party=cleanParty(m[1]); if(party)break;}}
+            const description=party ? `${type==='Receive'?'Received from':'Payment to'} ${party}` : (type==='Receive'?'Money received':'Payment transaction');
+            return makeImportedTx({date:dateMatch?.[1],description,amount,type,source});
+        }
+        function sanitizeAiTransactions(items, text='', fallbackSource='AI Import') {
+            const baseline=parseMessageText(text,fallbackSource);
+            const cleaned=normalizeImportedTransactions(items,fallbackSource).map(tx=>{
+                const rawDesc=String(tx.description||'').trim();
+                const amount=Number(tx.amount)||0;
+                // For a single SMS/message, a deterministic currency/amount match is safer than IDs or reference numbers.
+                if(baseline && items.length===1) return {...tx,amount:baseline.amount,description:baseline.description,type:baseline.type,date:baseline.date||tx.date,source:tx.source||fallbackSource};
+                return {...tx,description:rawDesc||'Imported transaction',amount};
+            }).filter(tx=>tx.amount>0);
+            return cleaned;
+        }
+        async function aiParseImportText(){
+            const text=document.getElementById('import-sms-text')?.value||''; if(!text.trim()){setImportStatus('Paste transaction text first.','error');return;}
+            setImportStatus('AI is reading and structuring the transaction…');
+            try{
+                const list=await aiInterpretImport({text,kind:'transaction message'});
+                importDraft=sanitizeAiTransactions(list,text,'AI Message Import');
+                if(!importDraft.length){const fallback=parseMessageText(text,'SMS / Shared Message'); if(fallback) importDraft=[fallback];}
+                if(!importDraft.length)throw new Error('AI could not confidently identify a transaction.');
+                setImportStatus(`${importDraft.length} transaction(s) extracted by AI. Review before importing.`,'success');renderImportPreview();
+            }catch(e){console.error(e);const fallback=parseMessageText(text,'SMS / Shared Message');if(fallback){importDraft=[fallback];setImportStatus('Transaction detected locally. Review before importing.','success');renderImportPreview();}else setImportStatus(e.message||'AI analysis failed.','error');}
+        }
+        async function handleImportSharedPdf(payload){
+            try{if(!payload?.base64)throw new Error('The shared PDF could not be transferred.');const binary=atob(payload.base64);const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);const file=new File([bytes],payload.name||'shared-statement.pdf',{type:'application/pdf'});openTransactionImport();await handleImportPdf(file);
+            }catch(e){setImportStatus(e.message||'Unable to open the shared PDF.','error');}}
+        function parseImportSms(){ const text=document.getElementById('import-sms-text')?.value||''; const tx=parseMessageText(text,'SMS / Shared Message'); if(!tx){setImportStatus('No transaction amount could be detected in that message.','error');return;} importDraft=[tx]; setImportStatus('Transaction detected. Review it before importing.','success'); renderImportPreview(); }
+
+        function importFingerprint(tx){ return [tx.date,Number(tx.amount).toFixed(2),String(tx.type||''),String(tx.description||'').toLowerCase().replace(/[^a-z0-9]/g,'')].join('|'); }
+        function isDuplicateImported(tx, existing){
+            if(tx.referenceId && existing.some(e=>e.referenceId&&e.referenceId===tx.referenceId)) return true;
+            const fp=importFingerprint(tx); if(existing.some(e=>importFingerprint(e)===fp)) return true;
+            // Fuzzy safety check: same date, amount and type, with closely matching description.
+            return existing.some(e=>e.date===tx.date&&Number(e.amount)===Number(tx.amount)&&e.type===tx.type&&String(e.description).toLowerCase()===String(tx.description).toLowerCase());
+        }
+        function escapeImport(value){ const d=document.createElement('div');d.textContent=value==null?'':String(value);return d.innerHTML; }
+        function renderImportPreview(){
+            const box=document.getElementById('import-preview'); if(!box)return;
+            const profiles=getActiveProfiles();
+            const activeBlob=state.transactions||[];
+            const rows=importDraft.map((tx,i)=>`<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-2 text-center"><input type="checkbox" data-import-index="${i}" checked></td><td class="p-2 text-xs">${escapeImport(tx.date)}</td><td class="p-2 text-xs">${escapeImport(tx.description)}</td><td class="p-2 text-xs">${tx.type==='Receive'?'Receive':'Payment'}</td><td class="p-2 text-xs font-bold text-right whitespace-nowrap">${formatCurrency(tx.amount)}</td></tr>`).join('');
+            box.innerHTML=`<div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 dark:bg-slate-800 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between"><div><div class="font-bold text-sm text-slate-900 dark:text-white">Review ${importDraft.length} detected transaction${importDraft.length===1?'':'s'}</div><div class="text-xs text-slate-500 mt-1">Duplicates are checked against the selected profile when importing.</div></div><select id="import-profile-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">${profiles.map(p=>`<option value="${p.id}" ${p.id===state.activeProfileId?'selected':''}>${escapeImport(p.name)}</option>`).join('')}</select></div><div class="max-h-72 overflow-auto"><table class="w-full min-w-[680px]"><thead class="sticky top-0 bg-white dark:bg-slate-900 text-xs text-slate-500"><tr><th class="p-2">✓</th><th class="p-2 text-left">Date</th><th class="p-2 text-left">Description</th><th class="p-2 text-left">Type</th><th class="p-2 text-right">Amount</th></tr></thead><tbody>${rows}</tbody></table></div><div class="p-3 border-t border-slate-200 dark:border-slate-700 flex justify-end"><button type="button" onclick="commitImportedTransactions()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Import Selected</button></div></div>`;
+            box.classList.remove('hidden');
+        }
+        const IMPORT_HISTORY_KEY = 'ledgerflow_import_history_v2';
+        const CATEGORY_LEARNING_KEY = 'ledgerflow_category_learning_v2';
+        function activeProfileImportKey(){ return `${IMPORT_HISTORY_KEY}_${state.activeProfileId||'global'}`; }
+        function activeProfileLearningKey(){ return `${CATEGORY_LEARNING_KEY}_${state.activeProfileId||'global'}`; }
+        function getImportHistory(profileId=state.activeProfileId){ try{return JSON.parse(localStorage.getItem(`${IMPORT_HISTORY_KEY}_${profileId||'global'}`)||'[]')}catch(e){return[]} }
+        function saveImportHistory(items, profileId=state.activeProfileId){ const normalized=Array.isArray(items)?items.slice(0,200):[]; localStorage.setItem(`${IMPORT_HISTORY_KEY}_${profileId||'global'}`,JSON.stringify(normalized)); const blob=profileId?loadProfileData(profileId):null; if(blob){blob.importHistory=normalized;saveProfileData(profileId,blob);} }
+        function getCategoryLearning(profileId=state.activeProfileId){ try{return JSON.parse(localStorage.getItem(`${CATEGORY_LEARNING_KEY}_${profileId||'global'}`)||'{}')}catch(e){return{}} }
+        function saveCategoryLearning(data, profileId=state.activeProfileId){ const normalized=data&&typeof data==='object'?data:{}; localStorage.setItem(`${CATEGORY_LEARNING_KEY}_${profileId||'global'}`,JSON.stringify(normalized)); const blob=profileId?loadProfileData(profileId):null; if(blob){blob.categoryLearning=normalized;saveProfileData(profileId,blob);} }
+        function normalizeMerchantName(description=''){
+            return String(description).toLowerCase()
+                .replace(/(?:upi|imps|neft|rtgs|pos|payment|paid|received|from|to|via|ref|txn|transaction|order|purchase)/g,' ')
+                .replace(/[0-9]+/g,' ').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+        }
+        function merchantTokens(description=''){ return [...new Set(normalizeMerchantName(description).split(' ').filter(x=>x.length>2))]; }
+        function similarityScore(a,b){ const A=new Set(merchantTokens(a)),B=new Set(merchantTokens(b)); if(!A.size||!B.size)return 0; let common=0;for(const x of A)if(B.has(x))common++;return common/(A.size+B.size-common); }
+        function getImportHistoryLegacy(){ try{return JSON.parse(localStorage.getItem(IMPORT_HISTORY_KEY)||'[]')}catch(e){return[]} }
+        function migrateImportAndLearning(){
+            const profileId=state.activeProfileId;if(!profileId)return;
+            const blob=loadProfileData(profileId);
+            if(Array.isArray(blob.importHistory)&&!localStorage.getItem(`${IMPORT_HISTORY_KEY}_${profileId}`))localStorage.setItem(`${IMPORT_HISTORY_KEY}_${profileId}`,JSON.stringify(blob.importHistory));
+            if(blob.categoryLearning&&typeof blob.categoryLearning==='object'&&!localStorage.getItem(`${CATEGORY_LEARNING_KEY}_${profileId}`))localStorage.setItem(`${CATEGORY_LEARNING_KEY}_${profileId}`,JSON.stringify(blob.categoryLearning));
+        }
+        function recordImportBatch(profileId, transactions, meta={}){
+            const history=getImportHistory();
+            const batch={id:crypto.randomUUID(),profileId,createdAt:Date.now(),transactionIds:transactions.map(t=>t.id),count:transactions.length,source:meta.source||'Import',files:meta.files||[],undone:false};
+            history.unshift(batch); saveImportHistory(history); return batch;
+        }
+        function undoImportBatch(batchId){
+            const history=getImportHistory(); const batch=history.find(x=>x.id===batchId); if(!batch||batch.undone)return false;
+            const removeIds=new Set(batch.transactionIds||[]);
+            if(batch.profileId===state.activeProfileId){ state.transactions=state.transactions.filter(t=>!removeIds.has(t.id)); saveState(); renderApp(); }
+            else { const data=loadProfileData(batch.profileId); data.transactions=(data.transactions||[]).filter(t=>!removeIds.has(t.id)); saveProfileData(batch.profileId,data); }
+            batch.undone=true; saveImportHistory(history); return true;
+        }
+        async function learnCategory(description, category){
+            if(!description||!category)return;
+            const data=getCategoryLearning(); const key=normalizeMerchantName(description)||String(description).toLowerCase().trim(); if(!key)return;
+            const current=data[key]||{merchant:key,examples:[],categories:{},confidence:0};
+            current.examples=[...new Set([...(current.examples||[]),String(description).slice(0,160)])].slice(-20);
+            current.categories=current.categories||{}; current.categories[category]=(Number(current.categories[category])||0)+1;
+            const ranked=Object.entries(current.categories).sort((a,b)=>b[1]-a[1]);
+            current.category=ranked[0]?.[0]||category; current.confidence=ranked.length?(ranked[0][1]/Math.max(1,Object.values(current.categories).reduce((a,b)=>a+b,0))):1; current.updatedAt=Date.now();
+            data[key]=current; saveCategoryLearning(data);
+            // Shared server learning is deliberately limited to normalized merchant/category votes.
+            // Raw SMS, statements, amounts, dates, profile IDs and personal identifiers are never sent.
+            try { await fetch('/api/ai-learning',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'learn',merchant:key,category})}); } catch (error) { console.warn('Shared AI learning unavailable', error); }
+        }
+        async function sharedLearnedCategory(description){
+            const merchant=normalizeMerchantName(description); if(!merchant)return null;
+            try { const r=await fetch('/api/ai-learning',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'lookup',merchant})}); const d=await r.json(); return r.ok&&d.category&&Number(d.confidence)>=0.6?d.category:null; } catch (error) { return null; }
+        }
+        function learnedCategory(description){
+            try{const data=getCategoryLearning(); const key=normalizeMerchantName(description)||String(description||'').toLowerCase().trim();
+                if(data[key]?.category)return data[key].category;
+                let best=null,bestScore=0; for(const [merchant,entry] of Object.entries(data)){const score=similarityScore(key,merchant);if(score>bestScore){bestScore=score;best=entry;}}
+                return bestScore>=0.5?best?.category||'':'';
+            }catch(e){return ''}
+        }
+        function suggestLearnedCategory(description){ const category=learnedCategory(description); return category?{category,source:'learned',confidence:getCategoryLearning()[normalizeMerchantName(description)]?.confidence||0.65}:null; }
+        function openImportHistory(){
+            closeTransactionImport();
+            let modal=document.getElementById('import-history-modal');
+            if(!modal){
+                modal=document.createElement('div'); modal.id='import-history-modal';
+                modal.className='fixed inset-0 z-[120] hidden bg-slate-950/70 backdrop-blur-md lf-unified-modal p-4 sm:p-6';
+                document.body.appendChild(modal);
+                modal.addEventListener('click',(event)=>{const panel=modal.querySelector('section');if(panel&&!panel.contains(event.target))closeImportHistory();});
+            }
+            renderImportHistoryModal(); modal.classList.remove('hidden');
+        }
+        function closeImportHistory(){document.getElementById('import-history-modal')?.classList.add('hidden');}
+        function renderImportHistoryModal(){
+            const modal=document.getElementById('import-history-modal'); if(!modal)return;
+            const items=getImportHistory();
+            const rows=items.length?items.map(x=>`<div class="border-b border-slate-200/70 dark:border-white/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">${escapeImport(x.source||'Import')} · ${Number(x.count)||0} transaction(s)</div><div class="text-xs text-slate-500 mt-1">${new Date(x.createdAt).toLocaleString()}${x.undone?' · Reversed':''}${x.files?.length?' · '+x.files.map(escapeImport).join(', '):''}</div></div>${!x.undone?`<button class="rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300 font-semibold px-4 py-2" onclick="undoImportBatchFromHistory('${x.id}')">Undo Import</button>`:'<span class="text-xs font-semibold text-slate-400">Reversed</span>'}</div>`).join(''):'<div class="p-8 text-center text-slate-500">No imports yet.</div>';
+            modal.innerHTML=`<div class="min-h-full flex items-center justify-center"><section class="w-full max-w-2xl rounded-3xl bg-white/92 dark:bg-slate-900/88 backdrop-blur-2xl border border-white/60 dark:border-white/10 shadow-2xl overflow-hidden" role="dialog" aria-modal="true"><header class="p-5 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between"><div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Import History</h3><p class="text-xs text-slate-500 mt-1">Review or reverse previous imports.</p></div><button class="text-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white" onclick="closeImportHistory()">×</button></header><div class="max-h-[70vh] overflow-auto">${rows}</div></section></div>`;
+        }
+        function undoImportBatchFromHistory(id){if(undoImportBatch(id)){renderImportHistoryModal();showModal('success','Import Reversed','The transactions from this import were removed.');}}
+        function showImportHistory(){openImportHistory();}
+        // Unified outside-click dismissal for every application popup and modal.
+        // This also covers dynamically generated dialogs after they are re-rendered.
+        function setupLedgerFlowPopupDismissal(){
+            const rules=[
+                ['export-modal', 'div', 'closeExportModal'],
+                ['custom-modal', 'div', 'closeModal'],
+                ['transaction-import-modal', '#transaction-import-panel', 'closeTransactionImport'],
+                ['import-history-modal', 'section', 'closeImportHistory'],
+                ['mobile-tx-details-modal', '.lf-mobile-detail-sheet', 'closeMobileTransactionDetails']
+            ];
+            document.addEventListener('click',(event)=>{
+                for(const [id,selector,closer] of rules){
+                    const modal=document.getElementById(id);
+                    if(!modal || modal.classList.contains('hidden')) continue;
+                    const panel=modal.querySelector(selector);
+                    if(!panel || panel.contains(event.target)) continue;
+                    const fn=window[closer];
+                    if(typeof fn==='function') fn();
+                }
+            },true);
+        }
+        setupLedgerFlowPopupDismissal();
+        async function importMultipleStatements(files){
+            const all=[]; const names=[];
+            for(const file of [...files]){ names.push(file.name); try{const text=await extractPdfText(file); let parsed=parseStatementText(text,detectImportSource(text+' '+file.name)); if(!parsed.length) parsed=await aiInterpretImport({text,fileName:file.name,kind:'PDF statement'}); all.push(...normalizeImportedTransactions(parsed,file.name));}catch(e){console.error('Multi-import failed',file.name,e);} }
+            importDraft=all; window.__ledgerflowImportFiles=names; renderImportPreview(); setImportStatus(`${all.length} transaction(s) detected from ${names.length} statement(s). Review before importing.`,'success');
+        }
+        function commitImportedTransactions(){
+            const profileId=document.getElementById('import-profile-select')?.value; if(!profileId){setImportStatus('Select a profile first.','error');return;}
+            const selected=[...document.querySelectorAll('[data-import-index]:checked')].map(el=>importDraft[Number(el.dataset.importIndex)]).filter(Boolean); if(!selected.length){setImportStatus('Select at least one transaction.','error');return;}
+            const targetBlob=profileId===state.activeProfileId?{transactions:state.transactions}:loadProfileData(profileId);
+            const existing=Array.isArray(targetBlob.transactions)?targetBlob.transactions:[];
+            const newTx=selected.filter(tx=>!isDuplicateImported(tx,existing));
+            const duplicates=selected.length-newTx.length;
+            if(!newTx.length){setImportStatus(`Nothing imported: all ${selected.length} selected transaction(s) already appear to exist in this profile.`,'error');return;}
+            if(profileId===state.activeProfileId){ pushUndo(`${newTx.length} imported transaction${newTx.length===1?'':'s'}`); state.transactions.push(...newTx); saveState(); renderApp(); if(state.autoSync&&resolveSyncTarget())scheduleUpload(); }
+            else { targetBlob.transactions=[...existing,...newTx]; saveProfileData(profileId,targetBlob); renderProfileSwitcher(); }
+            recordImportBatch(profileId,newTx,{source:newTx[0]?.source||'Import',files:window.__ledgerflowImportFiles||[]});
+            clearImportSourceData();
+            importDraft=[];
+            const previewAfterImport=document.getElementById('import-preview'); if(previewAfterImport) previewAfterImport.classList.add('hidden');
+            setImportStatus(`${newTx.length} transaction${newTx.length===1?'':'s'} imported successfully${duplicates?`; ${duplicates} possible duplicate(s) skipped`:''}.`,'success');
+            if(duplicates) setTimeout(()=>showModal('success','Import Completed',`${newTx.length} transaction(s) imported and ${duplicates} possible duplicate(s) skipped.`),100);
+        }
+
+        // Shared content can be delivered by Android/native integrations by
+        // dispatching this event or writing the pending payload to localStorage.
+        window.addEventListener('ledgerflow-share', event=>{
+            const detail=event.detail||{}; openTransactionImport();
+            if(detail.text){ showSmsImport(); const area=document.getElementById('import-sms-text'); if(area){area.value=detail.text; parseImportSms();} } else if(detail.pdfBase64){ handleImportSharedPdf({base64:detail.pdfBase64,name:detail.name}); } else if(detail.imageBase64){ handleImportSharedImage(detail); }
+        });
+        async function handleImportSharedImage(payload){try{const mime=payload.mimeType||'image/jpeg';const dataUrl=`data:${mime};base64,${payload.imageBase64}`;const tx=await aiInterpretImport({imageDataUrl:dataUrl,fileName:payload.name||'shared-receipt',kind:'shared receipt'});if(!tx.length)throw new Error('No transaction could be extracted from the shared image.');importDraft=normalizeImportedTransactions(tx,'Shared Receipt');renderImportPreview();setImportStatus(`${importDraft.length} transaction(s) extracted from shared receipt. Review before importing.`,'success');}catch(e){setImportStatus(e.message||'Unable to read shared image.','error');}}
+        (function consumePendingSharedText(){
+            try{ const text=localStorage.getItem('ledgerflow_pending_share_text'); if(text){localStorage.removeItem('ledgerflow_pending_share_text'); setTimeout(()=>window.dispatchEvent(new CustomEvent('ledgerflow-share',{detail:{text}})),600);} }catch(e){}
+        })();
+
+</script>
+
+        <script src="./js/auto-cloud.js?v=28"></script>
 
     <!-- Service Worker Registration -->
     <script>
@@ -9425,5 +10780,41 @@ function archiveProfile(
             }
         }
     </script>
+
+<script>
+(function(){
+ const key='ledgerflow_sms_detection_settings';
+ window.getSmsPlugin=()=>window.Capacitor?.Plugins?.SmsDetection;
+ function sync(){
+   const enabled=!!document.getElementById('sms-detection-toggle')?.checked;
+   const notifications=!!document.getElementById('sms-notification-toggle')?.checked;
+   const tr=document.getElementById('sms-detection-track'),th=document.getElementById('sms-detection-thumb');
+   if(tr)tr.className='w-11 h-6 '+(enabled?'bg-emerald-600':'bg-slate-300')+' rounded-full relative transition-colors'; if(th)th.style.transform=enabled?'translateX(20px)':'translateX(0)';
+   const nr=document.getElementById('sms-notification-track'),nh=document.getElementById('sms-notification-thumb');
+   if(nr)nr.className='w-11 h-6 '+(notifications?'bg-emerald-600':'bg-slate-300')+' rounded-full relative transition-colors'; if(nh)nh.style.transform=notifications?'translateX(20px)':'translateX(0)';
+ }
+ window.syncSmsToggleUi=sync;
+ window.refreshSmsDetectionSettings=async()=>{const saved=JSON.parse(localStorage.getItem(key)||'{}');const t=document.getElementById('sms-detection-toggle'),n=document.getElementById('sms-notification-toggle'),st=document.getElementById('sms-detection-status');if(!t)return;t.checked=!!saved.enabled;if(n)n.checked=saved.notifications!==false;try{const p=getSmsPlugin();if(p){const r=await p.getStatus();if(r.enabled!==undefined)t.checked=!!r.enabled;if(r.notifications!==undefined&&n)n.checked=!!r.notifications;if(st)st.textContent=r.granted?'SMS permission granted. Detection is optional and can be disabled anytime.':'SMS permission is required only when detection is enabled.'}}catch(e){if(st)st.textContent='Automatic SMS detection is available in the LedgerFlow Android app.'}sync();};
+ window.saveSmsDetectionSettings=async()=>{const enabled=!!document.getElementById('sms-detection-toggle')?.checked;const notifications=!!document.getElementById('sms-notification-toggle')?.checked;localStorage.setItem(key,JSON.stringify({enabled,notifications}));try{const p=getSmsPlugin();if(p?.setNotificationsEnabled)await p.setNotificationsEnabled({enabled:notifications});}catch(e){console.warn('Notification preference could not be saved natively',e);}sync();};
+ window.toggleSmsDetection=async enabled=>{const p=getSmsPlugin();if(enabled){const ok=confirm('Enable Automatic Transaction Detection? LedgerFlow will process only transaction-related bank and UPI SMS messages and will ask you to review each transaction before adding it.');if(!ok){document.getElementById('sms-detection-toggle').checked=false;sync();return;}try{if(p){const r=await p.requestPermission();if(!r.granted){alert('SMS permission was not granted.');document.getElementById('sms-detection-toggle').checked=false;sync();return;}await p.setEnabled({enabled:true});}}catch(e){alert('SMS detection permission could not be enabled: '+(e.message||e));document.getElementById('sms-detection-toggle').checked=false;}}else{try{if(p)await p.setEnabled({enabled:false});}catch(e){console.warn(e);}}await saveSmsDetectionSettings();};
+ window.addEventListener('load',async()=>{setTimeout(refreshSmsDetectionSettings,1200);try{const p=getSmsPlugin();if(p){const r=await p.getPendingSms();if(r.text){openTransactionImport();selectImportMode('message');showSmsImport();const tx=document.getElementById('import-sms-text');if(tx){tx.value=r.text;if(typeof parseImportSms==='function')parseImportSms();}await p.clearPendingSms();}}}catch(e){}});
+})();
+        // Close floating navigation surfaces when the user taps outside them.
+        document.addEventListener('pointerdown', (event) => {
+            const profileMenu = document.getElementById('profile-menu');
+            const profileBtn = document.getElementById('profile-menu-btn');
+            if (profileMenu && !profileMenu.classList.contains('hidden') && !profileMenu.contains(event.target) && !(profileBtn && profileBtn.contains(event.target))) closeProfileMenu();
+            const mobileMenu = document.getElementById('mobile-menu');
+            const hamburger = document.getElementById('hamburger-btn');
+            if (mobileMenu && mobileMenu.classList.contains('open') && !mobileMenu.contains(event.target) && !(hamburger && hamburger.contains(event.target))) closeMobileMenu();
+            const mobileProfile = document.getElementById('mobile-profile-menu');
+            const mobileProfileBtn = document.getElementById('mobile-profile-menu-btn');
+            if (mobileProfile && !mobileProfile.classList.contains('hidden') && !mobileProfile.contains(event.target) && !(mobileProfileBtn && mobileProfileBtn.contains(event.target))) closeMobileProfileMenu();
+        });
+        window.addEventListener('resize', () => {
+            const menu = document.getElementById('mobile-profile-menu');
+            if (menu && !menu.classList.contains('hidden')) positionMobileProfileMenu();
+        });
+</script>
 </body>
 </html>

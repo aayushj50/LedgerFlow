@@ -845,7 +845,15 @@ async function apiRequest(
 
           reconcileDate,
 
-          reconcileEnabled
+          reconcileEnabled,
+
+          importHistory: Array.isArray(resolvedBlob.importHistory) ? resolvedBlob.importHistory : [],
+
+          categoryLearning: resolvedBlob.categoryLearning && typeof resolvedBlob.categoryLearning === 'object' ? resolvedBlob.categoryLearning : {},
+
+          // Persist every profile-level LedgerFlow preference as one JSON object so
+          // newly added settings automatically survive cross-device synchronization.
+          ledgerFlowSettings: resolvedBlob.settings && typeof resolvedBlob.settings === 'object' ? resolvedBlob.settings : {}
         }
       },
 
@@ -1099,6 +1107,18 @@ async function apiRequest(
             cloudSettings.reconcileEnabled,
             true
           );
+      }
+
+      if (Array.isArray(cloudSettings.importHistory)) {
+        blob.importHistory = cloudSettings.importHistory;
+        try { localStorage.setItem(`${IMPORT_HISTORY_KEY}_${profile.id}`, JSON.stringify(blob.importHistory)); } catch (error) {}
+      }
+      if (cloudSettings.categoryLearning && typeof cloudSettings.categoryLearning === 'object') {
+        blob.categoryLearning = cloudSettings.categoryLearning;
+        try { localStorage.setItem(`${CATEGORY_LEARNING_KEY}_${profile.id}`, JSON.stringify(blob.categoryLearning)); } catch (error) {}
+      }
+      if (cloudSettings.ledgerFlowSettings && typeof cloudSettings.ledgerFlowSettings === 'object') {
+        blob.settings = cloudSettings.ledgerFlowSettings;
       }
 
       blob.tabName =

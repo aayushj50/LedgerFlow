@@ -156,3 +156,29 @@ Open `http://localhost:3000`. The service worker deliberately bypasses `/api/*` 
 
 ## Startup OAuth behavior
 Google OAuth is never launched automatically during startup. The app renders cached data first and only uses an already-valid browser-session access token for background sync. Interactive authorization is available only from an explicit user action. This avoids mobile/PWA Google authorization pages appearing over the dashboard.
+
+
+## v2.3.0 Multi-provider import parser
+PDF imports now detect Paytm, Google Pay, PhonePe and Navi UPI before bank names appearing inside transaction rows. Known Paytm statements are parsed from the Passbook Payments History section and statement summary totals are excluded. Bank-specific and generic statement parsers remain fallbacks.
+
+## AI provider configuration
+
+LedgerFlow uses a server-side provider chain for transaction imports:
+
+1. Local parsing and learned merchant categories in the app whenever possible.
+2. Gemini when `GEMINI_API_KEY` is configured.
+3. OpenRouter when `OPENROUTER_API_KEY` is configured.
+4. Optional OpenAI fallback when `OPENAI_API_KEY` is configured.
+
+Add secrets only in Vercel Environment Variables. Never expose them through frontend variables, Android assets, or GitHub commits.
+
+Recommended Vercel variables:
+
+- `AI_PRIMARY_PROVIDER=gemini`
+- `GEMINI_API_KEY=<your key>`
+- `GEMINI_TRANSACTION_MODEL=gemini-2.5-flash`
+- `OPENROUTER_API_KEY=<your key>`
+- `OPENROUTER_TRANSACTION_MODEL=openrouter/free`
+- `APP_URL=https://ledgerflow-pink.vercel.app`
+
+The server automatically tries the next configured provider when the primary provider fails. Free-provider quotas and availability can still change, so no third-party cloud provider should be treated as permanently unlimited.

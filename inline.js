@@ -4706,3 +4706,210 @@
             }
         }
     
+
+
+
+        // ==========================================================
+        // TRANSACTION IMPORT CENTER
+        // PDF statements, password-protected PDFs, pasted/shared SMS,
+        // source detection, duplicate protection and batch importing.
+        // ==========================================================
+        let importDraft = [];
+        let importPdfJsPromise = null;
+
+        function openTransactionImport() {
+            let modal = document.getElementById('transaction-import-modal');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'transaction-import-modal';
+                modal.className = 'fixed inset-0 z-[100] hidden bg-slate-950/60 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto';
+                modal.innerHTML = `
+                    <div class="min-h-full flex items-center justify-center">
+                    <div class="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                      <div class="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-700">
+                        <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Import Transactions</h3><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Import a statement, payment message or shared transaction details.</p></div>
+                        <button type="button" onclick="closeTransactionImport()" class="text-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white">×</button>
+                      </div>
+                      <div class="p-5 space-y-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <label class="cursor-pointer rounded-xl border-2 border-dashed border-emerald-300 dark:border-emerald-800 p-5 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-colors">
+                            <input id="import-pdf-input" type="file" accept="application/pdf,.pdf" class="hidden" onchange="handleImportPdf(this.files[0])">
+                            <div class="text-2xl mb-2">📄</div><div class="font-bold text-slate-900 dark:text-white">Import PDF Statement</div><div class="text-xs text-slate-500 mt-1">Paytm, GPay, PhonePe, Navi and bank statements</div>
+                          </label>
+                          <button type="button" onclick="showSmsImport()" class="text-left rounded-xl border border-slate-200 dark:border-slate-700 p-5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                            <div class="text-2xl mb-2">💬</div><div class="font-bold text-slate-900 dark:text-white">Import from Message</div><div class="text-xs text-slate-500 mt-1">Paste or import a transaction SMS/message</div>
+                          </button>
+                        </div>
+                        <div id="import-status" class="hidden text-sm rounded-xl p-3"></div>
+                        <div id="import-sms-area" class="hidden space-y-3">
+                          <textarea id="import-sms-text" rows="5" placeholder="Paste a bank, UPI or payment transaction message here..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 p-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                          <button type="button" onclick="parseImportSms()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Read Message</button>
+                        </div>
+                        <div id="import-preview" class="hidden"></div>
+                      </div>
+                    </div></div>`;
+                document.body.appendChild(modal);
+            }
+            modal.classList.remove('hidden');
+            importDraft = [];
+            const preview = document.getElementById('import-preview'); if (preview) preview.classList.add('hidden');
+            setImportStatus('', '');
+        }
+        function closeTransactionImport() { document.getElementById('transaction-import-modal')?.classList.add('hidden'); }
+        function setImportStatus(message, kind='info') {
+            const el=document.getElementById('import-status'); if(!el) return;
+            if(!message){el.className='hidden';el.textContent='';return;}
+            const cls=kind==='error'?'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-300':kind==='success'?'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300':'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200';
+            el.className='text-sm rounded-xl p-3 '+cls; el.textContent=message;
+        }
+        function showSmsImport(){ document.getElementById('import-sms-area')?.classList.remove('hidden'); document.getElementById('import-sms-text')?.focus(); }
+
+        async function loadPdfJs() {
+            if (window.pdfjsLib) return window.pdfjsLib;
+            if (importPdfJsPromise) return importPdfJsPromise;
+            importPdfJsPromise = new Promise((resolve,reject)=>{
+                const script=document.createElement('script');
+                script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs';
+                script.type='module';
+                script.onload=()=>resolve(window.pdfjsLib);
+                script.onerror=()=>reject(new Error('PDF reader could not be loaded. Check your internet connection.'));
+                document.head.appendChild(script);
+            });
+            // PDF.js module does not expose a global in all builds; import directly as fallback.
+            try { return await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs'); }
+            catch (e) { return importPdfJsPromise; }
+        }
+
+        async function handleImportPdf(file) {
+            if (!file) return;
+            setImportStatus('Reading '+file.name+'…');
+            try {
+                const pdfjs = await loadPdfJs();
+                const data = new Uint8Array(await file.arrayBuffer());
+                let password = '';
+                let task = pdfjs.getDocument({data, password});
+                try { await task.promise; }
+                catch(err) {
+                    if (err?.name === 'PasswordException' || /password/i.test(String(err?.message||''))) {
+                        password = window.prompt('This PDF is password protected. Enter the PDF password:') || '';
+                        if (!password) throw new Error('A password is required to read this statement.');
+                        task = pdfjs.getDocument({data, password});
+                        await task.promise;
+                    } else throw err;
+                }
+                const pdf=await task.promise;
+                let text='';
+                for(let pageNo=1; pageNo<=pdf.numPages; pageNo++) {
+                    const page=await pdf.getPage(pageNo); const content=await page.getTextContent();
+                    text += '\n' + content.items.map(item=>item.str).join(' ');
+                }
+                if (!text.trim()) throw new Error('No selectable text was found. Scanned-PDF OCR is planned for a future update.');
+                const source=detectImportSource(text+' '+file.name);
+                const transactions=parseStatementText(text, source);
+                if (!transactions.length) throw new Error('No transactions could be confidently detected. Try another statement format or import the transaction message instead.');
+                importDraft=transactions;
+                setImportStatus(`${transactions.length} transaction${transactions.length===1?'':'s'} detected from ${source}. Review them before importing.`, 'success');
+                renderImportPreview();
+            } catch(err) { console.error('PDF import failed',err); setImportStatus(err.message||'Unable to read this PDF.', 'error'); }
+        }
+
+        function detectImportSource(text) {
+            const t=String(text).toLowerCase();
+            if(t.includes('paytm')) return 'Paytm';
+            if(t.includes('google pay')||t.includes('gpay')) return 'Google Pay';
+            if(t.includes('phonepe')||t.includes('phone pe')) return 'PhonePe';
+            if(t.includes('navi')) return 'Navi';
+            if(t.includes('upi')) return 'UPI / Bank';
+            return 'Bank Statement';
+        }
+        function normalizeDate(value) {
+            if(!value) return null;
+            let v=String(value).trim().replace(/\./g,'/').replace(/-/g,'/');
+            const iso=/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(v);
+            if(iso) return `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+            const dmy=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(v);
+            if(dmy){ let y=dmy[3]; if(y.length===2)y='20'+y; return `${y}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`; }
+            const d=new Date(value); if(!Number.isNaN(d.getTime())) return d.toISOString().slice(0,10);
+            return null;
+        }
+        function amountFrom(value){ const n=Number(String(value||'').replace(/[^0-9.]/g,'')); return Number.isFinite(n)&&n>0?n:null; }
+        function inferType(text, debit, credit) {
+            if(credit && !debit) return 'Receive'; if(debit && !credit) return 'Payment';
+            const t=String(text).toLowerCase();
+            if(/credited|received|refund|salary|deposit|cashback/.test(t)) return 'Receive';
+            return 'Payment';
+        }
+        function makeImportedTx({date,description,amount,type,source,referenceId=''}){
+            return {id:crypto.randomUUID(),date:normalizeDate(date)||new Date().toISOString().slice(0,10),description:(description||'Imported transaction').trim().slice(0,300),amount:Number(amount),type:type==='Receive'?'Receive':'Payment',timestamp:Date.now(),source:source||'Imported',referenceId};
+        }
+        function parseStatementText(text, source) {
+            const lines=String(text).split(/\n+/).map(x=>x.trim()).filter(Boolean);
+            const found=[]; const dateRx=/(\d{4}[\/-]\d{1,2}[\/-]\d{1,2}|\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})/;
+            const moneyRx=/(?:₹|Rs\.?|INR)?\s*([0-9]{1,3}(?:,[0-9]{2,3})*(?:\.\d{1,2})?|[0-9]+(?:\.\d{1,2})?)/gi;
+            // Line-oriented parser works across most exported statement layouts.
+            for(let i=0;i<lines.length;i++){
+                const line=lines[i]; const dm=line.match(dateRx); if(!dm) continue;
+                const amounts=[...line.matchAll(moneyRx)].map(m=>amountFrom(m[0])).filter(Boolean);
+                if(!amounts.length) {
+                    for(let j=1;j<=2&&i+j<lines.length;j++) amounts.push(...[...lines[i+j].matchAll(moneyRx)].map(m=>amountFrom(m[0])).filter(Boolean));
+                }
+                const amount=amounts.find(a=>a>0); if(!amount) continue;
+                const desc=line.replace(dateRx,'').replace(/(?:₹|Rs\.?|INR)?\s*[0-9][0-9,.]*/gi,'').replace(/\s+/g,' ').trim() || lines[i+1] || 'Imported transaction';
+                const type=inferType(line+' '+lines.slice(i,i+3).join(' '), /debit|dr\b|paid|debited/i.test(line), /credit|cr\b|received|credited/i.test(line));
+                found.push(makeImportedTx({date:dm[1],description:desc,amount,type,source}));
+            }
+            // Message-style fallback: one transaction from full text.
+            if(!found.length){ const tx=parseMessageText(text,source); if(tx) found.push(tx); }
+            const unique=new Map(); for(const tx of found){ const key=[tx.date,tx.amount,tx.description.toLowerCase()].join('|'); if(!unique.has(key))unique.set(key,tx); }
+            return [...unique.values()].slice(0,1000);
+        }
+        function parseMessageText(text, source='Message') {
+            const raw=String(text||'').trim(); if(!raw) return null;
+            const amountMatch=raw.match(/(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i) || raw.match(/(?:amount(?: of)?|for)\s*[:\-]?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/i);
+            const amount=amountFrom(amountMatch?.[1]); if(!amount) return null;
+            const dateMatch=raw.match(/(\d{4}[\/-]\d{1,2}[\/-]\d{1,2}|\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})/);
+            const party=raw.match(/(?:to|from|paid to|received from|beneficiary)\s+([A-Za-z0-9 .&@_-]{2,80})/i)?.[1]?.replace(/[,.].*$/,'').trim();
+            const type=inferType(raw,/debited|paid|sent|spent|withdrawn/i.test(raw),/credited|received|deposit/i.test(raw));
+            return makeImportedTx({date:dateMatch?.[1],description:party ? `${type==='Receive'?'Received from':'Payment to'} ${party}` : raw.slice(0,160),amount,type,source});
+        }
+        function parseImportSms(){ const text=document.getElementById('import-sms-text')?.value||''; const tx=parseMessageText(text,'SMS / Shared Message'); if(!tx){setImportStatus('No transaction amount could be detected in that message.','error');return;} importDraft=[tx]; setImportStatus('Transaction detected. Review it before importing.','success'); renderImportPreview(); }
+
+        function importFingerprint(tx){ return [tx.date,Number(tx.amount).toFixed(2),String(tx.type||''),String(tx.description||'').toLowerCase().replace(/[^a-z0-9]/g,'')].join('|'); }
+        function isDuplicateImported(tx, existing){
+            if(tx.referenceId && existing.some(e=>e.referenceId&&e.referenceId===tx.referenceId)) return true;
+            const fp=importFingerprint(tx); if(existing.some(e=>importFingerprint(e)===fp)) return true;
+            // Fuzzy safety check: same date, amount and type, with closely matching description.
+            return existing.some(e=>e.date===tx.date&&Number(e.amount)===Number(tx.amount)&&e.type===tx.type&&String(e.description).toLowerCase()===String(tx.description).toLowerCase());
+        }
+        function escapeImport(value){ const d=document.createElement('div');d.textContent=value==null?'':String(value);return d.innerHTML; }
+        function renderImportPreview(){
+            const box=document.getElementById('import-preview'); if(!box)return;
+            const profiles=getActiveProfiles();
+            const activeBlob=state.transactions||[];
+            const rows=importDraft.map((tx,i)=>`<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-2 text-center"><input type="checkbox" data-import-index="${i}" checked></td><td class="p-2 text-xs">${escapeImport(tx.date)}</td><td class="p-2 text-xs">${escapeImport(tx.description)}</td><td class="p-2 text-xs">${tx.type==='Receive'?'Receive':'Payment'}</td><td class="p-2 text-xs font-bold text-right">${formatCurrency(tx.amount)}</td></tr>`).join('');
+            box.innerHTML=`<div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 dark:bg-slate-800 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between"><div><div class="font-bold text-sm text-slate-900 dark:text-white">Review ${importDraft.length} detected transaction${importDraft.length===1?'':'s'}</div><div class="text-xs text-slate-500 mt-1">Duplicates are checked against the selected profile when importing.</div></div><select id="import-profile-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">${profiles.map(p=>`<option value="${p.id}" ${p.id===state.activeProfileId?'selected':''}>${escapeImport(p.name)}</option>`).join('')}</select></div><div class="max-h-72 overflow-auto"><table class="w-full"><thead class="sticky top-0 bg-white dark:bg-slate-900 text-xs text-slate-500"><tr><th class="p-2">✓</th><th class="p-2 text-left">Date</th><th class="p-2 text-left">Description</th><th class="p-2 text-left">Type</th><th class="p-2 text-right">Amount</th></tr></thead><tbody>${rows}</tbody></table></div><div class="p-3 border-t border-slate-200 dark:border-slate-700 flex justify-end"><button type="button" onclick="commitImportedTransactions()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Import Selected</button></div></div>`;
+            box.classList.remove('hidden');
+        }
+        function commitImportedTransactions(){
+            const profileId=document.getElementById('import-profile-select')?.value; if(!profileId){setImportStatus('Select a profile first.','error');return;}
+            const selected=[...document.querySelectorAll('[data-import-index]:checked')].map(el=>importDraft[Number(el.dataset.importIndex)]).filter(Boolean); if(!selected.length){setImportStatus('Select at least one transaction.','error');return;}
+            const targetBlob=profileId===state.activeProfileId?{transactions:state.transactions}:loadProfileData(profileId);
+            const existing=Array.isArray(targetBlob.transactions)?targetBlob.transactions:[];
+            const newTx=selected.filter(tx=>!isDuplicateImported(tx,existing));
+            const duplicates=selected.length-newTx.length;
+            if(!newTx.length){setImportStatus(`Nothing imported: all ${selected.length} selected transaction(s) already appear to exist in this profile.`,'error');return;}
+            if(profileId===state.activeProfileId){ pushUndo(`${newTx.length} imported transaction${newTx.length===1?'':'s'}`); state.transactions.push(...newTx); saveState(); renderApp(); if(state.autoSync&&resolveSyncTarget())scheduleUpload(); }
+            else { targetBlob.transactions=[...existing,...newTx]; saveProfileData(profileId,targetBlob); renderProfileSwitcher(); }
+            setImportStatus(`${newTx.length} transaction${newTx.length===1?'':'s'} imported successfully${duplicates?`; ${duplicates} possible duplicate(s) skipped`:''}.`,'success');
+            if(duplicates) setTimeout(()=>showModal('success','Import Completed',`${newTx.length} transaction(s) imported and ${duplicates} possible duplicate(s) skipped.`),100);
+        }
+
+        // Shared content can be delivered by Android/native integrations by
+        // dispatching this event or writing the pending payload to localStorage.
+        window.addEventListener('ledgerflow-share', event=>{
+            const detail=event.detail||{}; openTransactionImport();
+            if(detail.text){ showSmsImport(); const area=document.getElementById('import-sms-text'); if(area){area.value=detail.text; parseImportSms();} }
+        });
+        (function consumePendingSharedText(){
+            try{ const text=localStorage.getItem('ledgerflow_pending_share_text'); if(text){localStorage.removeItem('ledgerflow_pending_share_text'); setTimeout(()=>window.dispatchEvent(new CustomEvent('ledgerflow-share',{detail:{text}})),600);} }catch(e){}
+        })();
