@@ -1,12 +1,15 @@
 package com.ledgerflow.app;
 
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
+import android.content.IntentFilter;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.Settings;
-import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 
@@ -16,37 +19,39 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
-import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
-/** Native Android updater: download the APK, then open Android's installer. */
+/**
+ * Native Android APK updater.
+ *
+ * Flow:
+ * WebView Update Now -> DownloadManager -> APK download completes -> Android
+ * package installer opens -> user confirms installation.
+ */
 @CapacitorPlugin(name = "ApkUpdater")
 public class ApkUpdatePlugin extends Plugin {
     private static final String APK_FILE_NAME = "LedgerFlow-update.apk";
-    private static final int CONNECT_TIMEOUT_MS = 20_000;
-    private static final int READ_TIMEOUT_MS = 60_000;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    private DownloadManager downloadManager;
+    private BroadcastReceiver downloadReceiver;
+    private long activeDownloadId = -1L;
+
+    @Override
+    public void load() {
+        super.load();
+        downloadManager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+    }
 
     @PluginMethod
     public void installFromUrl(PluginCall call) {
         String rawUrl = call.getString("url", "").trim();
-        String expectedSha256 = call.getString("sha256", "").trim();
         if (rawUrl.isEmpty()) {
             call.reject("Update URL is required.");
             return;
         }
 
-        Uri uri = Uri.parse(rawUrl);
-        if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) {
+        Uri apkUri = Uri.parse(rawUrl);
+        if (!"https".equalsIgnoreCase(apkUri.getScheme()) && !"http".equalsIgnoreCase(apkUri.getScheme())) {
             call.reject("The update URL must use HTTP or HTTPS.");
             return;
         }
@@ -54,46 +59,56 @@ public class ApkUpdatePlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !getContext().getPackageManager().canRequestPackageInstalls()) {
             try {
-                Intent settingsIntent = new Intent(
+                Intent intent = new Intent(
                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + getContext().getPackageName())
                 );
-                settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(settingsIntent);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+
                 JSObject result = new JSObject();
                 result.put("started", false);
                 result.put("permissionRequired", true);
                 call.resolve(result);
             } catch (Exception error) {
-                call.reject("Unable to open Android installation permission settings.", error);
+                call.reject("Unable to open the Android installation permission settings.", error);
             }
             return;
         }
 
-        final File apkFile = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APK_FILE_NAME);
-        executor.execute(() -> {
-            try {
-                downloadApk(uri.toString(), apkFile, expectedSha256);
-                getActivity().runOnUiThread(() -> {
-                    try {
-                        openInstaller(apkFile);
-                    } catch (Exception error) {
-                        Toast.makeText(getContext(), "Unable to open the APK installer: " + error.getMessage(), Toast.LENGTH_LONG).show();
-                    }
-                });
-            } catch (Exception error) {
-                getActivity().runOnUiThread(() -> Toast.makeText(
-                        getContext(),
-                        "LedgerFlow update download failed: " + error.getMessage(),
-                        Toast.LENGTH_LONG
-                ).show());
-            }
-        });
+        if (downloadManager == null) {
+            call.reject("Android Download Manager is unavailable.");
+            return;
+        }
 
-        JSObject result = new JSObject();
-        result.put("started", true);
-        result.put("downloading", true);
-        call.resolve(result);
+        cancelActiveDownload();
+
+        try {
+            DownloadManager.Request request = new DownloadManager.Request(apkUri);
+            request.setTitle("LedgerFlow update");
+            request.setDescription("Downloading the latest LedgerFlow version…");
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(false);
+            request.setDestinationInExternalFilesDir(
+                    getContext(),
+                    Environment.DIRECTORY_DOWNLOADS,
+                    APK_FILE_NAME
+            );
+
+            activeDownloadId = downloadManager.enqueue(request);
+            registerDownloadReceiver();
+
+            JSObject result = new JSObject();
+            result.put("started", true);
+            result.put("downloading", true);
+            result.put("downloadId", activeDownloadId);
+            call.resolve(result);
+        } catch (Exception error) {
+            clearActiveState();
+            call.reject("Unable to start the update download.", error);
+        }
     }
 
     @PluginMethod
@@ -105,108 +120,91 @@ public class ApkUpdatePlugin extends Plugin {
         call.resolve(result);
     }
 
-    private void downloadApk(String urlString, File destination, String expectedSha256) throws Exception {
-        File parent = destination.getParentFile();
-        if (parent == null || (!parent.exists() && !parent.mkdirs())) {
-            throw new IllegalStateException("Unable to create the update download folder.");
-        }
+    private void registerDownloadReceiver() {
+        unregisterDownloadReceiver();
+        downloadReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
+                long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+                if (completedId != activeDownloadId) return;
+                handleDownloadComplete(completedId);
+            }
+        };
 
-        File temp = new File(parent, APK_FILE_NAME + ".part");
-        if (temp.exists() && !temp.delete()) {
-            throw new IllegalStateException("Unable to clear the previous update download.");
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getContext().registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            getContext().registerReceiver(downloadReceiver, filter);
         }
+    }
 
-        HttpURLConnection connection = null;
+    private void handleDownloadComplete(long downloadId) {
         try {
-            URL url = new URL(urlString);
-            connection = (HttpURLConnection) url.openConnection();
-            connection.setInstanceFollowRedirects(true);
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setRequestMethod("GET");
-            connection.setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*");
-            connection.setRequestProperty("Cache-Control", "no-cache");
-            connection.setRequestProperty("Pragma", "no-cache");
-            connection.connect();
-
-            int response = connection.getResponseCode();
-            if (response < 200 || response >= 300) {
-                throw new IllegalStateException("Server returned HTTP " + response + ".");
-            }
-
-            long contentLength = connection.getContentLengthLong();
-            try (InputStream input = new BufferedInputStream(connection.getInputStream());
-                 FileOutputStream output = new FileOutputStream(temp)) {
-                byte[] buffer = new byte[64 * 1024];
-                long total = 0;
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, read);
-                    total += read;
-                    if (contentLength > 0 && total > contentLength + (1024L * 1024L)) {
-                        throw new IllegalStateException("Downloaded file size is invalid.");
-                    }
+            DownloadManager.Query query = new DownloadManager.Query().setFilterById(downloadId);
+            try (Cursor cursor = downloadManager.query(query)) {
+                if (cursor == null || !cursor.moveToFirst()) {
+                    throw new IllegalStateException("Android could not find the downloaded update.");
                 }
-                output.flush();
+
+                int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                    int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                    throw new IllegalStateException("Update download failed (reason " + reason + ").");
+                }
             }
 
-            if (!temp.isFile() || temp.length() < 100_000L) {
-                throw new IllegalStateException("The downloaded file is not a valid APK.");
+            File apkFile = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APK_FILE_NAME);
+            if (!apkFile.isFile() || apkFile.length() < 100_000L) {
+                throw new IllegalStateException("The downloaded update is not a valid APK file.");
             }
 
-            String digest = sha256(temp);
-            if (!expectedSha256.isEmpty() && !digest.equalsIgnoreCase(expectedSha256)) {
-                throw new SecurityException("The downloaded update failed its SHA-256 verification.");
-            }
+            Uri contentUri = FileProvider.getUriForFile(
+                    getContext(),
+                    getContext().getPackageName() + ".fileprovider",
+                    apkFile
+            );
 
-            if (destination.exists() && !destination.delete()) {
-                throw new IllegalStateException("Unable to replace the previous update file.");
-            }
-            if (!temp.renameTo(destination)) {
-                throw new IllegalStateException("Unable to finalize the downloaded update.");
-            }
+            Intent installIntent = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(contentUri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+            getContext().startActivity(installIntent);
+
+        } catch (Exception error) {
+            // The initial JavaScript call has already returned after the native
+            // download starts. Android Download Manager keeps its own visible
+            // failure notification when a network error occurs.
         } finally {
-            if (connection != null) connection.disconnect();
-            if (temp.exists()) temp.delete();
+            clearActiveState();
         }
     }
 
-    private String sha256(File file) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        try (InputStream input = new BufferedInputStream(new FileInputStream(file))) {
-            byte[] buffer = new byte[64 * 1024];
-            int read;
-            while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+    private void cancelActiveDownload() {
+        if (downloadManager != null && activeDownloadId != -1L) {
+            try {
+                downloadManager.remove(activeDownloadId);
+            } catch (Exception ignored) {
+            }
         }
-        StringBuilder hex = new StringBuilder(64);
-        for (byte value : digest.digest()) hex.append(String.format(Locale.US, "%02x", value));
-        return hex.toString();
+        clearActiveState();
     }
 
-    private void openInstaller(File apkFile) {
-        if (!apkFile.isFile()) throw new IllegalStateException("Update APK is missing.");
-        Uri contentUri = FileProvider.getUriForFile(
-                getContext(),
-                getContext().getPackageName() + ".fileprovider",
-                apkFile
-        );
+    private void clearActiveState() {
+        activeDownloadId = -1L;
+        unregisterDownloadReceiver();
+    }
 
-        Intent installer = new Intent(Intent.ACTION_VIEW)
-                .setDataAndType(contentUri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-
-        PackageManager packageManager = getContext().getPackageManager();
-        if (installer.resolveActivity(packageManager) == null) {
-            throw new IllegalStateException("No Android package installer is available.");
+    private void unregisterDownloadReceiver() {
+        if (downloadReceiver != null) {
+            try {
+                getContext().unregisterReceiver(downloadReceiver);
+            } catch (Exception ignored) {
+            }
+            downloadReceiver = null;
         }
-        getContext().startActivity(installer);
     }
 
-    @Override
-    public void handleOnDestroy() {
-        executor.shutdownNow();
-        super.handleOnDestroy();
-    }
 }

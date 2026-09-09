@@ -1,20 +1,12 @@
 {
   "version": "2.3.10",
   "versionCode": 33,
-  "message": "LedgerFlow 2.3.10 fixes Android file exports, PDF preview navigation, and in-app APK updating.",
+  "message": "LedgerFlow 2.3.10 fixes Android exports so transaction data and full backups save correctly from the app.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "releaseNotes": {
-    "newFeatures": [
-      "Reliable in-app APK update download and installation handoff."
-    ],
-    "improvements": [
-      "Android exports now use native file saving.",
-      "PDF export opens the native print preview so Back returns to LedgerFlow."
-    ],
-    "bugFixes": [
-      "Fixed Export Data in the Android app.",
-      "Fixed Export Full Backup in the Android app.",
-      "Fixed Update Now so the latest APK downloads automatically and opens the Android installer."
-    ]
-  }
+  "releaseNotes": [
+    "Fixed Export Data in the Android app for CSV exports.",
+    "Fixed Export Full Backup in the Android app so JSON backups are saved correctly.",
+    "Added native Android file saving for reliable exports to the Downloads folder.",
+    "Improved PDF export in the Android app by opening the native print and Save as PDF dialog."
+  ]
 }
