@@ -3263,6 +3263,43 @@
             return rows.map(row => row.map(escapeCSV).join(",")).join("\r\n") + "\r\n";
         }
 
+        // Native Android WebView export bridge. Browser downloads use the normal Blob path.
+        function getLedgerFlowExportPlugin() {
+            return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LedgerFlowExport
+                ? window.Capacitor.Plugins.LedgerFlowExport
+                : null;
+        }
+
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(reader.error || new Error('Unable to prepare export file.'));
+                reader.onload = () => {
+                    const value = String(reader.result || '');
+                    resolve(value.substring(value.indexOf(',') + 1));
+                };
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function saveExportBlob(blob, filename, mimeType) {
+            const nativeExport = getLedgerFlowExportPlugin();
+            if (nativeExport) {
+                const data = await blobToBase64(blob);
+                return nativeExport.saveBase64({ filename, mimeType, data });
+            }
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            return null;
+        }
+
         // Export CSV
         function exportCSV(data = state.transactions, baseName = `LedgerFlow_Transactions`) {
             if (!Array.isArray(data) || data.length === 0) {
@@ -3270,16 +3307,11 @@
                 return;
             }
 
+            const filename = `${baseName}_${new Date().toISOString().split("T")[0]}.csv`;
             const blob = new Blob([transactionsToCSV(data)], { type: "text/csv;charset=utf-8" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `${baseName}_${new Date().toISOString().split("T")[0]}.csv`;
-            link.style.display = "none";
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            saveExportBlob(blob, filename, "text/csv;charset=utf-8")
+                .then(() => showModal("success", "Export Complete", `Saved ${filename} to your Downloads folder.`))
+                .catch(error => showModal("error", "Export Failed", error && error.message ? error.message : "Unable to save the CSV file."));
         }
 
         // Tolerant CSV parser: matches header columns by name (case-insensitive),
@@ -3425,152 +3457,36 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>LedgerFlow Financial Report</title>
-    <style>
+        <style>
         * { box-sizing: border-box; }
         @page { size: A4; margin: 14mm; }
-        body { font-family: Arial, sans-serif; color: #1e293b; margin: 0; }
+        html, body {
+            background: #ffffff !important;
+            color: #1e293b !important;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            color-scheme: light only;
+        }
+        body { background-color: #ffffff !important; }
         h1 { color: #059669; font-size: 24px; margin: 0 0 4px; }
         h2 { color: #64748b; font-size: 13px; font-weight: 400; margin: 0; }
         .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0; }
-        .summary-box { padding: 13px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; }
+        .summary-box { padding: 13px; border-radius: 8px; background: #f8fafc !important; border: 1px solid #e2e8f0; }
         .label { font-size: 9px; color: #64748b; text-transform: uppercase; font-weight: 700; }
         .value { font-size: 17px; font-weight: 700; margin-top: 5px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 14px; }
-        thead { display: table-header-group; }
+        table { width: 100%; border-collapse: collapse; margin-top: 14px; background: #ffffff !important; }
+        thead { display: table-header-group; background: #ffffff !important; }
+        tbody, tr { background: #ffffff !important; }
         tr { page-break-inside: avoid; }
-        th { background: #f1f5f9; padding: 8px 9px; text-align: left; font-size: 9px; text-transform: uppercase; color: #64748b; border-bottom: 2px solid #e2e8f0; }
-        td { padding: 8px 9px; border-bottom: 1px solid #e2e8f0; font-size: 10px; }
+        th { background: #f1f5f9 !important; padding: 8px 9px; text-align: left; font-size: 9px; text-transform: uppercase; color: #64748b; border-bottom: 2px solid #e2e8f0; }
+        td { background: #ffffff !important; padding: 8px 9px; border-bottom: 1px solid #e2e8f0; font-size: 10px; }
         .footer { margin-top: 20px; font-size: 9px; color: #94a3b8; text-align: center; }
-        @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
-    
-
-    /* Final transaction-row alignment and mobile disclosure behavior. */
-    .lf-tbl th.lf-tbl-action,
-    .lf-tbl td.lf-tbl-action {
-        vertical-align: middle !important;
-        line-height: 1.25 !important;
-    }
-
-    .lf-tbl th.lf-tbl-action {
-        display: table-cell !important;
-        padding-top: 1rem !important;
-        padding-bottom: 1rem !important;
-    }
-
-    .lf-tbl th.lf-tbl-action > span,
-    .lf-tbl th.lf-tbl-action > * {
-        vertical-align: middle !important;
-        line-height: 1.25 !important;
-    }
-
-    @media (max-width: 767px) {
-        /* Compact mobile transaction view:
-           visible by default = Tick, Date, Type, Amount. */
-        .lf-tbl thead th.lf-tbl-status,
-        .lf-tbl thead th[data-sort="description"],
-        .lf-tbl thead th.lf-tbl-action {
-            display: none !important;
+        @media print {
+            html, body, table, tbody, tr, td { background: #ffffff !important; }
+            body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
         }
-
-        .lf-tbl tbody tr.lf-tx-row > td.lf-tbl-status,
-        .lf-tbl tbody tr.lf-tx-row > td[data-sort="description"],
-        .lf-tbl tbody tr.lf-tx-row > td.lf-tbl-action {
-            display: none !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-status,
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td[data-sort="description"],
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-action {
-            display: table-cell !important;
-        }
-
-        /* Compact view uses the available width without clipping. */
-        .lf-tbl tbody tr.lf-tx-row:not(.lf-mobile-expanded) > td.lf-tbl-check {
-            width: 5% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row:not(.lf-mobile-expanded) > td[data-sort="date"] {
-            width: 25% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row:not(.lf-mobile-expanded) > td.lf-tbl-type {
-            width: 15% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row:not(.lf-mobile-expanded) > td.lf-tbl-amount {
-            width: 55% !important;
-        }
-
-        /* When details are expanded, restore the desktop-style proportions
-           appropriate to the current reconcile state. */
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-check {
-            width: 5% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td[data-sort="date"] {
-            width: 15% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-status {
-            width: 8% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-type {
-            width: 7% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td[data-sort="description"] {
-            width: 40% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-amount {
-            width: 15% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-action {
-            width: 10% !important;
-        }
-
-        /* Reconcile OFF expanded state has no Status cell. */
-        .lf-tbl:has(#tx-status-header.hidden) tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-check {
-            width: 5% !important;
-        }
-
-        .lf-tbl:has(#tx-status-header.hidden) tbody tr.lf-tx-row.lf-mobile-expanded > td[data-sort="date"] {
-            width: 15% !important;
-        }
-
-        .lf-tbl:has(#tx-status-header.hidden) tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-type {
-            width: 10% !important;
-        }
-
-        .lf-tbl:has(#tx-status-header.hidden) tbody tr.lf-tx-row.lf-mobile-expanded > td[data-sort="description"] {
-            width: 40% !important;
-        }
-
-        .lf-tbl:has(#tx-status-header.hidden) tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-amount {
-            width: 20% !important;
-        }
-
-        .lf-tbl:has(#tx-status-header.hidden) tbody tr.lf-tx-row.lf-mobile-expanded > td.lf-tbl-action {
-            width: 10% !important;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row {
-            cursor: pointer;
-        }
-
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded {
-            background: rgba(148, 163, 184, 0.06);
-        }
-
-        .lf-tbl tbody tr.lf-tx-row.lf-mobile-expanded > td[data-sort="description"] > div {
-            white-space: normal !important;
-            overflow-wrap: anywhere !important;
-            word-break: break-word !important;
-        }
-    }
-</style>
+    </style>
 </head>
 <body>
     <h1>LedgerFlow Financial Report</h1>
@@ -3615,6 +3531,13 @@
     </div>
 </body>
 </html>`;
+
+            const nativeExport = getLedgerFlowExportPlugin();
+            if (nativeExport) {
+                nativeExport.printHtml({ html: reportHTML, title: "LedgerFlow Financial Report" })
+                    .catch(error => showModal("error", "Export Failed", error && error.message ? error.message : "Unable to open the Android PDF export dialog."));
+                return;
+            }
 
             const printWindow = window.open("", "_blank");
             if (!printWindow) {
@@ -4091,16 +4014,11 @@
 
         function exportBackup() {
             const backup = buildBackupPayload();
+            const filename = 'LedgerFlow_Backup_' + new Date().toISOString().split('T')[0] + '.json';
             const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'LedgerFlow_Backup_' + new Date().toISOString().split('T')[0] + '.json';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-            showModal('success', 'Backup Exported', 'All profiles and data were exported to a single JSON file.');
+            saveExportBlob(blob, filename, 'application/json')
+                .then(() => showModal('success', 'Backup Exported', `Saved ${filename} to your Downloads folder.`))
+                .catch(error => showModal('error', 'Backup Export Failed', error && error.message ? error.message : 'Unable to save the backup file.'));
         }
 
         function importBackup(event) {

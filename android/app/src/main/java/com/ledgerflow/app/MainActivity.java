@@ -63,6 +63,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ExternalBrowserPlugin.class);
         registerPlugin(SmsDetectionPlugin.class);
         registerPlugin(ApkUpdatePlugin.class);
+        registerPlugin(ExportFilePlugin.class);
         super.onCreate(savedInstanceState);
         deliverSharedContent(getIntent());
 
