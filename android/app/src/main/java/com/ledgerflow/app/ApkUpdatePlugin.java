@@ -1,8 +1,14 @@
 package com.ledgerflow.app;
 
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.provider.Settings;
 
 import androidx.core.content.FileProvider;
@@ -14,58 +20,95 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
 
 /**
- * Downloads a LedgerFlow APK directly inside the Android application and opens
- * Android's package installer. The user still has to approve installation,
- * because Android does not allow third-party apps to silently install APKs.
+ * Native Android APK updater.
+ *
+ * Flow:
+ * WebView Update Now -> DownloadManager -> APK download completes -> Android
+ * package installer opens -> user confirms installation.
  */
 @CapacitorPlugin(name = "ApkUpdater")
 public class ApkUpdatePlugin extends Plugin {
-    private static final int CONNECT_TIMEOUT_MS = 30_000;
-    private static final int READ_TIMEOUT_MS = 180_000;
+    private static final String APK_FILE_NAME = "LedgerFlow-update.apk";
+
+    private DownloadManager downloadManager;
+    private BroadcastReceiver downloadReceiver;
+    private long activeDownloadId = -1L;
+
+    @Override
+    public void load() {
+        super.load();
+        downloadManager = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
+    }
 
     @PluginMethod
     public void installFromUrl(PluginCall call) {
-        final String rawUrl = call.getString("url");
-        final String expectedSha256 = call.getString("sha256", "").replaceAll("[^A-Fa-f0-9]", "");
-
-        if (rawUrl == null || rawUrl.trim().isEmpty()) {
-            call.reject("Update URL is required");
+        String rawUrl = call.getString("url", "").trim();
+        if (rawUrl.isEmpty()) {
+            call.reject("Update URL is required.");
             return;
         }
 
-        // Android 8+ requires this per-app permission before the package
-        // installer can be launched. Open the exact settings page and return a
-        // structured result so the WebView can automatically retry when the
-        // user returns to LedgerFlow.
+        Uri apkUri = Uri.parse(rawUrl);
+        if (!"https".equalsIgnoreCase(apkUri.getScheme()) && !"http".equalsIgnoreCase(apkUri.getScheme())) {
+            call.reject("The update URL must use HTTP or HTTPS.");
+            return;
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && !getContext().getPackageManager().canRequestPackageInstalls()) {
             try {
-                Intent settingsIntent = new Intent(
+                Intent intent = new Intent(
                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + getContext().getPackageName())
                 );
-                settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(settingsIntent);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
 
                 JSObject result = new JSObject();
                 result.put("started", false);
                 result.put("permissionRequired", true);
                 call.resolve(result);
             } catch (Exception error) {
-                call.reject("LedgerFlow could not open the Android install permission settings.", error);
+                call.reject("Unable to open the Android installation permission settings.", error);
             }
             return;
         }
 
-        call.setKeepAlive(true);
-        new Thread(() -> downloadAndInstall(call, rawUrl.trim(), expectedSha256)).start();
+        if (downloadManager == null) {
+            call.reject("Android Download Manager is unavailable.");
+            return;
+        }
+
+        cancelActiveDownload();
+
+        try {
+            DownloadManager.Request request = new DownloadManager.Request(apkUri);
+            request.setTitle("LedgerFlow update");
+            request.setDescription("Downloading the latest LedgerFlow version…");
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(false);
+            request.setDestinationInExternalFilesDir(
+                    getContext(),
+                    Environment.DIRECTORY_DOWNLOADS,
+                    APK_FILE_NAME
+            );
+
+            activeDownloadId = downloadManager.enqueue(request);
+            registerDownloadReceiver();
+
+            JSObject result = new JSObject();
+            result.put("started", true);
+            result.put("downloading", true);
+            result.put("downloadId", activeDownloadId);
+            call.resolve(result);
+        } catch (Exception error) {
+            clearActiveState();
+            call.reject("Unable to start the update download.", error);
+        }
     }
 
     @PluginMethod
@@ -77,99 +120,91 @@ public class ApkUpdatePlugin extends Plugin {
         call.resolve(result);
     }
 
-    private void downloadAndInstall(PluginCall call, String rawUrl, String expectedSha256) {
-        HttpURLConnection connection = null;
-        File apk = null;
-        try {
-            URL url = new URL(rawUrl);
-            connection = (HttpURLConnection) url.openConnection();
-            connection.setInstanceFollowRedirects(true);
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setRequestProperty("Accept", "application/vnd.android.package-archive,application/octet-stream,*/*");
-            connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0");
-            connection.setRequestProperty("Pragma", "no-cache");
-            connection.connect();
-
-            int responseCode = connection.getResponseCode();
-            if (responseCode < 200 || responseCode >= 300) {
-                throw new Exception("Update download failed (HTTP " + responseCode + ")");
+    private void registerDownloadReceiver() {
+        unregisterDownloadReceiver();
+        downloadReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
+                long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+                if (completedId != activeDownloadId) return;
+                handleDownloadComplete(completedId);
             }
+        };
 
-            String contentType = connection.getContentType();
-            if (contentType != null && contentType.toLowerCase().contains("text/html")) {
-                throw new Exception("The update server returned a web page instead of the APK");
-            }
-
-            File baseDir = getContext().getExternalCacheDir();
-            if (baseDir == null) baseDir = getContext().getCacheDir();
-            File updateDir = new File(baseDir, "updates");
-            if (!updateDir.exists() && !updateDir.mkdirs()) {
-                throw new Exception("Unable to create the update download folder");
-            }
-
-            apk = new File(updateDir, "LedgerFlow-update.apk");
-            if (apk.exists() && !apk.delete()) {
-                throw new Exception("Unable to replace the previous update file");
-            }
-
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            long total = 0;
-            try (InputStream input = connection.getInputStream();
-                 FileOutputStream output = new FileOutputStream(apk)) {
-                byte[] buffer = new byte[32 * 1024];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, count);
-                    digest.update(buffer, 0, count);
-                    total += count;
-                }
-                output.flush();
-            }
-
-            if (total < 100_000) {
-                throw new Exception("The downloaded update is unexpectedly small and may not be a valid APK");
-            }
-
-            if (!expectedSha256.isEmpty()) {
-                String actual = toHex(digest.digest());
-                if (!actual.equalsIgnoreCase(expectedSha256)) {
-                    throw new Exception("Update verification failed");
-                }
-            }
-
-            Uri apkUri = FileProvider.getUriForFile(
-                    getContext(),
-                    getContext().getPackageName() + ".fileprovider",
-                    apk
-            );
-
-            Intent installIntent = new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(apkUri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-
-            getContext().startActivity(installIntent);
-
-            JSObject result = new JSObject();
-            result.put("started", true);
-            result.put("bytesDownloaded", total);
-            call.resolve(result);
-        } catch (Exception error) {
-            if (apk != null && apk.exists()) apk.delete();
-            String message = error.getMessage();
-            call.reject(message == null || message.trim().isEmpty()
-                    ? "Unable to download and install the update"
-                    : message, error);
-        } finally {
-            if (connection != null) connection.disconnect();
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getContext().registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            getContext().registerReceiver(downloadReceiver, filter);
         }
     }
 
-    private String toHex(byte[] bytes) {
-        StringBuilder value = new StringBuilder(bytes.length * 2);
-        for (byte b : bytes) value.append(String.format("%02x", b));
-        return value.toString();
+    private void handleDownloadComplete(long downloadId) {
+        try {
+            DownloadManager.Query query = new DownloadManager.Query().setFilterById(downloadId);
+            try (Cursor cursor = downloadManager.query(query)) {
+                if (cursor == null || !cursor.moveToFirst()) {
+                    throw new IllegalStateException("Android could not find the downloaded update.");
+                }
+
+                int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                    int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                    throw new IllegalStateException("Update download failed (reason " + reason + ").");
+                }
+            }
+
+            File apkFile = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APK_FILE_NAME);
+            if (!apkFile.isFile() || apkFile.length() < 100_000L) {
+                throw new IllegalStateException("The downloaded update is not a valid APK file.");
+            }
+
+            Uri contentUri = FileProvider.getUriForFile(
+                    getContext(),
+                    getContext().getPackageName() + ".fileprovider",
+                    apkFile
+            );
+
+            Intent installIntent = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(contentUri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+            getContext().startActivity(installIntent);
+
+        } catch (Exception error) {
+            // The initial JavaScript call has already returned after the native
+            // download starts. Android Download Manager keeps its own visible
+            // failure notification when a network error occurs.
+        } finally {
+            clearActiveState();
+        }
     }
+
+    private void cancelActiveDownload() {
+        if (downloadManager != null && activeDownloadId != -1L) {
+            try {
+                downloadManager.remove(activeDownloadId);
+            } catch (Exception ignored) {
+            }
+        }
+        clearActiveState();
+    }
+
+    private void clearActiveState() {
+        activeDownloadId = -1L;
+        unregisterDownloadReceiver();
+    }
+
+    private void unregisterDownloadReceiver() {
+        if (downloadReceiver != null) {
+            try {
+                getContext().unregisterReceiver(downloadReceiver);
+            } catch (Exception ignored) {
+            }
+            downloadReceiver = null;
+        }
+    }
+
 }

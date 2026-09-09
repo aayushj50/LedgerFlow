@@ -1,0 +1,12 @@
+{
+  "version": "2.3.9",
+  "versionCode": 32,
+  "message": "LedgerFlow 2.3.9 removes the SMS detection and transaction notification settings for a cleaner settings experience.",
+  "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
+  "releaseNotes": [
+    "Removed Automatic Transaction Detection from the LedgerFlow settings in both the website and Android app.",
+    "Removed the Transaction Notifications setting from the website and Android app.",
+    "Removed the Android Allow restricted settings guidance and related SMS permission prompts from the user interface.",
+    "Improved the Settings experience by removing unused permission controls."
+  ]
+}
