@@ -7280,23 +7280,65 @@ async function adoptCloudProfiles(
             return rows.map(row => row.map(escapeCSV).join(",")).join("\r\n") + "\r\n";
         }
 
-        // Export CSV
-        function exportCSV(data = state.transactions, baseName = `LedgerFlow_Transactions`) {
+        // Native Android file export bridge. Browser downloads fall back to Blob URLs,
+        // while the Android app writes the bytes through the native Files API.
+        function getLedgerFlowExportPlugin() {
+            return window.Capacitor?.Plugins?.LedgerFlowExport || null;
+        }
+
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(reader.error || new Error("Unable to prepare the export file."));
+                reader.onload = () => {
+                    const value = String(reader.result || "");
+                    const comma = value.indexOf(",");
+                    if (comma < 0) return reject(new Error("Unable to encode the export file."));
+                    resolve(value.slice(comma + 1));
+                };
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function saveExportBlob(blob, filename, mimeType) {
+            const nativeExport = getLedgerFlowExportPlugin();
+            if (nativeExport?.saveBase64) {
+                const data = await blobToBase64(blob);
+                return nativeExport.saveBase64({ filename, mimeType, data });
+            }
+
+            const url = URL.createObjectURL(blob);
+            try {
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = filename;
+                link.style.display = "none";
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+            } finally {
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+            return null;
+        }
+
+        // Export CSV. Android WebView uses the native export bridge because Blob/object
+        // URL downloads are not reliably delivered to the Android Downloads provider.
+        async function exportCSV(data = state.transactions, baseName = `LedgerFlow_Transactions`) {
             if (!Array.isArray(data) || data.length === 0) {
                 showModal("error", "Export Failed", "No transactions to export.");
                 return;
             }
 
-            const blob = new Blob([transactionsToCSV(data)], { type: "text/csv;charset=utf-8" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `${baseName}_${new Date().toISOString().split("T")[0]}.csv`;
-            link.style.display = "none";
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            try {
+                const filename = `${baseName}_${new Date().toISOString().split("T")[0]}.csv`;
+                const blob = new Blob([transactionsToCSV(data)], { type: "text/csv;charset=utf-8" });
+                await saveExportBlob(blob, filename, "text/csv");
+                showModal("success", "Export Complete", `Saved ${filename} to your Downloads.`);
+            } catch (error) {
+                console.error("CSV export failed:", error);
+                showModal("error", "Export Failed", error?.message || "Unable to save the CSV file.");
+            }
         }
 
         // Tolerant CSV parser: matches header columns by name (case-insensitive),
@@ -7517,6 +7559,17 @@ async function adoptCloudProfiles(
 </body>
 </html>`;
 
+            const nativeExport = getLedgerFlowExportPlugin();
+            if (nativeExport?.printHtml) {
+                try {
+                    await nativeExport.printHtml({ html: reportHTML, title: "LedgerFlow Financial Report" });
+                } catch (error) {
+                    console.error("Native PDF export failed:", error);
+                    showModal("error", "Export Failed", error?.message || "Unable to open the Android PDF preview.");
+                }
+                return;
+            }
+
             const printWindow = window.open("", "_blank");
             if (!printWindow) {
                 showModal("error", "Popup Blocked", "Allow pop-ups for LedgerFlow, then try exporting the PDF again.");
@@ -7527,10 +7580,7 @@ async function adoptCloudProfiles(
             printWindow.document.write(reportHTML);
             printWindow.document.close();
             printWindow.focus();
-
-            setTimeout(() => {
-                printWindow.print();
-            }, 400);
+            setTimeout(() => printWindow.print(), 400);
         }
 
         // ==========================================================
@@ -8878,18 +8928,17 @@ function archiveProfile(
             };
         }
 
-        function exportBackup() {
-            const backup = buildBackupPayload();
-            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'LedgerFlow_Backup_' + new Date().toISOString().split('T')[0] + '.json';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-            showModal('success', 'Backup Exported', 'All profiles and data were exported to a single JSON file.');
+        async function exportBackup() {
+            try {
+                const backup = buildBackupPayload();
+                const filename = 'LedgerFlow_Backup_' + new Date().toISOString().split('T')[0] + '.json';
+                const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+                await saveExportBlob(blob, filename, 'application/json');
+                showModal('success', 'Backup Exported', `Saved ${filename} to your Downloads.`);
+            } catch (error) {
+                console.error('Backup export failed:', error);
+                showModal('error', 'Backup Export Failed', error?.message || 'Unable to save the backup file.');
+            }
         }
 
         function importBackup(event) {
