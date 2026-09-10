@@ -6387,31 +6387,45 @@ async function adoptCloudProfiles(
             const from = String(reportFromDate ?? '');
             const to = String(reportToDate ?? '');
 
+            const normalizedFrom = reportNormalizeDate(from);
+            const normalizedTo = reportNormalizeDate(to);
+
             return state.transactions.filter(tx => {
-                const rawDate = String(tx.date || '');
-                if (!rawDate) return false;
+                const normalizedDate = reportNormalizeDate(tx.date);
+                if (!normalizedDate) return false;
 
                 if (rangeMode) {
-                    // Match the dashboard's inclusive date-range comparison exactly.
-                    if (from && rawDate < from) return false;
-                    if (to && rawDate > to) return false;
+                    // Inclusive YYYY-MM-DD comparison prevents locale/date parsing
+                    // from accidentally turning a selected range into all-time data.
+                    if (normalizedFrom && normalizedDate < normalizedFrom) return false;
+                    if (normalizedTo && normalizedDate > normalizedTo) return false;
                     return true;
                 }
 
-                // Match the dashboard's local-calendar month/year logic exactly.
-                const txDate = new Date(rawDate);
-                if (Number.isNaN(txDate.getTime())) return false;
+                const txDate = new Date(`${normalizedDate}T00:00:00`);
                 const txMonth = String(txDate.getMonth());
                 const txYear = String(txDate.getFullYear());
                 const monthMatches = selectedMonth === 'all' || selectedMonth === txMonth;
                 const yearMatches = selectedYear === '' || selectedYear === txYear;
                 return monthMatches && yearMatches;
-            }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+            }).sort((a, b) => reportNormalizeDate(b.date).localeCompare(reportNormalizeDate(a.date)));
         }
 
         function reportCategory(tx) { return String(tx.category || '').trim() || 'Uncategorized'; }
-        function reportMonthKey(date) { return String(date || '').slice(0, 7); }
+        function reportNormalizeDate(value) {
+            const raw = String(value || '').trim();
+            if (!raw) return '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+            if (typeof normalizeDate === 'function') {
+                const normalized = normalizeDate(raw);
+                if (normalized) return normalized;
+            }
+            const parsed = new Date(raw);
+            return Number.isNaN(parsed.getTime()) ? '' : [parsed.getFullYear(), String(parsed.getMonth() + 1).padStart(2, '0'), String(parsed.getDate()).padStart(2, '0')].join('-');
+        }
+        function reportMonthKey(date) { return reportNormalizeDate(date).slice(0, 7); }
         function reportMonthLabel(key) { const [year, month] = key.split('-').map(Number); return new Date(year, month - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }); }
+        function reportDayLabel(key) { const [year, month, day] = key.split('-').map(Number); return new Date(year, month - 1, day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); }
         function reportChartColors() { const dark = document.documentElement.classList.contains('dark'); return { text: dark ? '#cbd5e1' : '#475569', grid: dark ? '#334155' : '#e2e8f0', border: dark ? '#1e293b' : '#ffffff' }; }
         function destroyReportCharts() { [reportPrimaryChart, reportSecondaryChart].forEach(c => { if (c) c.destroy(); }); reportPrimaryChart = null; reportSecondaryChart = null; }
         function reportChartOptions(extra = {}) {
@@ -6449,11 +6463,37 @@ async function adoptCloudProfiles(
             renderReportDetails('Income & Expense Breakdown',[['Income',ic,formatCurrency(income),formatCurrency(ic?income/ic:0)],['Expenses',ec,formatCurrency(expense),formatCurrency(ec?expense/ec:0)]],['Type','Transactions','Total','Average']);
         }
         function renderReportCashFlow(data) {
-            const months=new Map(); data.forEach(t=>{const k=reportMonthKey(t.date),r=months.get(k)||{income:0,expense:0,count:0};if(t.type==='Receive')r.income+=Number(t.amount||0);else r.expense+=Number(t.amount||0);r.count++;months.set(k,r);}); const rows=[...months.entries()].sort(([a],[b])=>a.localeCompare(b));
-            document.getElementById('report-primary-title').textContent='Cash Flow Trend'; document.getElementById('report-primary-subtitle').textContent='Net cash movement month by month.'; document.getElementById('report-secondary-title').textContent='Monthly Transaction Volume'; document.getElementById('report-secondary-subtitle').textContent='Number of entries recorded each month.';
-            if(rows.length && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'line',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Net Cash Flow',data:rows.map(x=>x[1].income-x[1].expense),tension:.35,borderWidth:3}]},options:reportChartOptions()});
-            if(rows.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'bar',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Transactions',data:rows.map(x=>x[1].count),borderWidth:1}]},options:reportChartOptions()});
-            renderReportDetails('Monthly Cash Flow',rows.map(([k,r])=>[reportMonthLabel(k),formatCurrency(r.income),formatCurrency(r.expense),formatCurrency(r.income-r.expense),String(r.count)]),['Month','Income','Expenses','Net','Entries']);
+            const monthKeys = new Set(data.map(t => reportMonthKey(t.date)).filter(Boolean));
+            const showDaily = monthKeys.size === 1;
+            const buckets = new Map();
+            data.forEach(t => {
+                const normalizedDate = reportNormalizeDate(t.date);
+                const key = showDaily ? normalizedDate : normalizedDate.slice(0, 7);
+                if (!key) return;
+                const row = buckets.get(key) || { income: 0, expense: 0, count: 0 };
+                if (t.type === 'Receive') row.income += Number(t.amount || 0);
+                else row.expense += Number(t.amount || 0);
+                row.count += 1;
+                buckets.set(key, row);
+            });
+            const rows = [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b));
+            const periodLabel = showDaily ? 'day by day' : 'month by month';
+            document.getElementById('report-primary-title').textContent = showDaily ? 'Daily Cash Flow' : 'Monthly Cash Flow';
+            document.getElementById('report-primary-subtitle').textContent = `Net cash movement ${periodLabel}.`;
+            document.getElementById('report-secondary-title').textContent = showDaily ? 'Daily Transaction Volume' : 'Monthly Transaction Volume';
+            document.getElementById('report-secondary-subtitle').textContent = showDaily ? 'Number of entries recorded each day.' : 'Number of entries recorded each month.';
+            const labels = rows.map(([key]) => showDaily ? reportDayLabel(key) : reportMonthLabel(key));
+            if (rows.length && typeof Chart !== 'undefined') reportPrimaryChart = new Chart(document.getElementById('report-primary-chart'), {
+                type: 'line',
+                data: { labels, datasets: [{ label: 'Net Cash Flow', data: rows.map(([, row]) => row.income - row.expense), tension: .35, borderWidth: 3 }] },
+                options: reportChartOptions()
+            });
+            if (rows.length && typeof Chart !== 'undefined') reportSecondaryChart = new Chart(document.getElementById('report-secondary-chart'), {
+                type: 'bar',
+                data: { labels, datasets: [{ label: showDaily ? 'Transactions' : 'Transactions', data: rows.map(([, row]) => row.count), borderWidth: 1 }] },
+                options: reportChartOptions()
+            });
+            renderReportDetails(showDaily ? 'Daily Cash Flow' : 'Monthly Cash Flow', rows.map(([key, row]) => [showDaily ? reportDayLabel(key) : reportMonthLabel(key), formatCurrency(row.income), formatCurrency(row.expense), formatCurrency(row.income - row.expense), String(row.count)]), [showDaily ? 'Date' : 'Month', 'Income', 'Expenses', 'Net', 'Entries']);
         }
         function renderReportCategories(data) {
             const map=new Map();data.filter(t=>t.type!=='Receive').forEach(t=>{const k=reportCategory(t);map.set(k,(map.get(k)||0)+Number(t.amount||0));});const rows=[...map.entries()].sort((a,b)=>b[1]-a[1]);
@@ -10136,10 +10176,20 @@ function archiveProfile(
             window.__ledgerflowPendingUpdate = update;
             const updateButton = document.getElementById('ledgerflow-update-now-btn');
             if (updateButton) updateButton.classList.remove('hidden');
+            const notes = update?.releaseNotes || {};
+            const releaseLines = [
+                ...(Array.isArray(notes.newFeatures) ? notes.newFeatures.map(item => `• ${item}`) : []),
+                ...(Array.isArray(notes.improvements) ? notes.improvements.map(item => `• ${item}`) : []),
+                ...(Array.isArray(notes.bugFixes) ? notes.bugFixes.map(item => `• ${item}`) : [])
+            ];
+            const popupMessage = [
+                update?.message || `You are using version ${installedVersion}. Update now to download and install the latest APK.`,
+                releaseLines.length ? `\nWhat's new in ${latestVersion}:\n${releaseLines.join('\n')}` : ''
+            ].filter(Boolean).join('\n');
             showModal(
                 'info',
                 `LedgerFlow ${latestVersion} is available`,
-                update?.message || `You are using version ${installedVersion}. Update now to download and install the latest APK.`,
+                popupMessage,
                 'Update Now',
                 () => startLedgerFlowUpdate(update)
             );
@@ -10182,7 +10232,9 @@ function archiveProfile(
                 update = await response.json();
                 const latestVersion = String(update?.version || '').replace(/^v/i, '');
                 const nativeVersion = isNativeLedgerFlowApp() ? await getNativeLedgerFlowVersion() : null;
-                const installedVersion = [nativeVersion, LEDGERFLOW_APP_VERSION].filter(Boolean).reduce((highest, candidate) => compareVersions(candidate, highest) > 0 ? String(candidate).trim() : highest, '').replace(/^v/i, '').trim();
+                // Android PackageManager is authoritative for the installed APK.
+                // The bundled web version is only the fallback for the website/PWA.
+                const installedVersion = String(nativeVersion || LEDGERFLOW_APP_VERSION).replace(/^v/i, '').trim();
                 const currentEl = document.getElementById('ledgerflow-current-version');
                 const latestEl = document.getElementById('ledgerflow-latest-version');
                 const badge = document.getElementById('ledgerflow-update-version-badge');

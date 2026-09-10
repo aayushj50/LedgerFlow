@@ -35,9 +35,11 @@ public class AppVersionPlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("version", installedVersion);
             result.put("installedVersion", installedVersion);
-            result.put("build", Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            long versionCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? packageInfo.getLongVersionCode()
-                    : packageInfo.versionCode);
+                    : packageInfo.versionCode;
+            result.put("build", versionCode);
+            result.put("versionCode", versionCode);
             call.resolve(result);
         } catch (Exception error) {
             call.reject("Unable to read the installed app version.", error);

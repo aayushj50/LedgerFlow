@@ -171,17 +171,6 @@ public class ApkUpdatePlugin extends Plugin {
                 return;
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                    && !getContext().getPackageManager().canRequestPackageInstalls()) {
-                Intent settingsIntent = new Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + getContext().getPackageName())
-                );
-                settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(settingsIntent);
-                return;
-            }
-
             Uri contentUri = FileProvider.getUriForFile(
                     getContext(),
                     getContext().getPackageName() + ".fileprovider",
