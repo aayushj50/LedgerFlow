@@ -104,7 +104,7 @@ public class ApkUpdatePlugin extends Plugin {
             request.setDestinationInExternalFilesDir(
                     getContext(),
                     Environment.DIRECTORY_DOWNLOADS,
-                    APK_FILE_NAME
+                    apkFileName
             );
 
             activeDownloadId = downloadManager.enqueue(request);
