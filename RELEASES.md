@@ -13,3 +13,9 @@ For a new release, update only `release.json`:
 Run `npm run release:sync` before publishing. The script propagates the release metadata to `package.json`, `package-lock.json`, web config, Android bundled assets, `app-update.json`, and visible version labels.
 
 The GitHub Actions Android build also runs this synchronization automatically before building, so the APK `versionName` and `versionCode` come from `release.json` rather than hardcoded values.
+
+## 2.3.14
+
+- Fixed exact Reports date-range filtering.
+- Monthly Cash Flow uses daily granularity for a single selected month and monthly granularity for multi-month periods.
+- Improved Android APK update validation and version-specific APK delivery.

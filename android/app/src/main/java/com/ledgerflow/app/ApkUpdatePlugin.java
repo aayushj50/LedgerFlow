@@ -5,6 +5,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.os.Build;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -140,6 +144,45 @@ public class ApkUpdatePlugin extends Plugin {
         }
     }
 
+    private void validateDownloadedApk(File apkFile) throws Exception {
+        PackageManager packageManager = getContext().getPackageManager();
+        PackageInfo installed = packageManager.getPackageInfo(getContext().getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+        PackageInfo downloaded;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            downloaded = packageManager.getPackageArchiveInfo(apkFile.getAbsolutePath(), PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES));
+        } else {
+            downloaded = packageManager.getPackageArchiveInfo(apkFile.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        }
+        if (downloaded == null) throw new IllegalStateException("Downloaded file is not a readable Android APK.");
+        if (!getContext().getPackageName().equals(downloaded.packageName)) {
+            throw new IllegalStateException("Downloaded APK belongs to a different application.");
+        }
+        long installedCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? installed.getLongVersionCode() : installed.versionCode;
+        long downloadedCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? downloaded.getLongVersionCode() : downloaded.versionCode;
+        if (downloadedCode <= installedCode) {
+            throw new IllegalStateException("Downloaded APK version code (" + downloadedCode + ") is not newer than the installed version (" + installedCode + " ).");
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            android.content.pm.SigningInfo installedSigning = installed.signingInfo;
+            android.content.pm.SigningInfo downloadedSigning = downloaded.signingInfo;
+            Signature[] installedSignatures = installedSigning.hasMultipleSigners() ? installedSigning.getApkContentsSigners() : installedSigning.getSigningCertificateHistory();
+            Signature[] downloadedSignatures = downloadedSigning.hasMultipleSigners() ? downloadedSigning.getApkContentsSigners() : downloadedSigning.getSigningCertificateHistory();
+            if (!sameSignature(installedSignatures, downloadedSignatures)) {
+                throw new IllegalStateException("The update was signed with a different signing key and cannot replace the installed LedgerFlow app.");
+            }
+        }
+    }
+
+    private boolean sameSignature(Signature[] first, Signature[] second) {
+        if (first == null || second == null || first.length == 0 || second.length == 0) return false;
+        for (Signature a : first) {
+            for (Signature b : second) {
+                if (a.equals(b)) return true;
+            }
+        }
+        return false;
+    }
+
     private void handleDownloadComplete(long downloadId) {
         try {
             DownloadManager.Query query = new DownloadManager.Query().setFilterById(downloadId);
@@ -160,6 +203,8 @@ public class ApkUpdatePlugin extends Plugin {
                 throw new IllegalStateException("The downloaded update is not a valid APK file.");
             }
 
+            validateDownloadedApk(apkFile);
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                     && !getContext().getPackageManager().canRequestPackageInstalls()) {
                 Intent settingsIntent = new Intent(
@@ -177,10 +222,11 @@ public class ApkUpdatePlugin extends Plugin {
                     apkFile
             );
 
-            Intent installIntent = new Intent(Intent.ACTION_VIEW)
+            Intent installIntent = new Intent(Intent.ACTION_INSTALL_PACKAGE)
                     .setDataAndType(contentUri, "application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true);
 
             getContext().startActivity(installIntent);
 

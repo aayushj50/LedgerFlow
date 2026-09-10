@@ -2761,7 +2761,7 @@ html, body {
                             <input
                                 type="date"
                                 id="report-filter-from-date"
-                                onchange="renderReportsAnalytics()"
+                                onchange="handleReportFromDateChange(this.value)"
                                 class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5">
                         </div>
                         <div class="flex items-center gap-1.5">
@@ -2769,7 +2769,7 @@ html, body {
                             <input
                                 type="date"
                                 id="report-filter-to-date"
-                                onchange="renderReportsAnalytics()"
+                                onchange="handleReportToDateChange(this.value)"
                                 class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5">
                         </div>
                     </div>
@@ -4184,14 +4184,16 @@ html, body {
         }
 
         function handleReportFromDateChange(value) {
-            reportFromDate = String(value ?? '');
+            reportFromDate = String(value ?? '').trim();
             reportFilterMode = 'range';
+            syncReportFilterUI();
             renderReportsAnalytics();
         }
 
         function handleReportToDateChange(value) {
-            reportToDate = String(value ?? '');
+            reportToDate = String(value ?? '').trim();
             reportFilterMode = 'range';
+            syncReportFilterUI();
             renderReportsAnalytics();
         }
 
@@ -6395,8 +6397,10 @@ async function adoptCloudProfiles(
                 if (!normalizedDate) return false;
 
                 if (rangeMode) {
-                    // Inclusive YYYY-MM-DD comparison prevents locale/date parsing
-                    // from accidentally turning a selected range into all-time data.
+                    // Date Range is always an inclusive calendar-date filter. Never
+                    // fall back to the month/all-time state while the range is active.
+                    if (!normalizedFrom && !normalizedTo) return false;
+                    if (normalizedFrom && normalizedTo && normalizedFrom > normalizedTo) return false;
                     if (normalizedFrom && normalizedDate < normalizedFrom) return false;
                     if (normalizedTo && normalizedDate > normalizedTo) return false;
                     return true;
@@ -6464,7 +6468,8 @@ async function adoptCloudProfiles(
         }
         function renderReportCashFlow(data) {
             const monthKeys = new Set(data.map(t => reportMonthKey(t.date)).filter(Boolean));
-            const showDaily = monthKeys.size === 1;
+            const selectedSingleMonth = reportFilterMode === 'month' && reportMonth !== 'all' && reportYear !== '';
+            const showDaily = selectedSingleMonth || monthKeys.size === 1;
             const buckets = new Map();
             data.forEach(t => {
                 const normalizedDate = reportNormalizeDate(t.date);
@@ -10011,9 +10016,9 @@ function archiveProfile(
             window.setTimeout(() => toast.remove(), Math.max(1200, Number(duration) || 3200));
         }
 
-        const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
+        const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.14.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.13';
+        const LEDGERFLOW_APP_VERSION = '2.3.14';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -10077,7 +10082,7 @@ function archiveProfile(
             // pending update automatically resumes when the app is reopened.
             if (isNativeLedgerFlowApp()) {
                 const updater = window.Capacitor?.Plugins?.ApkUpdater;
-                const configuredApkUrl = String(update?.apkUrl || LEDGERFLOW_UPDATE_CONFIG_URL.replace(/app-update\.json.*$/i, 'LedgerFlow.apk'));
+                const configuredApkUrl = String(update?.apkUrl || LEDGERFLOW_UPDATE_CONFIG_URL.replace(/app-update\.json.*$/i, 'LedgerFlow-2.3.14.apk'));
                 const separator = configuredApkUrl.includes('?') ? '&' : '?';
                 const apkUrl = `${configuredApkUrl}${separator}ledgerflow_update=${encodeURIComponent(String(update?.version || 'latest'))}-${Date.now()}`;
                 if (!updater?.installFromUrl) {

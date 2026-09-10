@@ -1,22 +1,22 @@
 {
-  "version": "2.3.13",
-  "versionCode": 36,
-  "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "message": "LedgerFlow 2.3.13 aligns reports with dashboard data and fixes Android version reporting.",
+  "version": "2.3.14",
+  "versionCode": 37,
+  "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.14.apk",
+  "message": "LedgerFlow 2.3.14 fixes report date filtering, improves Monthly Cash Flow granularity, and strengthens Android APK updates.",
   "releaseNotes": {
     "newFeatures": [
-      "Reports now use the same filtered transaction dataset as the dashboard.",
-      "Expanded financial reports with cash flow, categories, income and payment analysis."
+      "Monthly Cash Flow now switches to a daily view when exactly one month is selected.",
+      "Monthly Cash Flow keeps a monthly view when the selected period spans multiple months."
     ],
     "improvements": [
-      "Improved report animations and financial performance indicators.",
-      "Improved Intelligent Audit Insights with contextual financial checks.",
-      "Centralized application versioning for future releases."
+      "Reports Date Range now uses the exact inclusive From and To dates.",
+      "Report filters remain independent and update immediately when dates or periods change.",
+      "Android APK updates now use version-specific download files to prevent stale APK downloads."
     ],
     "bugFixes": [
-      "Fixed report totals that could differ from dashboard totals.",
-      "Fixed Android version detection so an updated APK reports the installed release correctly.",
-      "Fixed update checks repeatedly requesting an update after installation."
+      "Fixed Reports Date Range incorrectly displaying All Time data.",
+      "Fixed single-month Monthly Cash Flow not switching to daily data.",
+      "Improved APK validation before Android installation and clearer update failure handling."
     ]
   }
 }
