@@ -3081,10 +3081,10 @@ html, body {
                         <h3 class="text-base font-bold text-slate-900 dark:text-white">App Updates</h3>
                         <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">See what changed in LedgerFlow and check for the latest available update.</p>
                     </div>
-                    <span id="ledgerflow-update-version-badge" class="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">Version 2.3.11</span>
+                    <span id="ledgerflow-update-version-badge" class="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">Version 2.3.12</span>
                 </div>
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current Version</div><div id="ledgerflow-current-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">2.3.11</div></div>
+                    <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current Version</div><div id="ledgerflow-current-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">2.3.12</div></div>
                     <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Latest Version</div><div id="ledgerflow-latest-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">Checking…</div></div>
                 </div>
                 <div id="ledgerflow-release-notes" class="mt-4 space-y-3"></div>
@@ -6543,15 +6543,17 @@ async function adoptCloudProfiles(
             if(income.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'bar',data:{labels:income.map(t=>String(t.description||'Transaction').slice(0,22)),datasets:[{label:'Amount',data:income.map(t=>Number(t.amount||0)),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
             renderReportDetails('Top Expenses',expenses.map(t=>[t.date,escapeHTML(String(t.description||'Transaction')),reportCategory(t),formatCurrency(Number(t.amount||0))]),['Date','Description','Category','Amount']);
         }
-        let reportMetricAnimationToken = 0;
-        function animateReportMetric(element, target, formatter, duration = 1400) {
+        const reportMetricAnimationTokens = new WeakMap();
+        function animateReportMetric(element, target, formatter, duration = 1600) {
             if (!element) return;
-            const token = ++reportMetricAnimationToken;
+            const previousToken = reportMetricAnimationTokens.get(element) || 0;
+            const token = previousToken + 1;
+            reportMetricAnimationTokens.set(element, token);
             const end = Number.isFinite(Number(target)) ? Number(target) : 0;
             const startTime = performance.now();
             const easeOutCubic = (value) => 1 - Math.pow(1 - value, 3);
             const frame = (now) => {
-                if (token !== reportMetricAnimationToken) return;
+                if (reportMetricAnimationTokens.get(element) !== token) return;
                 const progress = Math.min(1, (now - startTime) / duration);
                 const current = end * easeOutCubic(progress);
                 element.textContent = formatter(current);
@@ -6561,34 +6563,7 @@ async function adoptCloudProfiles(
             requestAnimationFrame(frame);
         }
 
-        const reportsRatioCenterPlugin = {
-            id: 'ledgerflowRatioCenter',
-            afterDraw(chart) {
-                const { ctx, chartArea } = chart;
-                if (!chartArea) return;
-                const dataset = chart.data.datasets?.[0];
-                if (!dataset?.data?.length) return;
-                const income = Number(dataset.data[0] || 0);
-                const payments = Number(dataset.data[1] || 0);
-                const total = income + payments;
-                if (!total) return;
-                const incomePct = income / total * 100;
-                const paidPct = payments / total * 100;
-                const visiblePct = Math.max(0, Math.min(100, incomePct));
-                const cx = (chartArea.left + chartArea.right) / 2;
-                const cy = (chartArea.top + chartArea.bottom) / 2;
-                ctx.save();
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillStyle = document.documentElement.classList.contains('dark') ? '#f8fafc' : '#0f172a';
-                ctx.font = '700 24px Plus Jakarta Sans, sans-serif';
-                ctx.fillText(`${visiblePct.toFixed(0)}%`, cx, cy - 5);
-                ctx.fillStyle = document.documentElement.classList.contains('dark') ? '#94a3b8' : '#64748b';
-                ctx.font = '600 10px Plus Jakarta Sans, sans-serif';
-                ctx.fillText(`Income · ${paidPct.toFixed(0)}% paid`, cx, cy + 18);
-                ctx.restore();
-            }
-        };
+
 
         function renderReportsAnalytics() {
             const data = getFilteredReportTransactions();
@@ -6618,7 +6593,6 @@ async function adoptCloudProfiles(
                 if (hasRatioData && typeof Chart !== 'undefined') {
                     reportsRatioChart = new Chart(ratioCanvas, {
                         type: 'doughnut',
-                        plugins: [reportsRatioCenterPlugin],
                         data: {
                             labels: ['Received (In)', 'Paid (Out)'],
                             datasets: [{
@@ -6634,7 +6608,7 @@ async function adoptCloudProfiles(
                             maintainAspectRatio: false,
                             cutout: '58%',
                             animation: {
-                                duration: 1800,
+                                duration: 2200,
                                 easing: 'easeOutQuart',
                                 animateRotate: true,
                                 animateScale: true
@@ -6645,8 +6619,7 @@ async function adoptCloudProfiles(
                                     callbacks: {
                                         label(context) {
                                             const value = Number(context.raw || 0);
-                                            const percentage = (totalIncome + totalPayments) > 0 ? value / (totalIncome + totalPayments) * 100 : 0;
-                                            return `${context.label}: ${formatCurrency(value)} (${percentage.toFixed(1)}%)`;
+                                            return `${context.label}: ${formatCurrency(value)}`;
                                         }
                                     }
                                 }

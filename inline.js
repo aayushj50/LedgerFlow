@@ -2547,25 +2547,41 @@
                             labels: ['Received (In)', 'Paid (Out)'],
                             datasets: [{ data: [totalIncome, totalPayments], backgroundColor: ['#10b981', '#f43f5e'], borderWidth: 2, borderColor: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff' }]
                         },
-                        options: { responsive: true, maintainAspectRatio: false, cutout: '58%', animation: { duration: 700 }, plugins: { legend: { position: 'bottom' } } }
+                        options: { responsive: true, maintainAspectRatio: false, cutout: '58%', animation: { duration: 2200, easing: 'easeOutQuart', animateRotate: true, animateScale: true }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label(context) { return `${context.label}: ${formatCurrency(Number(context.raw || 0))}`; } } } } }
                     });
                 }
             }
 
             // Cash Flow Performance Indicators
+            const animate = (element, target, formatter, duration = 1600) => {
+                if (!element) return;
+                const token = (element.__lfMetricAnimationToken || 0) + 1;
+                element.__lfMetricAnimationToken = token;
+                const end = Number.isFinite(Number(target)) ? Number(target) : 0;
+                const start = performance.now();
+                const ease = value => 1 - Math.pow(1 - value, 3);
+                const frame = now => {
+                    if (element.__lfMetricAnimationToken !== token) return;
+                    const progress = Math.min(1, (now - start) / duration);
+                    element.textContent = formatter(end * ease(progress));
+                    if (progress < 1) requestAnimationFrame(frame);
+                };
+                element.textContent = formatter(0);
+                requestAnimationFrame(frame);
+            };
             const avgIncomeText = document.getElementById('avg-income-text');
             const avgExpenseText = document.getElementById('avg-expense-text');
             const burnRateText = document.getElementById('burn-rate-text');
             const savingsText = document.getElementById('savings-multiplier-text');
-            if (avgIncomeText) avgIncomeText.textContent = formatCurrency(avgIncome);
-            if (avgExpenseText) avgExpenseText.textContent = formatCurrency(avgExpense);
+            animate(avgIncomeText, avgIncome, value => formatCurrency(value));
+            animate(avgExpenseText, avgExpense, value => formatCurrency(value));
             if (burnRateText) {
-                burnRateText.textContent = `${burnRate.toFixed(1)}%`;
                 burnRateText.className = `text-lg font-bold mt-1 block ${burnRate <= 80 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`;
+                animate(burnRateText, burnRate, value => `${value.toFixed(1)}%`);
             }
             if (savingsText) {
-                savingsText.textContent = `${savingsMargin.toFixed(1)}%`;
                 savingsText.className = `text-lg font-bold mt-1 block ${savingsMargin >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`;
+                animate(savingsText, savingsMargin, value => `${value.toFixed(1)}%`);
             }
 
             // LedgerFlow Intelligent Audit Insights
