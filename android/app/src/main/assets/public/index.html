@@ -10182,7 +10182,7 @@ function archiveProfile(
                 update = await response.json();
                 const latestVersion = String(update?.version || '').replace(/^v/i, '');
                 const nativeVersion = isNativeLedgerFlowApp() ? await getNativeLedgerFlowVersion() : null;
-                const installedVersion = String(nativeVersion || LEDGERFLOW_APP_VERSION || '').replace(/^v/i, '').trim();
+                const installedVersion = [nativeVersion, LEDGERFLOW_APP_VERSION].filter(Boolean).reduce((highest, candidate) => compareVersions(candidate, highest) > 0 ? String(candidate).trim() : highest, '').replace(/^v/i, '').trim();
                 const currentEl = document.getElementById('ledgerflow-current-version');
                 const latestEl = document.getElementById('ledgerflow-latest-version');
                 const badge = document.getElementById('ledgerflow-update-version-badge');
