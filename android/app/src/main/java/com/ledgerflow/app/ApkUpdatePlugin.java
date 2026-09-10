@@ -174,9 +174,7 @@ public class ApkUpdatePlugin extends Plugin {
             getContext().startActivity(installIntent);
 
         } catch (Exception error) {
-            // The initial JavaScript call has already returned after the native
-            // download starts. Android Download Manager keeps its own visible
-            // failure notification when a network error occurs.
+            android.util.Log.e("LedgerFlow", "APK update download/install failed", error);
         } finally {
             clearActiveState();
         }

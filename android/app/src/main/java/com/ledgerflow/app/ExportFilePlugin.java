@@ -22,7 +22,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
+import android.util.Base64;
 
 /**
  * Native Android export bridge for files generated inside the LedgerFlow WebView.
@@ -31,6 +31,8 @@ import java.util.Base64;
  */
 @CapacitorPlugin(name = "LedgerFlowExport")
 public class ExportFilePlugin extends Plugin {
+    private WebView activePrintWebView;
+
     private static final String DOWNLOADS_RELATIVE_PATH = Environment.DIRECTORY_DOWNLOADS + "/LedgerFlow";
 
     @PluginMethod
@@ -45,7 +47,7 @@ public class ExportFilePlugin extends Plugin {
         }
 
         try {
-            byte[] bytes = Base64.getDecoder().decode(data);
+            byte[] bytes = Base64.decode(data, Base64.DEFAULT);
             Uri uri = writeToDownloads(filename, mimeType, bytes);
             JSObject result = new JSObject();
             result.put("uri", uri.toString());
@@ -67,7 +69,11 @@ public class ExportFilePlugin extends Plugin {
 
         getActivity().runOnUiThread(() -> {
             try {
+                if (activePrintWebView != null) {
+                    try { activePrintWebView.destroy(); } catch (Exception ignored) {}
+                }
                 WebView printWebView = new WebView(getContext());
+                activePrintWebView = printWebView;
                 printWebView.getSettings().setJavaScriptEnabled(false);
                 printWebView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
                 printWebView.setWebViewClient(new android.webkit.WebViewClient() {
@@ -131,6 +137,15 @@ public class ExportFilePlugin extends Plugin {
             out.flush();
         }
         return Uri.fromFile(file);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (activePrintWebView != null) {
+            try { activePrintWebView.destroy(); } catch (Exception ignored) {}
+            activePrintWebView = null;
+        }
+        super.handleOnDestroy();
     }
 
     private String sanitizeFilename(String filename) {

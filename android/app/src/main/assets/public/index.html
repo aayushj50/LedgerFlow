@@ -3060,6 +3060,10 @@ html, body {
                     <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Latest Version</div><div id="ledgerflow-latest-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">Checking…</div></div>
                 </div>
                 <div id="ledgerflow-release-notes" class="mt-4 space-y-3"></div>
+                <div class="mt-4 flex flex-col sm:flex-row gap-2">
+                    <button type="button" onclick="checkLedgerFlowUpdate(true)" class="lf-cta flex-1 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Check for Updates</button>
+                    <button type="button" id="ledgerflow-update-now-btn" onclick="startLedgerFlowUpdate()" class="hidden lf-cta flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Update Now</button>
+                </div>
             </div>
 
         </div>
@@ -7280,6 +7284,55 @@ async function adoptCloudProfiles(
             return rows.map(row => row.map(escapeCSV).join(",")).join("\r\n") + "\r\n";
         }
 
+        // Native Android export bridge. Capacitor WebView downloads are not
+        // reliable with blob/object URLs, so the installed app writes bytes
+        // directly into Downloads/LedgerFlow through the native plugin.
+        function getLedgerFlowExportPlugin() {
+            const plugins = window.Capacitor?.Plugins;
+            return plugins?.LedgerFlowExport || plugins?.ExportFilePlugin || null;
+        }
+
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(reader.error || new Error('Unable to prepare export file.'));
+                reader.onload = () => {
+                    const value = String(reader.result || '');
+                    const comma = value.indexOf(',');
+                    resolve(comma >= 0 ? value.slice(comma + 1) : value);
+                };
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function saveExportBlob(blob, filename, mimeType) {
+            const nativeExport = getLedgerFlowExportPlugin();
+            if (nativeExport?.saveBase64) {
+                try {
+                    const data = await blobToBase64(blob);
+                    const result = await nativeExport.saveBase64({ filename, mimeType, data });
+                    if (result?.uri) return result;
+                } catch (error) {
+                    console.warn('Native Android export failed; falling back to browser download.', error);
+                }
+            }
+
+            const url = URL.createObjectURL(blob);
+            try {
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = filename;
+                link.rel = 'noopener';
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                return { uri: url, filename };
+            } finally {
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+            }
+        }
+
         // Export CSV
         function exportCSV(data = state.transactions, baseName = `LedgerFlow_Transactions`) {
             if (!Array.isArray(data) || data.length === 0) {
@@ -7287,16 +7340,11 @@ async function adoptCloudProfiles(
                 return;
             }
 
+            const filename = `${baseName}_${new Date().toISOString().split("T")[0]}.csv`;
             const blob = new Blob([transactionsToCSV(data)], { type: "text/csv;charset=utf-8" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `${baseName}_${new Date().toISOString().split("T")[0]}.csv`;
-            link.style.display = "none";
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            saveExportBlob(blob, filename, "text/csv;charset=utf-8")
+                .then(() => showModal("success", "Export Complete", `Saved ${filename} to your Downloads folder.`))
+                .catch(error => showModal("error", "Export Failed", error?.message || "Unable to save the CSV file."));
         }
 
         // Tolerant CSV parser: matches header columns by name (case-insensitive),
@@ -7517,6 +7565,21 @@ async function adoptCloudProfiles(
 </body>
 </html>`;
 
+            const nativeExport = getLedgerFlowExportPlugin();
+            if (nativeExport?.printHtml) {
+                nativeExport.printHtml({ html: reportHTML, title: "LedgerFlow Financial Report" })
+                    .then(() => showModal("success", "PDF Preview Ready", "Android's PDF preview is open. Press the Android Back button to return to LedgerFlow."))
+                    .catch(error => {
+                        console.warn('Native PDF preview failed; falling back to browser print.', error);
+                        openBrowserPrintPreview(reportHTML);
+                    });
+                return;
+            }
+
+            openBrowserPrintPreview(reportHTML);
+        }
+
+        function openBrowserPrintPreview(reportHTML) {
             const printWindow = window.open("", "_blank");
             if (!printWindow) {
                 showModal("error", "Popup Blocked", "Allow pop-ups for LedgerFlow, then try exporting the PDF again.");
@@ -8878,18 +8941,17 @@ function archiveProfile(
             };
         }
 
-        function exportBackup() {
-            const backup = buildBackupPayload();
-            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'LedgerFlow_Backup_' + new Date().toISOString().split('T')[0] + '.json';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-            showModal('success', 'Backup Exported', 'All profiles and data were exported to a single JSON file.');
+        async function exportBackup() {
+            try {
+                const backup = buildBackupPayload();
+                const filename = 'LedgerFlow_Backup_' + new Date().toISOString().split('T')[0] + '.json';
+                const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+                await saveExportBlob(blob, filename, 'application/json');
+                showModal('success', 'Backup Exported', `Saved ${filename} to your Downloads folder.`);
+            } catch (error) {
+                console.error('Backup export failed:', error);
+                showModal('error', 'Backup Export Failed', error?.message || 'Unable to save the backup file.');
+            }
         }
 
         function importBackup(event) {
@@ -9867,7 +9929,7 @@ function archiveProfile(
             if (updatesCard) updatesCard.classList.toggle('hidden', !isNative);
         }
 
-        const LEDGERFLOW_UPDATE_CONFIG_URL = 'https://ledgerflow-pink.vercel.app/app-update.json';
+        const LEDGERFLOW_UPDATE_CONFIG_URL = '/app-update.json';
         const LEDGERFLOW_DOWNLOAD_PAGE_URL = 'https://ledgerflow-pink.vercel.app/?tab=settings&scroll=android-app-download-card#android-app-download-card';
 
         const LEDGERFLOW_PENDING_NATIVE_UPDATE_KEY = 'ledgerflow-pending-native-update';
@@ -9912,6 +9974,18 @@ function archiveProfile(
             }
 
             window.location.assign(LEDGERFLOW_DOWNLOAD_PAGE_URL);
+        }
+
+        async function startLedgerFlowUpdate(update = window.__ledgerflowPendingUpdate) {
+            if (!update?.apkUrl) {
+                await checkLedgerFlowUpdate(true);
+                update = window.__ledgerflowPendingUpdate;
+            }
+            if (!update?.apkUrl) {
+                showModal('error', 'Update Unavailable', 'The latest APK download is not configured yet.');
+                return;
+            }
+            await openLedgerFlowDownloadPage(update);
         }
 
         async function resumePendingLedgerFlowUpdate() {
@@ -9965,12 +10039,15 @@ function archiveProfile(
             if (sessionStorage.getItem(noticeKey) === 'shown') return;
             sessionStorage.setItem(noticeKey, 'shown');
 
+            window.__ledgerflowPendingUpdate = update;
+            const updateButton = document.getElementById('ledgerflow-update-now-btn');
+            if (updateButton) updateButton.classList.remove('hidden');
             showModal(
                 'info',
                 `LedgerFlow ${latestVersion} is available`,
-                update?.message || `You are using version ${installedVersion}. Update now for the latest features, improvements, stability fixes, and bug fixes.`,
+                update?.message || `You are using version ${installedVersion}. Update now to download and install the latest APK.`,
                 'Update Now',
-                () => openLedgerFlowDownloadPage(update)
+                () => startLedgerFlowUpdate(update)
             );
         }
 
@@ -10022,6 +10099,9 @@ function archiveProfile(
                     if (isNativeLedgerFlowApp()) showLedgerFlowUpdateNotice(update, installedVersion);
                     else if (manual) showModal('info', `LedgerFlow ${latestVersion} is available`, update?.message || 'Download the latest Android APK to update.');
                 } else {
+                    window.__ledgerflowPendingUpdate = null;
+                    const updateButton = document.getElementById('ledgerflow-update-now-btn');
+                    if (updateButton) updateButton.classList.add('hidden');
                     await showLedgerFlowPostUpdateNotes(update, installedVersion);
                     if (manual) showModal('success', 'You are up to date', `LedgerFlow ${installedVersion} is the latest version.`);
                 }
