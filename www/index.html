@@ -2813,6 +2813,34 @@ html, body {
                 </div>
             </div>
 
+            <div class="lf-card bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300">
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Financial Reports</h3><p class="text-xs text-slate-400 mt-1">Switch between focused reports without changing the active filters.</p></div>
+                    <div id="report-type-switcher" class="flex flex-wrap gap-2" role="tablist" aria-label="Report types">
+                        <button type="button" data-report-type="overview" onclick="setReportType('overview')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Overview</button>
+                        <button type="button" data-report-type="income-expense" onclick="setReportType('income-expense')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Income &amp; Expenses</button>
+                        <button type="button" data-report-type="cash-flow" onclick="setReportType('cash-flow')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Monthly Cash Flow</button>
+                        <button type="button" data-report-type="categories" onclick="setReportType('categories')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Categories</button>
+                        <button type="button" data-report-type="top-transactions" onclick="setReportType('top-transactions')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Top Transactions</button>
+                    </div>
+                </div>
+                <div id="report-kpi-grid" class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5"></div>
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
+                    <div class="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-4 sm:p-5">
+                        <h4 id="report-primary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Monthly Cash Flow</h4><p id="report-primary-subtitle" class="text-[11px] text-slate-400 mt-1">Income, expenses and net movement.</p>
+                        <div class="relative h-72 mt-3"><canvas id="report-primary-chart"></canvas><div id="report-primary-empty" class="hidden absolute inset-0 items-center justify-center text-xs text-slate-400">No data for this period.</div></div>
+                    </div>
+                    <div class="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-4 sm:p-5">
+                        <h4 id="report-secondary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Spending Categories</h4><p id="report-secondary-subtitle" class="text-[11px] text-slate-400 mt-1">Where your payments are going.</p>
+                        <div class="relative h-72 mt-3"><canvas id="report-secondary-chart"></canvas><div id="report-secondary-empty" class="hidden absolute inset-0 items-center justify-center text-xs text-slate-400">No data for this period.</div></div>
+                    </div>
+                </div>
+                <div class="mt-6 overflow-hidden rounded-2xl border border-slate-100 dark:border-slate-700">
+                    <div class="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-700"><h4 id="report-detail-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Report Details</h4></div>
+                    <div id="report-detail-table" class="overflow-x-auto"></div>
+                </div>
+            </div>
+
             <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300">
                 <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">LedgerFlow Intelligent Audit Insights</h3>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="insights-grid"></div>
@@ -3053,10 +3081,10 @@ html, body {
                         <h3 class="text-base font-bold text-slate-900 dark:text-white">App Updates</h3>
                         <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">See what changed in LedgerFlow and check for the latest available update.</p>
                     </div>
-                    <span id="ledgerflow-update-version-badge" class="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">Version 2.3.0</span>
+                    <span id="ledgerflow-update-version-badge" class="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">Version 2.3.11</span>
                 </div>
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current Version</div><div id="ledgerflow-current-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">2.3.0</div></div>
+                    <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current Version</div><div id="ledgerflow-current-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">2.3.11</div></div>
                     <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Latest Version</div><div id="ledgerflow-latest-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">Checking…</div></div>
                 </div>
                 <div id="ledgerflow-release-notes" class="mt-4 space-y-3"></div>
@@ -3234,6 +3262,9 @@ html, body {
         let reportYearUserSelected = false;
 
         let reportsRatioChart = null;
+        let reportPrimaryChart = null;
+        let reportSecondaryChart = null;
+        let activeReportType = 'overview';
         let deferredPrompt = null;
         let editingId = null;
         let uploadTimer = null;
@@ -6414,188 +6445,108 @@ async function adoptCloudProfiles(
             }
         };
 
-        // Reports & Analytics — uses independent report filters
-        function renderReportsAnalytics() {
-            const reportDateRangeFilter = document.getElementById('report-date-range-filter');
-            const reportMonthEl = document.getElementById('report-filter-month');
-            const reportYearEl = document.getElementById('report-filter-year');
-            const reportFromDate = document.getElementById('report-filter-from-date');
-            const reportToDate = document.getElementById('report-filter-to-date');
-
-            // Check if date range is visible
-            const isRangeMode = reportDateRangeFilter && !reportDateRangeFilter.classList.contains('hidden');
-
-            if (isRangeMode) {
-                reportMonth = 'range';
-                reportYear = '';
-            } else {
-                reportMonth = reportMonthEl ? reportMonthEl.value : 'all';
-                reportYear = reportYearEl ? reportYearEl.value : '';
-            }
-
-            let totalReceived = 0, totalPayments = 0, incomeCount = 0, paymentCount = 0;
-
-            const filteredData = state.transactions.filter(tx => {
-                if (isRangeMode) {
-                    // Date range filtering
-                    let matches = true;
-                    if (reportFromDate && reportFromDate.value && tx.date < reportFromDate.value) matches = false;
-                    if (reportToDate && reportToDate.value && tx.date > reportToDate.value) matches = false;
-                    return matches;
-                } else {
-                    // Month/Year filtering
-                    const txDate = new Date(tx.date);
-                    const matchesMonth = reportMonth === 'all' || reportMonth === txDate.getMonth().toString();
-                    const matchesYear = reportYear === '' || reportYear === txDate.getFullYear().toString();
-                    return matchesMonth && matchesYear;
-                }
-            });
-
-            filteredData.forEach(tx => {
-                if (tx.type === 'Receive') { totalReceived += tx.amount; incomeCount++; }
-                else { totalPayments += tx.amount; paymentCount++; }
-            });
-
-            const avgIncome = incomeCount > 0 ? (totalReceived / incomeCount) : 0;
-            const avgExpense = paymentCount > 0 ? (totalPayments / paymentCount) : 0;
-            const burnRate = totalReceived > 0 ? ((totalPayments / totalReceived) * 100) : (totalPayments > 0 ? 100 : 0);
-            const savingsMargin = totalReceived > 0 ? (((totalReceived - totalPayments) / totalReceived) * 100) : 0;
-
-            const avgIncomeText = document.getElementById('avg-income-text');
-            const avgExpenseText = document.getElementById('avg-expense-text');
-            const burnRateText = document.getElementById('burn-rate-text');
-            const savingsMultiplierText = document.getElementById('savings-multiplier-text');
-            if (avgIncomeText) animateValue(avgIncomeText, avgIncome);
-            if (avgExpenseText) animateValue(avgExpenseText, avgExpense);
-            if (burnRateText) animateValue(burnRateText, burnRate, '%');
-            if (savingsMultiplierText) animateValue(savingsMultiplierText, savingsMargin, '%');
-
-            const isDark = document.documentElement.classList.contains('dark');
-            const textColor = isDark ? '#94a3b8' : '#64748b';
-            const ratioCanvas = document.getElementById('reports-ratio-chart');
-            const ratioPlaceholder = document.getElementById('reports-ratio-placeholder');
-
-            if (totalReceived === 0 && totalPayments === 0) {
-                if (ratioCanvas) ratioCanvas.classList.add('hidden');
-                if (ratioPlaceholder) ratioPlaceholder.classList.remove('hidden');
-                if (reportsRatioChart) reportsRatioChart.destroy();
-            } else {
-                if (ratioCanvas) ratioCanvas.classList.remove('hidden');
-                if (ratioPlaceholder) ratioPlaceholder.classList.add('hidden');
-                if (reportsRatioChart) reportsRatioChart.destroy();
-                if (ratioCanvas) {
-                    // Use Chart.js' native doughnut animation. It animates the
-                    // exact same chart geometry on desktop and mobile without
-                    // mutating dataset values or circumference frame-by-frame.
-                    reportsRatioChart = new Chart(ratioCanvas, {
-                        type: 'doughnut',
-                        data: {
-                            labels: ['Received (In)', 'Paid (Out)'],
-                            datasets: [{
-                                data: [totalReceived, totalPayments],
-                                backgroundColor: ['#10b981', '#f43f5e'],
-                                borderWidth: isDark ? 2 : 1,
-                                borderColor: isDark ? '#1e293b' : '#ffffff',
-                                borderAlign: 'inner'
-                            }]
-                        },
-                        plugins: [reportsDoughnutEntrancePlugin],
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            cutout: '50%',
-                            radius: '90%',
-                            rotation: -90,
-                            circumference: 0,
-                            animation: {
-                                animateRotate: true,
-                                animateScale: true,
-                                duration: 1600,
-                                easing: 'easeOutCubic',
-                                onComplete: () => {
-                                    // Keep the final state exact after the entrance.
-                                    if (reportsRatioChart) reportsRatioChart.options.circumference = 360;
-                                }
-                            },
-                            transitions: {
-                                active: {
-                                    animation: { duration: 300, easing: 'easeOutQuart' }
-                                }
-                            },
-                            plugins: {
-                                legend: { position: 'bottom', labels: { color: textColor, usePointStyle: true, font: { family: 'Plus Jakarta Sans', size: 12 }, padding: 20 } },
-                                tooltip: {
-                                    backgroundColor: isDark ? '#1e293b' : '#ffffff',
-                                    titleColor: isDark ? '#f1f5f9' : '#1e293b',
-                                    bodyColor: isDark ? '#cbd5e1' : '#475569',
-                                    borderColor: isDark ? '#334155' : '#e2e8f0',
-                                    borderWidth: 1,
-                                    padding: 12,
-                                    cornerRadius: 8,
-                                    displayColors: true
-                                }
-                            },
-                            interaction: {
-                                intersect: false,
-                                mode: 'index'
-                            },
-                            onHover: (event, elements) => {
-                                event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
-                            }
-                        }
-                    });
-
-                    // Start the native Chart.js doughnut animation from 0% to 100%.
-                    // The next frame ensures the chart has measured its responsive
-                    // canvas before the circumference/scale animation begins.
-                    reportsRatioChart.$ledgerFlowEntranceFrame = requestAnimationFrame(() => {
-                        if (!reportsRatioChart || reportsRatioChart._destroyed) return;
-                        reportsRatioChart.options.circumference = 360;
-                        reportsRatioChart.options.rotation = -90;
-                        reportsRatioChart.update();
-                    });
-
-                }
-            }
-
-            const insightsGrid = document.getElementById('insights-grid');
-            if (insightsGrid) {
-                insightsGrid.innerHTML = '';
-
-                const card1 = document.createElement('div');
-                card1.className = 'p-4 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30';
-                card1.innerHTML = `
-                    <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Savings Margin</div>
-                    <div class="text-xl font-bold ${savingsMargin >= 20 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600'}">${savingsMargin.toFixed(1)}%</div>
-                    <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">${savingsMargin >= 20 ? 'Excellent saving habits! Your monthly cash reserve meets optimal risk metrics.' : 'High expenses detected. Try tracking discretionary checks.'}</p>
-                `;
-                insightsGrid.appendChild(card1);
-
-                let maxExpenseVal = 0, maxExpenseDesc = 'None';
-                filteredData.forEach(tx => { if (tx.type === 'Payment' && tx.amount > maxExpenseVal) { maxExpenseVal = tx.amount; maxExpenseDesc = tx.description; } });
-
-                const card2 = document.createElement('div');
-                card2.className = 'p-4 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30';
-                card2.innerHTML = `
-                    <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Highest Expenditure</div>
-                    <div class="text-xl font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHTML(maxExpenseDesc)}</div>
-                    <div class="text-xs text-slate-500 font-semibold mt-1">${formatCurrency(maxExpenseVal)} spent</div>
-                    <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">This represents your single largest cash drain for the active filtered timeline.</p>
-                `;
-                insightsGrid.appendChild(card2);
-
-                const uncheckedCount = state.transactions.filter(tx => !state.lastCheckedDate || tx.date > state.lastCheckedDate).length;
-                const card3 = document.createElement('div');
-                card3.className = 'p-4 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30';
-                card3.innerHTML = `
-                    <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Audit Ledger Health</div>
-                    <div class="text-xl font-bold ${uncheckedCount === 0 ? 'text-emerald-600' : 'text-amber-500'}">${uncheckedCount} Items Pending</div>
-                    <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">${uncheckedCount === 0 ? 'Your bank ledger reconciles perfectly. Outstanding check queues are clear.' : 'You have pending bank records. Set your checked date above to clear verified entries.'}</p>
-                `;
-                insightsGrid.appendChild(card3);
-            }
+        // Reports & Analytics — independent filters + multiple report views.
+        function setReportType(type) {
+            const valid = ['overview', 'income-expense', 'cash-flow', 'categories', 'top-transactions'];
+            activeReportType = valid.includes(type) ? type : 'overview';
+            setReportTypeButtonOnly();
+            renderReportsAnalytics();
         }
 
+        function setReportTypeButtonOnly() {
+            document.querySelectorAll('.report-type-btn').forEach(button => {
+                const selected = button.dataset.reportType === activeReportType;
+                button.classList.toggle('bg-emerald-600', selected);
+                button.classList.toggle('text-white', selected);
+                button.classList.toggle('border-emerald-600', selected);
+                button.setAttribute('aria-selected', selected ? 'true' : 'false');
+            });
+        }
+
+        function getFilteredReportTransactions() {
+            const range = document.getElementById('report-date-range-filter');
+            const monthEl = document.getElementById('report-filter-month');
+            const yearEl = document.getElementById('report-filter-year');
+            const fromEl = document.getElementById('report-filter-from-date');
+            const toEl = document.getElementById('report-filter-to-date');
+            const rangeMode = range && !range.classList.contains('hidden');
+            const month = monthEl?.value ?? 'all';
+            const year = yearEl?.value ?? '';
+            const from = fromEl?.value ?? '';
+            const to = toEl?.value ?? '';
+            return state.transactions.filter(tx => {
+                const date = String(tx.date || '');
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+                if (rangeMode) return (!from || date >= from) && (!to || date <= to);
+                const d = new Date(`${date}T00:00:00`);
+                return (month === 'all' || d.getMonth().toString() === month) && (!year || d.getFullYear().toString() === year);
+            }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        }
+
+        function reportCategory(tx) { return String(tx.category || '').trim() || 'Uncategorized'; }
+        function reportMonthKey(date) { return String(date || '').slice(0, 7); }
+        function reportMonthLabel(key) { const [year, month] = key.split('-').map(Number); return new Date(year, month - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }); }
+        function reportChartColors() { const dark = document.documentElement.classList.contains('dark'); return { text: dark ? '#cbd5e1' : '#475569', grid: dark ? '#334155' : '#e2e8f0', border: dark ? '#1e293b' : '#ffffff' }; }
+        function destroyReportCharts() { [reportPrimaryChart, reportSecondaryChart].forEach(c => { if (c) c.destroy(); }); reportPrimaryChart = null; reportSecondaryChart = null; }
+        function reportChartOptions(extra = {}) {
+            const colors = reportChartColors();
+            return { responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{color:colors.text,usePointStyle:true,padding:18,font:{family:'Plus Jakarta Sans',size:11}}},tooltip:{backgroundColor:'#1e293b',titleColor:'#f8fafc',bodyColor:'#cbd5e1',padding:10,cornerRadius:8}},scales:{x:{ticks:{color:colors.text,font:{size:10}},grid:{color:colors.grid}},y:{ticks:{color:colors.text,font:{size:10}},grid:{color:colors.grid}}},...extra };
+        }
+        function setReportEmpty(id, empty) { const el=document.getElementById(id); if(!el)return; el.classList.toggle('hidden',!empty); el.classList.toggle('flex',empty); }
+        function renderReportKpis(data) {
+            const income=data.filter(t=>t.type==='Receive').reduce((s,t)=>s+Number(t.amount||0),0);
+            const expenses=data.filter(t=>t.type!=='Receive').reduce((s,t)=>s+Number(t.amount||0),0);
+            const net=income-expenses, savings=income?(net/income)*100:0, average=data.length?(income+expenses)/data.length:0;
+            const values=[['Income',formatCurrency(income),'text-emerald-600 dark:text-emerald-400'],['Expenses',formatCurrency(expenses),'text-rose-600 dark:text-rose-400'],['Net Cash Flow',formatCurrency(net),net>=0?'text-emerald-600 dark:text-emerald-400':'text-rose-600 dark:text-rose-400'],['Savings Rate',`${savings.toFixed(1)}%`,savings>=0?'text-slate-800 dark:text-slate-100':'text-rose-600 dark:text-rose-400'],['Transactions',`${data.length}`,'text-slate-800 dark:text-slate-100']];
+            const grid=document.getElementById('report-kpi-grid'); if(!grid)return;
+            grid.innerHTML=values.map(([l,v,c])=>`<div class="rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${l}</div><div class="mt-1 text-sm sm:text-base font-bold ${c} truncate">${v}</div>${l==='Transactions'?`<div class="text-[10px] text-slate-400 mt-1">Avg ${formatCurrency(average)}</div>`:''}</div>`).join('');
+        }
+        function renderReportDetails(title, rows, headers) {
+            const container=document.getElementById('report-detail-table'), titleEl=document.getElementById('report-detail-title'); if(titleEl)titleEl.textContent=title; if(!container)return;
+            if(!rows.length){container.innerHTML='<div class="p-8 text-center text-xs text-slate-400">No report data is available for the selected period.</div>';return;}
+            container.innerHTML=`<table class="w-full text-left text-xs"><thead class="bg-slate-50 dark:bg-slate-900/70"><tr>${headers.map(h=>`<th class="px-4 py-3 font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="border-t border-slate-100 dark:border-slate-800">${r.map(c=>`<td class="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+        }
+        function renderReportOverview(data) {
+            const months=new Map(); data.forEach(t=>{const k=reportMonthKey(t.date),r=months.get(k)||{income:0,expenses:0}; if(t.type==='Receive')r.income+=Number(t.amount||0);else r.expenses+=Number(t.amount||0);months.set(k,r);});
+            const rows=[...months.entries()].sort(([a],[b])=>a.localeCompare(b));
+            document.getElementById('report-primary-title').textContent='Monthly Cash Flow'; document.getElementById('report-primary-subtitle').textContent='Income, expenses and net movement.'; document.getElementById('report-secondary-title').textContent='Spending Categories'; document.getElementById('report-secondary-subtitle').textContent='Where your payments are going.';
+            if(rows.length)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'line',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Income',data:rows.map(x=>x[1].income),tension:.35,borderWidth:2},{label:'Expenses',data:rows.map(x=>x[1].expenses),tension:.35,borderWidth:2},{label:'Net',data:rows.map(x=>x[1].income-x[1].expenses),tension:.35,borderWidth:2}]},options:reportChartOptions()});
+            const categories=new Map(); data.filter(t=>t.type!=='Receive').forEach(t=>categories.set(reportCategory(t),(categories.get(reportCategory(t))||0)+Number(t.amount||0))); const top=[...categories.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);
+            if(top.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:top.map(x=>x[0]),datasets:[{data:top.map(x=>x[1]),borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
+            renderReportDetails('Monthly Summary',rows.map(([k,r])=>[reportMonthLabel(k),formatCurrency(r.income),formatCurrency(r.expenses),formatCurrency(r.income-r.expenses)]),['Month','Income','Expenses','Net']);
+        }
+        function renderReportIncomeExpense(data) {
+            const income=data.filter(t=>t.type==='Receive').reduce((s,t)=>s+Number(t.amount||0),0), expense=data.filter(t=>t.type!=='Receive').reduce((s,t)=>s+Number(t.amount||0),0), ic=data.filter(t=>t.type==='Receive').length, ec=data.length-ic;
+            document.getElementById('report-primary-title').textContent='Income vs Expenses'; document.getElementById('report-primary-subtitle').textContent='Total movement for the selected period.'; document.getElementById('report-secondary-title').textContent='Transaction Mix'; document.getElementById('report-secondary-subtitle').textContent='Count by transaction type.';
+            if(income||expense)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:['Income','Expenses','Net'],datasets:[{label:'Amount',data:[income,expense,income-expense],borderWidth:1}]},options:reportChartOptions()});
+            if(data.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:['Income transactions','Expense transactions'],datasets:[{data:[ic,ec],borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
+            renderReportDetails('Income & Expense Breakdown',[['Income',ic,formatCurrency(income),formatCurrency(ic?income/ic:0)],['Expenses',ec,formatCurrency(expense),formatCurrency(ec?expense/ec:0)]],['Type','Transactions','Total','Average']);
+        }
+        function renderReportCashFlow(data) {
+            const months=new Map(); data.forEach(t=>{const k=reportMonthKey(t.date),r=months.get(k)||{income:0,expense:0,count:0};if(t.type==='Receive')r.income+=Number(t.amount||0);else r.expense+=Number(t.amount||0);r.count++;months.set(k,r);}); const rows=[...months.entries()].sort(([a],[b])=>a.localeCompare(b));
+            document.getElementById('report-primary-title').textContent='Cash Flow Trend'; document.getElementById('report-primary-subtitle').textContent='Net cash movement month by month.'; document.getElementById('report-secondary-title').textContent='Monthly Transaction Volume'; document.getElementById('report-secondary-subtitle').textContent='Number of entries recorded each month.';
+            if(rows.length)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'line',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Net Cash Flow',data:rows.map(x=>x[1].income-x[1].expense),tension:.35,borderWidth:3}]},options:reportChartOptions()});
+            if(rows.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'bar',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Transactions',data:rows.map(x=>x[1].count),borderWidth:1}]},options:reportChartOptions()});
+            renderReportDetails('Monthly Cash Flow',rows.map(([k,r])=>[reportMonthLabel(k),formatCurrency(r.income),formatCurrency(r.expense),formatCurrency(r.income-r.expense),String(r.count)]),['Month','Income','Expenses','Net','Entries']);
+        }
+        function renderReportCategories(data) {
+            const map=new Map();data.filter(t=>t.type!=='Receive').forEach(t=>{const k=reportCategory(t);map.set(k,(map.get(k)||0)+Number(t.amount||0));});const rows=[...map.entries()].sort((a,b)=>b[1]-a[1]);
+            document.getElementById('report-primary-title').textContent='Expense Categories'; document.getElementById('report-primary-subtitle').textContent='Largest spending groups for the selected period.'; document.getElementById('report-secondary-title').textContent='Category Distribution'; document.getElementById('report-secondary-subtitle').textContent='Share of total expenses.';
+            if(rows.length)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:rows.slice(0,10).map(x=>x[0]),datasets:[{label:'Expenses',data:rows.slice(0,10).map(x=>x[1]),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
+            if(rows.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:rows.slice(0,8).map(x=>x[0]),datasets:[{data:rows.slice(0,8).map(x=>x[1]),borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
+            const total=rows.reduce((s,x)=>s+x[1],0);renderReportDetails('Category Breakdown',rows.map(([n,v])=>[n,formatCurrency(v),total?`${(v/total*100).toFixed(1)}%`:'0.0%']),['Category','Amount','Share']);
+        }
+        function renderReportTopTransactions(data) {
+            const expenses=data.filter(t=>t.type!=='Receive').sort((a,b)=>Number(b.amount||0)-Number(a.amount||0)).slice(0,10), income=data.filter(t=>t.type==='Receive').sort((a,b)=>Number(b.amount||0)-Number(a.amount||0)).slice(0,10);
+            document.getElementById('report-primary-title').textContent='Largest Expenses';document.getElementById('report-primary-subtitle').textContent='Top outgoing transactions by amount.';document.getElementById('report-secondary-title').textContent='Largest Income';document.getElementById('report-secondary-subtitle').textContent='Top incoming transactions by amount.';
+            if(expenses.length)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:expenses.map(t=>String(t.description||'Transaction').slice(0,22)),datasets:[{label:'Amount',data:expenses.map(t=>Number(t.amount||0)),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
+            if(income.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'bar',data:{labels:income.map(t=>String(t.description||'Transaction').slice(0,22)),datasets:[{label:'Amount',data:income.map(t=>Number(t.amount||0)),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
+            renderReportDetails('Top Expenses',expenses.map(t=>[t.date,escapeHTML(String(t.description||'Transaction')),reportCategory(t),formatCurrency(Number(t.amount||0))]),['Date','Description','Category','Amount']);
+        }
+        function renderReportsAnalytics() {
+            const data=getFilteredReportTransactions();renderReportKpis(data);destroyReportCharts();setReportEmpty('report-primary-empty',!data.length);setReportEmpty('report-secondary-empty',!data.length);['report-primary-chart','report-secondary-chart'].forEach(id=>document.getElementById(id)?.classList.toggle('hidden',!data.length));
+            if(activeReportType==='income-expense')renderReportIncomeExpense(data);else if(activeReportType==='cash-flow')renderReportCashFlow(data);else if(activeReportType==='categories')renderReportCategories(data);else if(activeReportType==='top-transactions')renderReportTopTransactions(data);else renderReportOverview(data);setReportTypeButtonOnly();
+        }
         // Format currency
         function formatCurrency(amount) {
             return state.currency + ' ' + Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -9876,7 +9827,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.10';
+        const LEDGERFLOW_APP_VERSION = '2.3.11';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -10870,6 +10821,7 @@ function archiveProfile(
         }
     </script>
 
+    <script>
         // Close floating navigation surfaces when the user taps outside them.
         document.addEventListener('pointerdown', (event) => {
             const profileMenu = document.getElementById('profile-menu');

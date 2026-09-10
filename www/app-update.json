@@ -1,18 +1,21 @@
 {
-  "version": "2.3.10",
-  "versionCode": 33,
-  "message": "LedgerFlow 2.3.10 fixes Android exports and the in-app APK update flow.",
+  "version": "2.3.11",
+  "versionCode": 34,
+  "message": "LedgerFlow 2.3.11 introduces a redesigned Reports workspace with multiple financial report types, richer analytics, and clearer trend breakdowns.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
-    "newFeatures": [],
+    "newFeatures": [
+      "Added multiple report types: Overview, Income & Expenses, Monthly Cash Flow, Categories, and Top Transactions.",
+      "Added interactive report charts and detailed breakdown tables for the active report period.",
+      "Added category and merchant-style spending analysis with an Uncategorized fallback for older transactions."
+    ],
     "improvements": [
-      "APK updates now download directly inside the installed Android app and open the native Android installation confirmation.",
-      "Exported files are saved directly into Downloads/LedgerFlow on Android."
+      "Reports now provide clearer KPIs including net cash flow, savings rate, transaction count, average transaction, and largest expense.",
+      "Report filters are shared consistently across all report types, including month/year and custom date range views.",
+      "Improved empty states and report readability on desktop and mobile."
     ],
     "bugFixes": [
-      "Fixed Export Data (CSV) in the Android app.",
-      "Fixed Export Full Backup (JSON) in the Android app.",
-      "Improved Android PDF print/preview return handling."
+      "Fixed report calculations so totals and trend data stay synchronized with the selected reporting period."
     ]
   }
 }
