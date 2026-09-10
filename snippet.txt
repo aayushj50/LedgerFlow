@@ -1,0 +1,549 @@
+                <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300">
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">Income vs Payments Ratio</h3>
+                    <div class="relative h-72 flex items-center justify-center">
+                        <canvas id="reports-ratio-chart"></canvas>
+                        <div id="reports-ratio-placeholder" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400 text-sm bg-slate-50/50 dark:bg-slate-900/50 rounded-xl">
+                            <span>No comparative statistics found for current context</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Cash Flow Performance Indicators</h3>
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mb-6">Performance ratios computed from active transactions</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 my-auto">
+                        <div class="p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider block">Avg Income Size</span>
+                            <span id="avg-income-text" class="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-1 block">₹0.00</span>
+                        </div>
+                        <div class="p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider block">Avg Expense Size</span>
+                            <span id="avg-expense-text" class="text-lg font-bold text-rose-500 dark:text-rose-400 mt-1 block">₹0.00</span>
+                        </div>
+                        <div class="p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider block">Monthly Burn Rate</span>
+                            <span id="burn-rate-text" class="text-lg font-bold text-slate-700 dark:text-slate-300 mt-1 block">0%</span>
+                        </div>
+                        <div class="p-4 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <span class="text-xs text-slate-400 font-semibold uppercase tracking-wider block">Savings Margin</span>
+                            <span id="savings-multiplier-text" class="text-lg font-bold text-slate-700 dark:text-slate-300 mt-1 block">0%</span>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-4 italic text-center">Calculations update dynamically based on the reports filters above.</p>
+                </div>
+            </div>
+
+            <div class="lf-card bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300">
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">Financial Reports</h3><p class="text-xs text-slate-400 mt-1">Switch between focused reports without changing the active filters.</p></div>
+                    <div id="report-type-switcher" class="flex flex-wrap gap-2" role="tablist" aria-label="Report types">
+                        <button type="button" data-report-type="overview" onclick="setReportType('overview')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Overview</button>
+                        <button type="button" data-report-type="income-expense" onclick="setReportType('income-expense')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Income &amp; Expenses</button>
+                        <button type="button" data-report-type="cash-flow" onclick="setReportType('cash-flow')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Monthly Cash Flow</button>
+                        <button type="button" data-report-type="categories" onclick="setReportType('categories')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Categories</button>
+                        <button type="button" data-report-type="top-transactions" onclick="setReportType('top-transactions')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Top Transactions</button>
+                    </div>
+                </div>
+                <div id="report-kpi-grid" class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5"></div>
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
+                    <div class="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-4 sm:p-5">
+                        <h4 id="report-primary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Monthly Cash Flow</h4><p id="report-primary-subtitle" class="text-[11px] text-slate-400 mt-1">Income, expenses and net movement.</p>
+                        <div class="relative h-72 mt-3"><canvas id="report-primary-chart"></canvas><div id="report-primary-empty" class="hidden absolute inset-0 items-center justify-center text-xs text-slate-400">No data for this period.</div></div>
+                    </div>
+                    <div class="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-4 sm:p-5">
+                        <h4 id="report-secondary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Spending Categories</h4><p id="report-secondary-subtitle" class="text-[11px] text-slate-400 mt-1">Where your payments are going.</p>
+                        <div class="relative h-72 mt-3"><canvas id="report-secondary-chart"></canvas><div id="report-secondary-empty" class="hidden absolute inset-0 items-center justify-center text-xs text-slate-400">No data for this period.</div></div>
+                    </div>
+                </div>
+                <div class="mt-6 overflow-hidden rounded-2xl border border-slate-100 dark:border-slate-700">
+                    <div class="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-700"><h4 id="report-detail-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Report Details</h4></div>
+                    <div id="report-detail-table" class="overflow-x-auto"></div>
+                </div>
+            </div>
+
+            <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">LedgerFlow Intelligent Audit Insights</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="insights-grid"></div>
+            </div>
+        </div>
+
+        <!-- ================= PANEL 3: SETTINGS ================= -->
+        <div id="panel-settings" class="space-y-8 hidden animate-fade-in">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Settings</h1>
+                <p class="text-slate-500 dark:text-slate-400 text-sm">Cloud sync, data export, and application preferences</p>
+            </div>
+
+            <!-- Profile Manager -->
+
+            <div id="profile-manager" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300 overflow-hidden">
+            
+            <!-- Profile Manager Header / Dropdown -->
+            <button
+            type="button"
+            id="profile-manager-toggle"
+            onclick="toggleProfileManager()"
+            selectedYear: String(new Date().getFullYear()),
+            yearUserSelected: false,
+            searchQuery: '',
+            lastCheckedDate: '',
+            reconcileEnabled: true,
+            showUncheckedOnly: false,
+            sheetId: '',
+            sheetUrl: '',
+            tabName: '',
+            autoSync: true,
+            syncPending: false,
+            lastSyncTime: null,
+            lastSyncTimestamp: 0,
+            activeProfileId: null,
+            filterFromDate: '',
+            filterToDate: '',
+            selectedTx: []
+        };
+
+        // Reports filter state (independent from dashboard filters)
+        let reportMonth = String(new Date().getMonth());
+        let reportYear = String(new Date().getFullYear());
+        let reportYearUserSelected = false;
+
+        let reportsRatioChart = null;
+        let reportPrimaryChart = null;
+        let reportSecondaryChart = null;
+        let activeReportType = 'overview';
+        let deferredPrompt = null;
+        let editingId = null;
+        let uploadTimer = null;
+
+        // Transaction-table sort state (view preference, not profile data).
+        // Default = chronological: newest date first, latest entry on top.
+        let currentSort = { key: 'date', dir: 'desc' };
+
+        // Click a column header to sort by it; clicking again flips direction.
+        function setSort(key) {
+            if (currentSort.key === key) {
+                currentSort.dir = currentSort.dir === 'desc' ? 'asc' : 'desc';
+            } else {
+            renderApp();
+
+            requestAnimationFrame(() => {
+                window.scrollTo({
+                    left: preservedScrollX,
+                    top: preservedScrollY,
+                    behavior: 'auto'
+                });
+            });
+
+            // Spin the theme icon once on every flip.
+            const tbtn = document.getElementById('theme-toggle-btn');
+            if (tbtn) {
+                tbtn.classList.remove('lf-spin');
+                void tbtn.offsetWidth;
+                tbtn.classList.add('lf-spin');
+            }
+        }
+
+        function handleYearChange(value) {
+            state.selectedYear = String(value ?? '');
+            state.yearUserSelected = true;
+            renderApp();
+        }
+
+        function handleReportYearChange(value) {
+            reportYear = String(value ?? '');
+            reportYearUserSelected = true;
+            renderReportsAnalytics();
+        }
+
+        // Build dynamic calendar selectors with "All Years" option
+        function buildCalendarSelectors() {
+            const currentYear = new Date().getFullYear();
+            const transactionYears = state.transactions
+                .map(tx => new Date(tx.date).getFullYear())
+                .filter(Number.isFinite);
+            const earliestYear = transactionYears.length
+                ? Math.min(...transactionYears)
+                : currentYear;
+            // Always show the current year first, followed by every previous
+            // calendar year down to the earliest year represented in the ledger.
+            // This keeps years available even when there are no transactions in
+            // those years yet, while avoiding irrelevant future years.
+            const firstYear = Math.min(currentYear, 2000);
+            const years = [];
+            for (let year = currentYear; year >= firstYear; year--) years.push(year);
+
+            // Dashboard year selector
+            const yearSelector = document.getElementById('filter-year');
+            if (yearSelector) {
+                yearSelector.innerHTML = '';
+                const allOpt = document.createElement('option');
+                allOpt.value = '';
+                allOpt.innerText = 'All Years';
+                yearSelector.appendChild(allOpt);
+                years.forEach(year => {
+                    const opt = document.createElement('option');
+                    opt.value = year;
+                    opt.innerText = year;
+                    yearSelector.appendChild(opt);
+                });
+            }
+
+            // Reports year selector
+            const reportYearSelector = document.getElementById('report-filter-year');
+            if (reportYearSelector) {
+                reportYearSelector.innerHTML = '';
+                const allOpt = document.createElement('option');
+                allOpt.value = '';
+                allOpt.innerText = 'All Years';
+                reportYearSelector.appendChild(allOpt);
+                years.forEach(year => {
+                    const opt = document.createElement('option');
+                    opt.value = year;
+                    opt.innerText = year;
+                    reportYearSelector.appendChild(opt);
+                });
+            }
+
+            // The default is always the actual current calendar year. A previous
+            // year is used only after the user explicitly selects it. This avoids
+            // stale 2025/previous-session values becoming the default next year.
+            const now = new Date();
+            const currentYearValue = String(now.getFullYear());
+            const availableYears = new Set(years.map(String));
+
+            if (!state.yearUserSelected || !availableYears.has(String(state.selectedYear))) {
+                state.selectedYear = currentYearValue;
+                state.yearUserSelected = false;
+            }
+            if (!reportYearUserSelected || !availableYears.has(String(reportYear))) {
+                reportYear = currentYearValue;
+                reportYearUserSelected = false;
+            }
+            if (state.selectedMonth === '' || state.selectedMonth === 'all') state.selectedMonth = String(now.getMonth());
+
+            if (reportMonth === '' || reportMonth === 'all') reportMonth = String(now.getMonth());
+
+            const filterMonth = document.getElementById('filter-month');
+            if (filterMonth) filterMonth.value = state.selectedMonth;
+            if (yearSelector) yearSelector.value = state.selectedYear;
+
+            // Keep the default type filter visually selected from the first render.
+            ['all', 'receive', 'payment'].forEach(t => {
+                const btn = document.getElementById('filter-type-' + t);
+                if (!btn) return;
+                const isActive = state.typeFilter.toLowerCase() === t;
+                btn.classList.toggle('active-pill', isActive);
+                btn.setAttribute('aria-pressed', String(isActive));
+            });
+
+            const reportFilterMonth = document.getElementById('report-filter-month');
+            if (reportFilterMonth) reportFilterMonth.value = reportMonth;
+            if (reportYearSelector) reportYearSelector.value = reportYear;
+
+        }
+
+        // Switch application panels with a directional mobile slide transition.
+        let currentTab = 'dashboard';
+        let tabTransitionInProgress = false;
+
+        function switchTab(tabId, direction = null) {
+            const validTabs = ['dashboard', 'reports', 'settings'];
+            if (!validTabs.includes(tabId)) tabId = 'dashboard';
+
+            const previousTab = currentTab;
+            if (previousTab === tabId) return;
+
+            const previousIndex = validTabs.indexOf(previousTab);
+            const nextIndex = validTabs.indexOf(tabId);
+            const resolvedDirection = direction || (nextIndex > previousIndex ? 'left' : 'right');
+            const useMobileAnimation = window.innerWidth < 768 && previousIndex !== -1;
+
+            const previousPanel = document.getElementById('panel-' + previousTab);
+            const nextPanel = document.getElementById('panel-' + tabId);
+
+            currentTab = tabId;
+
+            validTabs.forEach(t => {
+                const panel = document.getElementById('panel-' + t);
+                const tabBtn = document.getElementById('tab-' + t);
+                if (panel && (!useMobileAnimation || (t !== previousTab && t !== tabId))) panel.classList.toggle('hidden', t !== tabId);
+                if (tabBtn) {
+                    tabBtn.className = t === tabId
+                        ? "border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active"
+                        : "border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all";
+                }
+            });
+
+            if (useMobileAnimation && previousPanel && nextPanel) {
+        
+                if (filterYear) {
+                    filterYear.value =
+                        '';
+                }
+            }
+        
+            renderApp();
+        }
+
+        // Show all time data - Reports
+        function showReportAllTimeData() {
+            const reportFilterMonth =
+                document.getElementById(
+                    'report-filter-month'
+                );
+        
+            const reportFilterYear =
+                document.getElementById(
+                    'report-filter-year'
+                );
+        
+            const monthYearFilter =
+                document.getElementById(
+                    'report-month-year-filter'
+                );
+        
+            const dateRangeFilter =
+                document.getElementById(
+                    'report-date-range-filter'
+                );
+        
+            const filterModeText =
+                document.getElementById(
+                    'report-filter-mode-text'
+                );
+        
+            const isCurrentlyAllTime =
+                reportFilterMonth &&
+                reportFilterMonth.value === 'all';
+        
+            // Show month/year filter and hide date range.
+            if (monthYearFilter) {
+                monthYearFilter.classList.remove(
+                    'hidden'
+                );
+            }
+        
+            if (dateRangeFilter) {
+                dateRangeFilter.classList.add(
+                    'hidden'
+                );
+            }
+        
+            if (filterModeText) {
+                filterModeText.innerText =
+                    'Date Range';
+            }
+        
+            if (isCurrentlyAllTime) {
+                /*
+                 * Second click:
+                 * Show the current month and current year.
+                 */
+                const now =
+                    new Date();
+        
+                const currentMonth =
+                    String(
+                        now.getMonth()
+                    );
+        
+                const currentYear =
+                    String(
+                        now.getFullYear()
+                    );
+        
+                if (reportFilterMonth) {
+                    reportFilterMonth.value =
+                        currentMonth;
+                }
+        
+                if (reportFilterYear) {
+                    const yearExists =
+                        Array.from(
+                            reportFilterYear.options
+                        ).some(
+                            option =>
+                                option.value ===
+                                currentYear
+                        );
+        
+                    if (!yearExists) {
+                        const option =
+                            document.createElement(
+                                'option'
+                            );
+        
+                        option.value =
+                            currentYear;
+        
+                        option.textContent =
+                            currentYear;
+        
+                        reportFilterYear.appendChild(
+                            option
+                        );
+                    }
+        
+                    reportFilterYear.value =
+                        currentYear;
+                }
+            } else {
+                /*
+                 * First click:
+                 * Show all-time data.
+                 */
+                if (reportFilterMonth) {
+                    reportFilterMonth.value =
+                        'all';
+                }
+        
+                if (reportFilterYear) {
+                    reportFilterYear.value =
+                        '';
+                }
+            }
+        
+            renderReportsAnalytics();
+        }
+        // Handle search input and show/hide clear button
+        function handleSearchInput() {
+            const searchInput = document.getElementById('search-tx');
+            const clearBtn = document.getElementById('search-clear-btn');
+
+            if (searchInput && clearBtn) {
+                if (searchInput.value.trim().length > 0) {
+                    clearBtn.classList.remove('hidden');
+                } else {
+                    clearBtn.classList.add('hidden');
+                }
+            }
+
+            renderApp();
+        }
+
+        // Clear search field
+        function clearSearch() {
+            const searchInput = document.getElementById('search-tx');
+            const clearBtn = document.getElementById('search-clear-btn');
+
+            if (searchInput) {
+                searchInput.value = '';
+                searchInput.focus();
+            }
+            if (clearBtn) {
+                clearBtn.classList.add('hidden');
+            }
+
+            renderApp();
+        }
+
+        // Scroll to top function
+        function scrollToTop() {
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        }
+
+        // Toggle filter mode (month view vs date range) - now it just switches
+        function toggleFilterMode() {
+            const monthYearFilter = document.getElementById('month-year-filter');
+            const dateRangeFilter = document.getElementById('date-range-filter');
+            const filterModeText = document.getElementById('filter-mode-text');
+
+            const isCurrentlyMonth = !monthYearFilter.classList.contains('hidden');
+
+            if (isCurrentlyMonth) {
+                // Switch to date range
+                monthYearFilter.classList.add('hidden');
+                dateRangeFilter.classList.remove('hidden');
+                if (filterModeText) filterModeText.innerText = 'Month View';
+            } else {
+                // Switch to month view
+                monthYearFilter.classList.remove('hidden');
+                dateRangeFilter.classList.add('hidden');
+                if (filterModeText) filterModeText.innerText = 'Date Range';
+            }
+            renderApp();
+        }
+
+        // Toggle report filter mode
+        function toggleReportFilterMode() {
+            const monthYearFilter = document.getElementById('report-month-year-filter');
+            const dateRangeFilter = document.getElementById('report-date-range-filter');
+            const filterModeText = document.getElementById('report-filter-mode-text');
+
+            const isCurrentlyMonth = !monthYearFilter.classList.contains('hidden');
+
+            if (isCurrentlyMonth) {
+                // Switch to date range
+                monthYearFilter.classList.add('hidden');
+                dateRangeFilter.classList.remove('hidden');
+                if (filterModeText) filterModeText.innerText = 'Month View';
+            } else {
+                // Switch to month view
+                monthYearFilter.classList.remove('hidden');
+                dateRangeFilter.classList.add('hidden');
+                if (filterModeText) filterModeText.innerText = 'Date Range';
+            }
+            renderReportsAnalytics();
+        }
+
+        // Scroll handler for showing/hiding scroll-to-top button
+        window.addEventListener('scroll', function() {
+            const scrollToTopBtn = document.getElementById('scroll-to-top-btn');
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+
+            // Show scroll-to-top button when scrolled down more than 300px
+            if (scrollTop > 300) {
+                scrollToTopBtn.classList.remove('hidden');
+            } else {
+                scrollToTopBtn.classList.add('hidden');
+            }
+        });
+
+        // Close the profile dropdown on outside click / Escape
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('profile-menu');
+            const btn = document.getElementById('profile-menu-btn');
+            if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+            const mobileProfileMenu = document.getElementById('mobile-profile-menu');
+            const mobileProfileBtn = document.getElementById('mobile-profile-menu-btn');
+            if (mobileProfileMenu && mobileProfileBtn && !mobileProfileMenu.contains(e.target) && !mobileProfileBtn.contains(e.target)) {
+                mobileProfileMenu.classList.add('hidden');
+            }
+            const mobMenu = document.getElementById('mobile-menu');
+            const mobBtn = document.getElementById('hamburger-btn');
+            if (mobMenu && mobBtn && !mobMenu.contains(e.target) && !mobBtn.contains(e.target)) {
+                mobMenu.classList.remove('open');
+            }
+        });
+        window.addEventListener('resize', () => {
+            const menu = document.getElementById('profile-menu');
+            if (menu && !menu.classList.contains('hidden')) positionProfileMenu();
+            const mobileMenu = document.getElementById('mobile-profile-menu');
+            if (mobileMenu && !mobileMenu.classList.contains('hidden')) positionMobileProfileMenu();
+        });
+        window.addEventListener('scroll', () => {
+            const menu = document.getElementById('profile-menu');
+            if (menu && !menu.classList.contains('hidden')) positionProfileMenu();
+        }, true);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { closeProfileMenu(); closeMobileMenu(); closeMobileProfileMenu(); }
+        });
+
+        // Toggle type UI in form
+        function toggleTypeUI(type) {
+            const rxBtn = document.getElementById('type-receive-label');
+            const pmBtn = document.getElementById('type-payment-label');
+            const dateWrapper = document.getElementById('tx-date-wrapper');
+            const descInput = document.getElementById('tx-description');
+            const amountWrapper = document.getElementById('tx-amount-wrapper');
+
+            if (rxBtn && pmBtn) {
+                const submitBtn = document.getElementById('form-submit-btn');
+                if (submitBtn) {
+                    submitBtn.classList.remove('lf-success-btn', 'lf-danger-btn');

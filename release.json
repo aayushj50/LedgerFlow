@@ -1,0 +1,22 @@
+{
+  "version": "2.3.12",
+  "versionCode": 35,
+  "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
+  "message": "LedgerFlow 2.3.12 aligns reports with dashboard data and fixes Android version reporting.",
+  "releaseNotes": {
+    "newFeatures": [
+      "Reports now use the same filtered transaction dataset as the dashboard.",
+      "Expanded financial reports with cash flow, categories, income and payment analysis."
+    ],
+    "improvements": [
+      "Improved report animations and financial performance indicators.",
+      "Improved Intelligent Audit Insights with contextual financial checks.",
+      "Centralized application versioning for future releases."
+    ],
+    "bugFixes": [
+      "Fixed report totals that could differ from dashboard totals.",
+      "Fixed Android version detection so an updated APK reports the installed release correctly.",
+      "Fixed update checks repeatedly requesting an update after installation."
+    ]
+  }
+}

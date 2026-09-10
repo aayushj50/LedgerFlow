@@ -743,17 +743,23 @@
             const currentYearValue = String(now.getFullYear());
             const availableYears = new Set(years.map(String));
 
-            if (!state.yearUserSelected || !availableYears.has(String(state.selectedYear))) {
+            if (!state.yearUserSelected && state.selectedMonth !== 'all') {
+                state.selectedYear = currentYearValue;
+                state.yearUserSelected = false;
+            } else if (state.selectedYear !== '' && !availableYears.has(String(state.selectedYear)) && state.selectedMonth !== 'all') {
                 state.selectedYear = currentYearValue;
                 state.yearUserSelected = false;
             }
-            if (!reportYearUserSelected || !availableYears.has(String(reportYear))) {
+            if (!reportYearUserSelected && reportMonth !== 'all') {
+                reportYear = currentYearValue;
+                reportYearUserSelected = false;
+            } else if (reportYear !== '' && !availableYears.has(String(reportYear)) && reportMonth !== 'all') {
                 reportYear = currentYearValue;
                 reportYearUserSelected = false;
             }
-            if (state.selectedMonth === '' || state.selectedMonth === 'all') state.selectedMonth = String(now.getMonth());
+            if (state.selectedMonth === '') state.selectedMonth = String(now.getMonth());
 
-            if (reportMonth === '' || reportMonth === 'all') reportMonth = String(now.getMonth());
+            if (reportMonth === '') reportMonth = String(now.getMonth());
 
             const filterMonth = document.getElementById('filter-month');
             if (filterMonth) filterMonth.value = state.selectedMonth;

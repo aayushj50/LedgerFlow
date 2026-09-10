@@ -8,9 +8,10 @@
   },
   "scripts": {
     "dev": "npx vercel dev --port 3000",
-    "android:sync": "npx cap sync android",
+    "android:sync": "npm run release:sync && npx cap sync android",
     "android:open": "npx cap open android",
-    "android:build": "npm run android:sync && cd android && ./gradlew assembleRelease"
+    "android:build": "npm run release:sync && npm run android:sync && cd android && ./gradlew assembleRelease",
+    "release:sync": "node scripts/sync-release-version.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^7.4.3",

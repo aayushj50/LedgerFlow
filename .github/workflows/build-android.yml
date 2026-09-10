@@ -22,12 +22,17 @@ jobs:
           node-version: 20
           cache: npm
 
+      - name: Synchronize release metadata
+        run: node scripts/sync-release-version.mjs
+
       - name: Install dependencies
         run: npm ci
 
-      - name: Read application version
+      - name: Read application release metadata
         id: app_version
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('./release.json').version")" >> "$GITHUB_OUTPUT"
+          echo "version_code=$(node -p "require('./release.json').versionCode")" >> "$GITHUB_OUTPUT"
 
       - name: Create and sync Android project
         run: |
@@ -35,6 +40,27 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+
+      - name: Apply Android application version
+        env:
+          APP_VERSION: ${{ steps.app_version.outputs.version }}
+          RELEASE_VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          text = path.read_text()
+          version = "${{ steps.app_version.outputs.version }}"
+          version_code = int(json.loads(Path("release.json").read_text())["versionCode"])
+          text = re.sub(r'versionName\s+["\'][^"\']+["\']', f'versionName "{version}"', text)
+          if re.search(r'versionCode\s+\d+', text):
+              text = re.sub(r'versionCode\s+\d+', f'versionCode {version_code}', text)
+          else:
+              text = text.replace('defaultConfig {', f'defaultConfig {{\n        versionCode {version_code}\n        versionName "{version}"', 1)
+          path.write_text(text)
+          print(f"Android versionName={version}, versionCode={version_code}")
+          PY
 
       - name: Set up Java
         uses: actions/setup-java@v4

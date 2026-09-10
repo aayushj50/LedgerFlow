@@ -2721,7 +2721,7 @@ html, body {
                         </svg>
                         <select
                             id="report-filter-month"
-                            onchange="renderReportsAnalytics()"
+                            onchange="handleReportMonthChange(this.value)"
                             class="lf-select bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-base font-semibold focus:outline-none appearance-none cursor-pointer px-3 py-1.5 mr-3">
                             <option value="all" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-white">All Months</option>
                             <option value="0" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-white">January</option>
@@ -3260,6 +3260,9 @@ html, body {
         let reportMonth = String(new Date().getMonth());
         let reportYear = String(new Date().getFullYear());
         let reportYearUserSelected = false;
+        let reportFilterMode = 'month'; // 'month' or 'range'
+        let reportFromDate = '';
+        let reportToDate = '';
 
         let reportsRatioChart = null;
         let reportPrimaryChart = null;
@@ -4182,10 +4185,51 @@ html, body {
             renderApp();
         }
 
+        function handleReportMonthChange(value) {
+            reportMonth = String(value ?? '');
+            reportYearUserSelected = false;
+            if (reportMonth === 'all') reportYear = '';
+            reportFilterMode = 'month';
+            syncReportFilterUI();
+            renderReportsAnalytics();
+        }
+
         function handleReportYearChange(value) {
             reportYear = String(value ?? '');
             reportYearUserSelected = true;
+            reportFilterMode = 'month';
+            syncReportFilterUI();
             renderReportsAnalytics();
+        }
+
+        function handleReportFromDateChange(value) {
+            reportFromDate = String(value ?? '');
+            reportFilterMode = 'range';
+            renderReportsAnalytics();
+        }
+
+        function handleReportToDateChange(value) {
+            reportToDate = String(value ?? '');
+            reportFilterMode = 'range';
+            renderReportsAnalytics();
+        }
+
+        function syncReportFilterUI() {
+            const monthYear = document.getElementById('report-month-year-filter');
+            const range = document.getElementById('report-date-range-filter');
+            const label = document.getElementById('report-filter-mode-text');
+            const month = document.getElementById('report-filter-month');
+            const year = document.getElementById('report-filter-year');
+            const from = document.getElementById('report-filter-from-date');
+            const to = document.getElementById('report-filter-to-date');
+            const isRange = reportFilterMode === 'range';
+            monthYear?.classList.toggle('hidden', isRange);
+            range?.classList.toggle('hidden', !isRange);
+            if (label) label.textContent = isRange ? 'Month View' : 'Date Range';
+            if (month && month.value !== reportMonth) month.value = reportMonth;
+            if (year && year.value !== reportYear) year.value = reportYear;
+            if (from && from.value !== reportFromDate) from.value = reportFromDate;
+            if (to && to.value !== reportToDate) to.value = reportToDate;
         }
 
         // Build dynamic calendar selectors with "All Years" option
@@ -4244,17 +4288,21 @@ html, body {
             const currentYearValue = String(now.getFullYear());
             const availableYears = new Set(years.map(String));
 
-            if (!state.yearUserSelected || !availableYears.has(String(state.selectedYear))) {
+            if (!state.yearUserSelected && state.selectedMonth !== 'all') {
+                state.selectedYear = currentYearValue;
+                state.yearUserSelected = false;
+            } else if (state.selectedYear !== '' && !availableYears.has(String(state.selectedYear)) && state.selectedMonth !== 'all') {
                 state.selectedYear = currentYearValue;
                 state.yearUserSelected = false;
             }
-            if (!reportYearUserSelected || !availableYears.has(String(reportYear))) {
+            if (reportMonth === '') reportMonth = String(now.getMonth());
+            if (reportMonth === 'all') {
+                reportYear = '';
+                reportYearUserSelected = true;
+            } else if (!reportYearUserSelected || (reportYear !== '' && !availableYears.has(String(reportYear)))) {
                 reportYear = currentYearValue;
                 reportYearUserSelected = false;
             }
-            if (state.selectedMonth === '' || state.selectedMonth === 'all') state.selectedMonth = String(now.getMonth());
-
-            if (reportMonth === '' || reportMonth === 'all') reportMonth = String(now.getMonth());
 
             const filterMonth = document.getElementById('filter-month');
             if (filterMonth) filterMonth.value = state.selectedMonth;
@@ -4269,9 +4317,7 @@ html, body {
                 btn.setAttribute('aria-pressed', String(isActive));
             });
 
-            const reportFilterMonth = document.getElementById('report-filter-month');
-            if (reportFilterMonth) reportFilterMonth.value = reportMonth;
-            if (reportYearSelector) reportYearSelector.value = reportYear;
+            syncReportFilterUI();
 
         }
 
@@ -4599,124 +4645,25 @@ html, body {
 
         // Show all time data - Reports
         function showReportAllTimeData() {
-            const reportFilterMonth =
-                document.getElementById(
-                    'report-filter-month'
-                );
-        
-            const reportFilterYear =
-                document.getElementById(
-                    'report-filter-year'
-                );
-        
-            const monthYearFilter =
-                document.getElementById(
-                    'report-month-year-filter'
-                );
-        
-            const dateRangeFilter =
-                document.getElementById(
-                    'report-date-range-filter'
-                );
-        
-            const filterModeText =
-                document.getElementById(
-                    'report-filter-mode-text'
-                );
-        
-            const isCurrentlyAllTime =
-                reportFilterMonth &&
-                reportFilterMonth.value === 'all';
-        
-            // Show month/year filter and hide date range.
-            if (monthYearFilter) {
-                monthYearFilter.classList.remove(
-                    'hidden'
-                );
-            }
-        
-            if (dateRangeFilter) {
-                dateRangeFilter.classList.add(
-                    'hidden'
-                );
-            }
-        
-            if (filterModeText) {
-                filterModeText.innerText =
-                    'Date Range';
-            }
-        
+            // Reports have their own filter state. Never read or mutate the
+            // dashboard selectors here; otherwise a dashboard month selection
+            // can overwrite the report's All Time selection during renderApp().
+            const isCurrentlyAllTime = reportFilterMode === 'month' && reportMonth === 'all' && reportYear === '';
+            const now = new Date();
+            reportFilterMode = 'month';
             if (isCurrentlyAllTime) {
-                /*
-                 * Second click:
-                 * Show the current month and current year.
-                 */
-                const now =
-                    new Date();
-        
-                const currentMonth =
-                    String(
-                        now.getMonth()
-                    );
-        
-                const currentYear =
-                    String(
-                        now.getFullYear()
-                    );
-        
-                if (reportFilterMonth) {
-                    reportFilterMonth.value =
-                        currentMonth;
-                }
-        
-                if (reportFilterYear) {
-                    const yearExists =
-                        Array.from(
-                            reportFilterYear.options
-                        ).some(
-                            option =>
-                                option.value ===
-                                currentYear
-                        );
-        
-                    if (!yearExists) {
-                        const option =
-                            document.createElement(
-                                'option'
-                            );
-        
-                        option.value =
-                            currentYear;
-        
-                        option.textContent =
-                            currentYear;
-        
-                        reportFilterYear.appendChild(
-                            option
-                        );
-                    }
-        
-                    reportFilterYear.value =
-                        currentYear;
-                }
+                reportMonth = String(now.getMonth());
+                reportYear = String(now.getFullYear());
+                reportYearUserSelected = false;
             } else {
-                /*
-                 * First click:
-                 * Show all-time data.
-                 */
-                if (reportFilterMonth) {
-                    reportFilterMonth.value =
-                        'all';
-                }
-        
-                if (reportFilterYear) {
-                    reportFilterYear.value =
-                        '';
-                }
+                reportMonth = 'all';
+                reportYear = '';
+                reportYearUserSelected = true;
             }
-        
+            syncReportFilterUI();
             renderReportsAnalytics();
         }
+
         // Handle search input and show/hide clear button
         function handleSearchInput() {
             const searchInput = document.getElementById('search-tx');
@@ -4781,23 +4728,8 @@ html, body {
 
         // Toggle report filter mode
         function toggleReportFilterMode() {
-            const monthYearFilter = document.getElementById('report-month-year-filter');
-            const dateRangeFilter = document.getElementById('report-date-range-filter');
-            const filterModeText = document.getElementById('report-filter-mode-text');
-
-            const isCurrentlyMonth = !monthYearFilter.classList.contains('hidden');
-
-            if (isCurrentlyMonth) {
-                // Switch to date range
-                monthYearFilter.classList.add('hidden');
-                dateRangeFilter.classList.remove('hidden');
-                if (filterModeText) filterModeText.innerText = 'Month View';
-            } else {
-                // Switch to month view
-                monthYearFilter.classList.remove('hidden');
-                dateRangeFilter.classList.add('hidden');
-                if (filterModeText) filterModeText.innerText = 'Date Range';
-            }
+            reportFilterMode = reportFilterMode === 'range' ? 'month' : 'range';
+            syncReportFilterUI();
             renderReportsAnalytics();
         }
 
@@ -6463,23 +6395,36 @@ async function adoptCloudProfiles(
             });
         }
 
+        // Reports use the exact same date/period context as the dashboard.
         function getFilteredReportTransactions() {
-            const range = document.getElementById('report-date-range-filter');
-            const monthEl = document.getElementById('report-filter-month');
-            const yearEl = document.getElementById('report-filter-year');
-            const fromEl = document.getElementById('report-filter-from-date');
-            const toEl = document.getElementById('report-filter-to-date');
-            const rangeMode = range && !range.classList.contains('hidden');
-            const month = monthEl?.value ?? 'all';
-            const year = yearEl?.value ?? '';
-            const from = fromEl?.value ?? '';
-            const to = toEl?.value ?? '';
+            // Reports intentionally do not inherit the dashboard's filter state.
+            // Their controls are independent so All Time / Month View / Date Range
+            // can be switched in any order without renderApp() resetting them.
+            const rangeMode = reportFilterMode === 'range';
+            const selectedMonth = String(reportMonth ?? '');
+            const selectedYear = String(reportYear ?? '');
+            const from = String(reportFromDate ?? '');
+            const to = String(reportToDate ?? '');
+
             return state.transactions.filter(tx => {
-                const date = String(tx.date || '');
-                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-                if (rangeMode) return (!from || date >= from) && (!to || date <= to);
-                const d = new Date(`${date}T00:00:00`);
-                return (month === 'all' || d.getMonth().toString() === month) && (!year || d.getFullYear().toString() === year);
+                const rawDate = String(tx.date || '');
+                if (!rawDate) return false;
+
+                if (rangeMode) {
+                    // Match the dashboard's inclusive date-range comparison exactly.
+                    if (from && rawDate < from) return false;
+                    if (to && rawDate > to) return false;
+                    return true;
+                }
+
+                // Match the dashboard's local-calendar month/year logic exactly.
+                const txDate = new Date(rawDate);
+                if (Number.isNaN(txDate.getTime())) return false;
+                const txMonth = String(txDate.getMonth());
+                const txYear = String(txDate.getFullYear());
+                const monthMatches = selectedMonth === 'all' || selectedMonth === txMonth;
+                const yearMatches = selectedYear === '' || selectedYear === txYear;
+                return monthMatches && yearMatches;
             }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
         }
 
@@ -6510,37 +6455,37 @@ async function adoptCloudProfiles(
             const months=new Map(); data.forEach(t=>{const k=reportMonthKey(t.date),r=months.get(k)||{income:0,expenses:0}; if(t.type==='Receive')r.income+=Number(t.amount||0);else r.expenses+=Number(t.amount||0);months.set(k,r);});
             const rows=[...months.entries()].sort(([a],[b])=>a.localeCompare(b));
             document.getElementById('report-primary-title').textContent='Monthly Cash Flow'; document.getElementById('report-primary-subtitle').textContent='Income, expenses and net movement.'; document.getElementById('report-secondary-title').textContent='Spending Categories'; document.getElementById('report-secondary-subtitle').textContent='Where your payments are going.';
-            if(rows.length)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'line',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Income',data:rows.map(x=>x[1].income),tension:.35,borderWidth:2},{label:'Expenses',data:rows.map(x=>x[1].expenses),tension:.35,borderWidth:2},{label:'Net',data:rows.map(x=>x[1].income-x[1].expenses),tension:.35,borderWidth:2}]},options:reportChartOptions()});
+            if(rows.length && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'line',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Income',data:rows.map(x=>x[1].income),tension:.35,borderWidth:2},{label:'Expenses',data:rows.map(x=>x[1].expenses),tension:.35,borderWidth:2},{label:'Net',data:rows.map(x=>x[1].income-x[1].expenses),tension:.35,borderWidth:2}]},options:reportChartOptions()});
             const categories=new Map(); data.filter(t=>t.type!=='Receive').forEach(t=>categories.set(reportCategory(t),(categories.get(reportCategory(t))||0)+Number(t.amount||0))); const top=[...categories.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);
-            if(top.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:top.map(x=>x[0]),datasets:[{data:top.map(x=>x[1]),borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
+            if(top.length && typeof Chart !== 'undefined')reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:top.map(x=>x[0]),datasets:[{data:top.map(x=>x[1]),borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
             renderReportDetails('Monthly Summary',rows.map(([k,r])=>[reportMonthLabel(k),formatCurrency(r.income),formatCurrency(r.expenses),formatCurrency(r.income-r.expenses)]),['Month','Income','Expenses','Net']);
         }
         function renderReportIncomeExpense(data) {
             const income=data.filter(t=>t.type==='Receive').reduce((s,t)=>s+Number(t.amount||0),0), expense=data.filter(t=>t.type!=='Receive').reduce((s,t)=>s+Number(t.amount||0),0), ic=data.filter(t=>t.type==='Receive').length, ec=data.length-ic;
             document.getElementById('report-primary-title').textContent='Income vs Expenses'; document.getElementById('report-primary-subtitle').textContent='Total movement for the selected period.'; document.getElementById('report-secondary-title').textContent='Transaction Mix'; document.getElementById('report-secondary-subtitle').textContent='Count by transaction type.';
-            if(income||expense)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:['Income','Expenses','Net'],datasets:[{label:'Amount',data:[income,expense,income-expense],borderWidth:1}]},options:reportChartOptions()});
-            if(data.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:['Income transactions','Expense transactions'],datasets:[{data:[ic,ec],borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
+            if((income||expense) && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:['Income','Expenses','Net'],datasets:[{label:'Amount',data:[income,expense,income-expense],borderWidth:1}]},options:reportChartOptions()});
+            if(data.length && typeof Chart !== 'undefined')reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:['Income transactions','Expense transactions'],datasets:[{data:[ic,ec],borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
             renderReportDetails('Income & Expense Breakdown',[['Income',ic,formatCurrency(income),formatCurrency(ic?income/ic:0)],['Expenses',ec,formatCurrency(expense),formatCurrency(ec?expense/ec:0)]],['Type','Transactions','Total','Average']);
         }
         function renderReportCashFlow(data) {
             const months=new Map(); data.forEach(t=>{const k=reportMonthKey(t.date),r=months.get(k)||{income:0,expense:0,count:0};if(t.type==='Receive')r.income+=Number(t.amount||0);else r.expense+=Number(t.amount||0);r.count++;months.set(k,r);}); const rows=[...months.entries()].sort(([a],[b])=>a.localeCompare(b));
             document.getElementById('report-primary-title').textContent='Cash Flow Trend'; document.getElementById('report-primary-subtitle').textContent='Net cash movement month by month.'; document.getElementById('report-secondary-title').textContent='Monthly Transaction Volume'; document.getElementById('report-secondary-subtitle').textContent='Number of entries recorded each month.';
-            if(rows.length)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'line',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Net Cash Flow',data:rows.map(x=>x[1].income-x[1].expense),tension:.35,borderWidth:3}]},options:reportChartOptions()});
+            if(rows.length && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'line',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Net Cash Flow',data:rows.map(x=>x[1].income-x[1].expense),tension:.35,borderWidth:3}]},options:reportChartOptions()});
             if(rows.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'bar',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Transactions',data:rows.map(x=>x[1].count),borderWidth:1}]},options:reportChartOptions()});
             renderReportDetails('Monthly Cash Flow',rows.map(([k,r])=>[reportMonthLabel(k),formatCurrency(r.income),formatCurrency(r.expense),formatCurrency(r.income-r.expense),String(r.count)]),['Month','Income','Expenses','Net','Entries']);
         }
         function renderReportCategories(data) {
             const map=new Map();data.filter(t=>t.type!=='Receive').forEach(t=>{const k=reportCategory(t);map.set(k,(map.get(k)||0)+Number(t.amount||0));});const rows=[...map.entries()].sort((a,b)=>b[1]-a[1]);
             document.getElementById('report-primary-title').textContent='Expense Categories'; document.getElementById('report-primary-subtitle').textContent='Largest spending groups for the selected period.'; document.getElementById('report-secondary-title').textContent='Category Distribution'; document.getElementById('report-secondary-subtitle').textContent='Share of total expenses.';
-            if(rows.length)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:rows.slice(0,10).map(x=>x[0]),datasets:[{label:'Expenses',data:rows.slice(0,10).map(x=>x[1]),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
+            if(rows.length && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:rows.slice(0,10).map(x=>x[0]),datasets:[{label:'Expenses',data:rows.slice(0,10).map(x=>x[1]),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
             if(rows.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:rows.slice(0,8).map(x=>x[0]),datasets:[{data:rows.slice(0,8).map(x=>x[1]),borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
             const total=rows.reduce((s,x)=>s+x[1],0);renderReportDetails('Category Breakdown',rows.map(([n,v])=>[n,formatCurrency(v),total?`${(v/total*100).toFixed(1)}%`:'0.0%']),['Category','Amount','Share']);
         }
         function renderReportTopTransactions(data) {
             const expenses=data.filter(t=>t.type!=='Receive').sort((a,b)=>Number(b.amount||0)-Number(a.amount||0)).slice(0,10), income=data.filter(t=>t.type==='Receive').sort((a,b)=>Number(b.amount||0)-Number(a.amount||0)).slice(0,10);
             document.getElementById('report-primary-title').textContent='Largest Expenses';document.getElementById('report-primary-subtitle').textContent='Top outgoing transactions by amount.';document.getElementById('report-secondary-title').textContent='Largest Income';document.getElementById('report-secondary-subtitle').textContent='Top incoming transactions by amount.';
-            if(expenses.length)reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:expenses.map(t=>String(t.description||'Transaction').slice(0,22)),datasets:[{label:'Amount',data:expenses.map(t=>Number(t.amount||0)),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
-            if(income.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'bar',data:{labels:income.map(t=>String(t.description||'Transaction').slice(0,22)),datasets:[{label:'Amount',data:income.map(t=>Number(t.amount||0)),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
+            if(expenses.length && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:expenses.map(t=>String(t.description||'Transaction').slice(0,22)),datasets:[{label:'Amount',data:expenses.map(t=>Number(t.amount||0)),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
+            if(income.length && typeof Chart !== 'undefined')reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'bar',data:{labels:income.map(t=>String(t.description||'Transaction').slice(0,22)),datasets:[{label:'Amount',data:income.map(t=>Number(t.amount||0)),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
             renderReportDetails('Top Expenses',expenses.map(t=>[t.date,escapeHTML(String(t.description||'Transaction')),reportCategory(t),formatCurrency(Number(t.amount||0))]),['Date','Description','Category','Amount']);
         }
         const reportMetricAnimationTokens = new WeakMap();
@@ -6742,6 +6687,15 @@ async function adoptCloudProfiles(
             else renderReportOverview(data);
             setReportTypeButtonOnly();
         }
+
+        // Explicit WebView globals for inline report controls.
+        window.setReportType = setReportType;
+        window.showReportAllTimeData = showReportAllTimeData;
+        window.toggleReportFilterMode = toggleReportFilterMode;
+        window.handleReportMonthChange = handleReportMonthChange;
+        window.handleReportYearChange = handleReportYearChange;
+        window.handleReportFromDateChange = handleReportFromDateChange;
+        window.handleReportToDateChange = handleReportToDateChange;
 
         // Format currency
         function formatCurrency(amount) {

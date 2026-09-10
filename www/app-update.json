@@ -1,21 +1,22 @@
 {
   "version": "2.3.12",
   "versionCode": 35,
-  "message": "LedgerFlow 2.3.12 adds smoother animated report analytics, animated performance indicators, and richer intelligent audit insights.",
+  "message": "LedgerFlow 2.3.12 aligns reports with dashboard data and fixes Android version reporting.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
     "newFeatures": [
-      "Enhanced Income vs Payments Ratio with a smooth percentage-driven chart animation, scale-up entrance, and interactive percentage tooltips.",
-      "Expanded LedgerFlow Intelligent Audit Insights with cash-flow health, spending concentration, duplicate risk, reconciliation queue, largest payment, and income coverage analysis."
+      "Reports now use the same filtered transaction dataset as the dashboard.",
+      "Expanded financial reports with cash flow, categories, income and payment analysis."
     ],
     "improvements": [
-      "Cash Flow Performance Indicators now animate smoothly from zero to their calculated values.",
-      "Report analytics now provide clearer financial risk signals and actionable explanations based on the active filters.",
-      "Improved report visual transitions and readability across desktop and mobile."
+      "Improved report animations and financial performance indicators.",
+      "Improved Intelligent Audit Insights with contextual financial checks.",
+      "Centralized application versioning for future releases."
     ],
     "bugFixes": [
-      "Fixed report analytics animation and insight rendering so the sections remain responsive when report filters change.",
-      "Improved handling of empty or zero-income/zero-payment report periods."
+      "Fixed report totals that could differ from dashboard totals.",
+      "Fixed Android version detection so an updated APK reports the installed release correctly.",
+      "Fixed update checks repeatedly requesting an update after installation."
     ]
   }
 }
