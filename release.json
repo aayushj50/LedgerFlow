@@ -1,22 +1,18 @@
 {
-  "version": "2.3.14",
-  "versionCode": 37,
+  "version": "2.2.15",
+  "versionCode": 38,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "message": "LedgerFlow 2.3.14 fixes report date filtering, improves Monthly Cash Flow granularity, and strengthens Android APK updates.",
+  "message": "LedgerFlow 2.2.15 is a test release for validating the in-app Android updater.",
   "releaseNotes": {
     "newFeatures": [
-      "Monthly Cash Flow now switches to a daily view when exactly one month is selected.",
-      "Monthly Cash Flow keeps a monthly view when the selected period spans multiple months."
+      "In-app Android updater test release."
     ],
     "improvements": [
-      "Reports Date Range now uses the exact inclusive From and To dates.",
-      "Report filters remain independent and update immediately when dates or periods change.",
-      "Android APK updates now use version-specific download files to prevent stale APK downloads."
+      "Updater downloads the same LedgerFlow.apk that installs successfully when downloaded manually from the website.",
+      "Updater uses a fresh cache-busted download and a version-specific local APK filename."
     ],
     "bugFixes": [
-      "Fixed Reports Date Range incorrectly displaying All Time data.",
-      "Fixed single-month Monthly Cash Flow not switching to daily data.",
-      "Improved APK validation before Android installation and clearer update failure handling."
+      "Fixed the Android updater build error caused by the obsolete APK_FILE_NAME reference."
     ]
   }
 }
