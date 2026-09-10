@@ -2,7 +2,6 @@ package com.ledgerflow.app;
 
 import android.content.pm.PackageInfo;
 import android.os.Build;
-import java.io.InputStream;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -28,12 +27,13 @@ public class AppVersionPlugin extends Plugin {
                 );
             }
 
-            String installedVersion = packageInfo.versionName == null ? "" : packageInfo.versionName;
-            String releaseVersion = readBundledReleaseVersion();
-            String effectiveVersion = releaseVersion.isEmpty() ? installedVersion : releaseVersion;
+            // The Android package metadata is the authoritative installed version.
+            // Never substitute the bundled web/release metadata here: an APK can contain
+            // newer web assets while still being an older native build, and vice versa.
+            String installedVersion = packageInfo.versionName == null ? "" : packageInfo.versionName.trim();
 
             JSObject result = new JSObject();
-            result.put("version", effectiveVersion);
+            result.put("version", installedVersion);
             result.put("installedVersion", installedVersion);
             result.put("build", Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? packageInfo.getLongVersionCode()
@@ -43,17 +43,4 @@ public class AppVersionPlugin extends Plugin {
             call.reject("Unable to read the installed app version.", error);
         }
     }
-    private String readBundledReleaseVersion() {
-        try (InputStream input = getContext().getAssets().open("public/app-update.json")) {
-            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-            byte[] buffer = new byte[1024];
-            int read;
-            while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
-            org.json.JSONObject json = new org.json.JSONObject(output.toString("UTF-8"));
-            return json.optString("version", "").trim();
-        } catch (Exception ignored) {
-            return "";
-        }
-    }
-
 }

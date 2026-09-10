@@ -3074,25 +3074,6 @@ html, body {
                 </div>
             </div>
 
-            <!-- App Updates: intentionally kept at the bottom of Settings. -->
-            <div id="ledgerflow-app-updates-card" class="hidden lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 sm:p-6 transition-colors duration-300">
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h3 class="text-base font-bold text-slate-900 dark:text-white">App Updates</h3>
-                        <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">See what changed in LedgerFlow and check for the latest available update.</p>
-                    </div>
-                    <span id="ledgerflow-update-version-badge" class="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">Version 2.3.12</span>
-                </div>
-                <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current Version</div><div id="ledgerflow-current-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">2.3.12</div></div>
-                    <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-900"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Latest Version</div><div id="ledgerflow-latest-version" class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">Checking…</div></div>
-                </div>
-                <div id="ledgerflow-release-notes" class="mt-4 space-y-3"></div>
-                <div class="mt-4 flex flex-col sm:flex-row gap-2">
-                    <button type="button" onclick="checkLedgerFlowUpdate(true)" class="lf-cta flex-1 bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Check for Updates</button>
-                    <button type="button" id="ledgerflow-update-now-btn" onclick="startLedgerFlowUpdate()" class="hidden lf-cta flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Update Now</button>
-                </div>
-            </div>
 
         </div>
     </main>
@@ -10038,11 +10019,8 @@ function archiveProfile(
             const isNative = isNativeLedgerFlowApp();
             const downloadCard = document.getElementById('android-app-download-card');
             const authDownloadButton = document.getElementById('auth-android-download-btn');
-            const updatesCard = document.getElementById('ledgerflow-app-updates-card');
             if (downloadCard) downloadCard.classList.toggle('hidden', isNative);
             if (authDownloadButton) authDownloadButton.classList.toggle('hidden', isNative);
-            // App update controls belong only to the installed Android application.
-            if (updatesCard) updatesCard.classList.toggle('hidden', !isNative);
         }
 
         const LEDGERFLOW_UPDATE_CONFIG_URL = '/app-update.json';
@@ -10203,7 +10181,8 @@ function archiveProfile(
                 if (!response.ok) throw new Error(`Update configuration lookup failed (${response.status})`);
                 update = await response.json();
                 const latestVersion = String(update?.version || '').replace(/^v/i, '');
-                const installedVersion = (isNativeLedgerFlowApp() ? await getNativeLedgerFlowVersion() : null) || LEDGERFLOW_APP_VERSION;
+                const nativeVersion = isNativeLedgerFlowApp() ? await getNativeLedgerFlowVersion() : null;
+                const installedVersion = String(nativeVersion || LEDGERFLOW_APP_VERSION || '').replace(/^v/i, '').trim();
                 const currentEl = document.getElementById('ledgerflow-current-version');
                 const latestEl = document.getElementById('ledgerflow-latest-version');
                 const badge = document.getElementById('ledgerflow-update-version-badge');
