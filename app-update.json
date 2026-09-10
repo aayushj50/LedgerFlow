@@ -1,18 +1,19 @@
 {
-  "version": "2.2.15",
+  "version": "2.3.15",
   "versionCode": 38,
-  "message": "LedgerFlow 2.2.15 is a test release for validating the in-app Android updater.",
+  "message": "LedgerFlow 2.3.15 is an updater test release using the verified APK download and Android installation flow.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
     "newFeatures": [
-      "In-app Android updater test release."
+      "Updater test release using the verified LedgerFlow.apk download endpoint."
     ],
     "improvements": [
-      "Updater downloads the same LedgerFlow.apk that installs successfully when downloaded manually from the website.",
-      "Updater uses a fresh cache-busted download and a version-specific local APK filename."
+      "Android updater now downloads the APK with a fresh cache-busting request and a unique local filename.",
+      "APK package, version code, and signing certificate are validated before installation."
     ],
     "bugFixes": [
-      "Fixed the Android updater build error caused by the obsolete APK_FILE_NAME reference."
+      "Fixed the release build compilation issue in ApkUpdatePlugin.",
+      "Prepared version 2.3.15 specifically to verify the in-app Android update flow."
     ]
   }
 }

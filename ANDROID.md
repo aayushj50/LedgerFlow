@@ -22,10 +22,10 @@ npx cap open android
 
 ## Automated builds
 
-`.github/workflows/build-android.yml` runs whenever changes are pushed to `main`. It creates `LedgerFlow-2.2.15.apk` and publishes it to the repository root so Vercel can serve it publicly.
+`.github/workflows/build-android.yml` runs whenever changes are pushed to `main`. It creates `LedgerFlow-2.3.14.apk` and publishes it to the repository root so Vercel can serve it publicly.
 
 Stable download URL:
 
-`https://ledgerflow-pink.vercel.app/LedgerFlow-2.2.15.apk`
+`https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.14.apk`
 
 For public distribution, configure APK signing before the first release and keep the keystore securely backed up.

@@ -14,7 +14,7 @@ Run `npm run release:sync` before publishing. The script propagates the release 
 
 The GitHub Actions Android build also runs this synchronization automatically before building, so the APK `versionName` and `versionCode` come from `release.json` rather than hardcoded values.
 
-## 2.2.15
+## 2.3.14
 
 - Fixed exact Reports date-range filtering.
 - Monthly Cash Flow uses daily granularity for a single selected month and monthly granularity for multi-month periods.
