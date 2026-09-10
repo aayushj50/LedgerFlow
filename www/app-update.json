@@ -1,7 +1,7 @@
 {
-  "version": "2.3.12",
+  "version": "2.3.13",
   "versionCode": 35,
-  "message": "LedgerFlow 2.3.12 aligns reports with dashboard data and fixes Android version reporting.",
+  "message": "LedgerFlow 2.3.13 aligns reports with dashboard data and fixes Android version reporting.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
     "newFeatures": [
