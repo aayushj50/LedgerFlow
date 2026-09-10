@@ -6544,9 +6544,107 @@ async function adoptCloudProfiles(
             renderReportDetails('Top Expenses',expenses.map(t=>[t.date,escapeHTML(String(t.description||'Transaction')),reportCategory(t),formatCurrency(Number(t.amount||0))]),['Date','Description','Category','Amount']);
         }
         function renderReportsAnalytics() {
-            const data=getFilteredReportTransactions();renderReportKpis(data);destroyReportCharts();setReportEmpty('report-primary-empty',!data.length);setReportEmpty('report-secondary-empty',!data.length);['report-primary-chart','report-secondary-chart'].forEach(id=>document.getElementById(id)?.classList.toggle('hidden',!data.length));
-            if(activeReportType==='income-expense')renderReportIncomeExpense(data);else if(activeReportType==='cash-flow')renderReportCashFlow(data);else if(activeReportType==='categories')renderReportCategories(data);else if(activeReportType==='top-transactions')renderReportTopTransactions(data);else renderReportOverview(data);setReportTypeButtonOnly();
+            const data = getFilteredReportTransactions();
+            renderReportKpis(data);
+            destroyReportCharts();
+
+            // Income vs Payments Ratio
+            const totalIncome = data.filter(t => t.type === 'Receive').reduce((sum, t) => sum + Number(t.amount || 0), 0);
+            const totalPayments = data.filter(t => t.type !== 'Receive').reduce((sum, t) => sum + Number(t.amount || 0), 0);
+            const incomeCount = data.filter(t => t.type === 'Receive').length;
+            const paymentCount = data.length - incomeCount;
+            const avgIncome = incomeCount ? totalIncome / incomeCount : 0;
+            const avgExpense = paymentCount ? totalPayments / paymentCount : 0;
+            const burnRate = totalIncome > 0 ? (totalPayments / totalIncome) * 100 : (totalPayments > 0 ? 100 : 0);
+            const savingsMargin = totalIncome > 0 ? ((totalIncome - totalPayments) / totalIncome) * 100 : 0;
+
+            const ratioCanvas = document.getElementById('reports-ratio-chart');
+            const ratioPlaceholder = document.getElementById('reports-ratio-placeholder');
+            if (reportsRatioChart) { reportsRatioChart.destroy(); reportsRatioChart = null; }
+            if (ratioCanvas) {
+                const hasRatioData = totalIncome > 0 || totalPayments > 0;
+                ratioCanvas.classList.toggle('hidden', !hasRatioData);
+                if (ratioPlaceholder) ratioPlaceholder.classList.toggle('hidden', hasRatioData);
+                if (hasRatioData && typeof Chart !== 'undefined') {
+                    reportsRatioChart = new Chart(ratioCanvas, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Received (In)', 'Paid (Out)'],
+                            datasets: [{ data: [totalIncome, totalPayments], backgroundColor: ['#10b981', '#f43f5e'], borderWidth: 2, borderColor: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff' }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, cutout: '58%', animation: { duration: 700 }, plugins: { legend: { position: 'bottom' } } }
+                    });
+                }
+            }
+
+            // Cash Flow Performance Indicators
+            const avgIncomeText = document.getElementById('avg-income-text');
+            const avgExpenseText = document.getElementById('avg-expense-text');
+            const burnRateText = document.getElementById('burn-rate-text');
+            const savingsText = document.getElementById('savings-multiplier-text');
+            if (avgIncomeText) avgIncomeText.textContent = formatCurrency(avgIncome);
+            if (avgExpenseText) avgExpenseText.textContent = formatCurrency(avgExpense);
+            if (burnRateText) {
+                burnRateText.textContent = `${burnRate.toFixed(1)}%`;
+                burnRateText.className = `text-lg font-bold mt-1 block ${burnRate <= 80 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`;
+            }
+            if (savingsText) {
+                savingsText.textContent = `${savingsMargin.toFixed(1)}%`;
+                savingsText.className = `text-lg font-bold mt-1 block ${savingsMargin >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`;
+            }
+
+            // LedgerFlow Intelligent Audit Insights
+            const insightsGrid = document.getElementById('insights-grid');
+            if (insightsGrid) {
+                insightsGrid.innerHTML = '';
+                const expenses = data.filter(t => t.type !== 'Receive');
+                const largestExpense = expenses.reduce((max, tx) => Number(tx.amount || 0) > Number(max?.amount || 0) ? tx : max, null);
+                const categories = new Map();
+                expenses.forEach(tx => { const key = reportCategory(tx); categories.set(key, (categories.get(key) || 0) + Number(tx.amount || 0)); });
+                const topCategory = [...categories.entries()].sort((a, b) => b[1] - a[1])[0];
+                const duplicateMap = new Map();
+                data.forEach(tx => {
+                    const key = `${String(tx.date || '')}|${String(tx.description || '').trim().toLowerCase()}|${Number(tx.amount || 0)}`;
+                    duplicateMap.set(key, (duplicateMap.get(key) || 0) + 1);
+                });
+                const duplicateCount = [...duplicateMap.values()].reduce((sum, count) => sum + Math.max(0, count - 1), 0);
+                const pendingAudit = state.transactions.filter(tx => !state.lastCheckedDate || tx.date > state.lastCheckedDate).length;
+                const cards = [
+                    {
+                        label: 'Cash Flow Health',
+                        value: data.length ? (savingsMargin >= 20 ? 'Strong' : savingsMargin >= 0 ? 'Watch' : 'At Risk') : 'No Data',
+                        text: data.length ? `Savings margin is ${savingsMargin.toFixed(1)}%. ${savingsMargin >= 20 ? 'Income is comfortably ahead of payments.' : savingsMargin >= 0 ? 'Payments are consuming a significant share of income.' : 'Payments exceed recorded income in this period.'}` : 'Add transactions or change the report filters to generate an assessment.'
+                    },
+                    {
+                        label: 'Spending Concentration',
+                        value: topCategory ? `${topCategory[0]} · ${formatCurrency(topCategory[1])}` : 'No Expenses',
+                        text: topCategory && totalPayments ? `${((topCategory[1] / totalPayments) * 100).toFixed(1)}% of payments are concentrated in this category.` : 'No payment categories are available for the selected period.'
+                    },
+                    {
+                        label: 'Audit Alerts',
+                        value: duplicateCount || pendingAudit ? `${duplicateCount} possible duplicates · ${pendingAudit} pending` : 'All Clear',
+                        text: duplicateCount ? 'Review repeated date, description and amount combinations before reconciliation.' : pendingAudit ? 'Some ledger entries are newer than the last checked date and may need reconciliation.' : 'No duplicate-pattern or outstanding reconciliation alerts were detected.'
+                    }
+                ];
+                cards.forEach(card => {
+                    const el = document.createElement('div');
+                    el.className = 'p-4 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30';
+                    el.innerHTML = `<div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">${escapeHTML(card.label)}</div><div class="text-lg font-bold text-slate-800 dark:text-slate-100 truncate" title="${escapeHTML(card.value)}">${escapeHTML(card.value)}</div><p class="text-[11px] text-slate-500 mt-2 leading-relaxed">${escapeHTML(card.text)}</p>`;
+                    insightsGrid.appendChild(el);
+                });
+            }
+
+            setReportEmpty('report-primary-empty', !data.length);
+            setReportEmpty('report-secondary-empty', !data.length);
+            ['report-primary-chart', 'report-secondary-chart'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !data.length));
+            if (activeReportType === 'income-expense') renderReportIncomeExpense(data);
+            else if (activeReportType === 'cash-flow') renderReportCashFlow(data);
+            else if (activeReportType === 'categories') renderReportCategories(data);
+            else if (activeReportType === 'top-transactions') renderReportTopTransactions(data);
+            else renderReportOverview(data);
+            setReportTypeButtonOnly();
         }
+
         // Format currency
         function formatCurrency(amount) {
             return state.currency + ' ' + Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -9824,6 +9922,21 @@ function archiveProfile(
                 MOBILE_DATE_QUERY.addListener(applyDateValueOverlays);
             }
         });
+
+        // Lightweight global toast used by native update flows.
+        // Some Android paths can execute before the optional toast component is
+        // initialized, so keep this function dependency-free and always safe.
+        function showToast(message, duration = 3200) {
+            const existing = document.getElementById('ledgerflow-runtime-toast');
+            if (existing) existing.remove();
+            const toast = document.createElement('div');
+            toast.id = 'ledgerflow-runtime-toast';
+            toast.setAttribute('role', 'status');
+            toast.className = 'fixed left-1/2 bottom-6 z-[2000] -translate-x-1/2 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-2xl';
+            toast.textContent = String(message || '');
+            document.body.appendChild(toast);
+            window.setTimeout(() => toast.remove(), Math.max(1200, Number(duration) || 3200));
+        }
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';

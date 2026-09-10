@@ -1,7 +1,7 @@
 {
   "version": "2.3.11",
   "versionCode": 34,
-  "message": "LedgerFlow 2.3.11 introduces a redesigned Reports workspace with multiple financial report types, richer analytics, and clearer trend breakdowns.",
+  "message": "LedgerFlow 2.3.11 improves Reports with working financial indicators and intelligent audit insights, and fixes the Android update download flow.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
     "newFeatures": [
@@ -12,10 +12,14 @@
     "improvements": [
       "Reports now provide clearer KPIs including net cash flow, savings rate, transaction count, average transaction, and largest expense.",
       "Report filters are shared consistently across all report types, including month/year and custom date range views.",
-      "Improved empty states and report readability on desktop and mobile."
+      "Improved empty states and report readability on desktop and mobile.",
+      "Reports now calculate Income vs Payments Ratio, Cash Flow Performance Indicators, and Intelligent Audit Insights from the active filters.",
+      "Audit insights now flag spending concentration, possible duplicate transactions, and pending reconciliation items."
     ],
     "bugFixes": [
-      "Fixed report calculations so totals and trend data stay synchronized with the selected reporting period."
+      "Fixed report calculations so totals and trend data stay synchronized with the selected reporting period.",
+      "Fixed Update Now from Settings failing with “showToast is not defined”.",
+      "Fixed the Reports analytics sections not rendering or updating with filtered transaction data."
     ]
   }
 }
