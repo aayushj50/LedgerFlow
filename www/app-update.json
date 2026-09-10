@@ -1,25 +1,21 @@
 {
-  "version": "2.3.11",
-  "versionCode": 34,
-  "message": "LedgerFlow 2.3.11 improves Reports with working financial indicators and intelligent audit insights, and fixes the Android update download flow.",
+  "version": "2.3.12",
+  "versionCode": 35,
+  "message": "LedgerFlow 2.3.12 adds smoother animated report analytics, animated performance indicators, and richer intelligent audit insights.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
     "newFeatures": [
-      "Added multiple report types: Overview, Income & Expenses, Monthly Cash Flow, Categories, and Top Transactions.",
-      "Added interactive report charts and detailed breakdown tables for the active report period.",
-      "Added category and merchant-style spending analysis with an Uncategorized fallback for older transactions."
+      "Enhanced Income vs Payments Ratio with a smooth percentage-driven chart animation, scale-up entrance, and interactive percentage tooltips.",
+      "Expanded LedgerFlow Intelligent Audit Insights with cash-flow health, spending concentration, duplicate risk, reconciliation queue, largest payment, and income coverage analysis."
     ],
     "improvements": [
-      "Reports now provide clearer KPIs including net cash flow, savings rate, transaction count, average transaction, and largest expense.",
-      "Report filters are shared consistently across all report types, including month/year and custom date range views.",
-      "Improved empty states and report readability on desktop and mobile.",
-      "Reports now calculate Income vs Payments Ratio, Cash Flow Performance Indicators, and Intelligent Audit Insights from the active filters.",
-      "Audit insights now flag spending concentration, possible duplicate transactions, and pending reconciliation items."
+      "Cash Flow Performance Indicators now animate smoothly from zero to their calculated values.",
+      "Report analytics now provide clearer financial risk signals and actionable explanations based on the active filters.",
+      "Improved report visual transitions and readability across desktop and mobile."
     ],
     "bugFixes": [
-      "Fixed report calculations so totals and trend data stay synchronized with the selected reporting period.",
-      "Fixed Update Now from Settings failing with “showToast is not defined”.",
-      "Fixed the Reports analytics sections not rendering or updating with filtered transaction data."
+      "Fixed report analytics animation and insight rendering so the sections remain responsive when report filters change.",
+      "Improved handling of empty or zero-income/zero-payment report periods."
     ]
   }
 }

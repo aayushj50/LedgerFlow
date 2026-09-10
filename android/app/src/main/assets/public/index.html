@@ -6543,21 +6543,71 @@ async function adoptCloudProfiles(
             if(income.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'bar',data:{labels:income.map(t=>String(t.description||'Transaction').slice(0,22)),datasets:[{label:'Amount',data:income.map(t=>Number(t.amount||0)),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
             renderReportDetails('Top Expenses',expenses.map(t=>[t.date,escapeHTML(String(t.description||'Transaction')),reportCategory(t),formatCurrency(Number(t.amount||0))]),['Date','Description','Category','Amount']);
         }
+        let reportMetricAnimationToken = 0;
+        function animateReportMetric(element, target, formatter, duration = 1400) {
+            if (!element) return;
+            const token = ++reportMetricAnimationToken;
+            const end = Number.isFinite(Number(target)) ? Number(target) : 0;
+            const startTime = performance.now();
+            const easeOutCubic = (value) => 1 - Math.pow(1 - value, 3);
+            const frame = (now) => {
+                if (token !== reportMetricAnimationToken) return;
+                const progress = Math.min(1, (now - startTime) / duration);
+                const current = end * easeOutCubic(progress);
+                element.textContent = formatter(current);
+                if (progress < 1) requestAnimationFrame(frame);
+            };
+            element.textContent = formatter(0);
+            requestAnimationFrame(frame);
+        }
+
+        const reportsRatioCenterPlugin = {
+            id: 'ledgerflowRatioCenter',
+            afterDraw(chart) {
+                const { ctx, chartArea } = chart;
+                if (!chartArea) return;
+                const dataset = chart.data.datasets?.[0];
+                if (!dataset?.data?.length) return;
+                const income = Number(dataset.data[0] || 0);
+                const payments = Number(dataset.data[1] || 0);
+                const total = income + payments;
+                if (!total) return;
+                const incomePct = income / total * 100;
+                const paidPct = payments / total * 100;
+                const visiblePct = Math.max(0, Math.min(100, incomePct));
+                const cx = (chartArea.left + chartArea.right) / 2;
+                const cy = (chartArea.top + chartArea.bottom) / 2;
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = document.documentElement.classList.contains('dark') ? '#f8fafc' : '#0f172a';
+                ctx.font = '700 24px Plus Jakarta Sans, sans-serif';
+                ctx.fillText(`${visiblePct.toFixed(0)}%`, cx, cy - 5);
+                ctx.fillStyle = document.documentElement.classList.contains('dark') ? '#94a3b8' : '#64748b';
+                ctx.font = '600 10px Plus Jakarta Sans, sans-serif';
+                ctx.fillText(`Income · ${paidPct.toFixed(0)}% paid`, cx, cy + 18);
+                ctx.restore();
+            }
+        };
+
         function renderReportsAnalytics() {
             const data = getFilteredReportTransactions();
             renderReportKpis(data);
             destroyReportCharts();
 
-            // Income vs Payments Ratio
             const totalIncome = data.filter(t => t.type === 'Receive').reduce((sum, t) => sum + Number(t.amount || 0), 0);
             const totalPayments = data.filter(t => t.type !== 'Receive').reduce((sum, t) => sum + Number(t.amount || 0), 0);
-            const incomeCount = data.filter(t => t.type === 'Receive').length;
-            const paymentCount = data.length - incomeCount;
+            const incomeTransactions = data.filter(t => t.type === 'Receive');
+            const paymentTransactions = data.filter(t => t.type !== 'Receive');
+            const incomeCount = incomeTransactions.length;
+            const paymentCount = paymentTransactions.length;
             const avgIncome = incomeCount ? totalIncome / incomeCount : 0;
             const avgExpense = paymentCount ? totalPayments / paymentCount : 0;
             const burnRate = totalIncome > 0 ? (totalPayments / totalIncome) * 100 : (totalPayments > 0 ? 100 : 0);
             const savingsMargin = totalIncome > 0 ? ((totalIncome - totalPayments) / totalIncome) * 100 : 0;
 
+            // Income vs Payments Ratio: percentage-based doughnut with a deliberately
+            // slower entrance, scale-up, rotation and percentage-aware centre label.
             const ratioCanvas = document.getElementById('reports-ratio-chart');
             const ratioPlaceholder = document.getElementById('reports-ratio-placeholder');
             if (reportsRatioChart) { reportsRatioChart.destroy(); reportsRatioChart = null; }
@@ -6568,68 +6618,143 @@ async function adoptCloudProfiles(
                 if (hasRatioData && typeof Chart !== 'undefined') {
                     reportsRatioChart = new Chart(ratioCanvas, {
                         type: 'doughnut',
+                        plugins: [reportsRatioCenterPlugin],
                         data: {
                             labels: ['Received (In)', 'Paid (Out)'],
-                            datasets: [{ data: [totalIncome, totalPayments], backgroundColor: ['#10b981', '#f43f5e'], borderWidth: 2, borderColor: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff' }]
+                            datasets: [{
+                                data: [totalIncome, totalPayments],
+                                backgroundColor: ['#10b981', '#f43f5e'],
+                                borderWidth: 2,
+                                borderColor: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff',
+                                hoverOffset: 8
+                            }]
                         },
-                        options: { responsive: true, maintainAspectRatio: false, cutout: '58%', animation: { duration: 700 }, plugins: { legend: { position: 'bottom' } } }
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '58%',
+                            animation: {
+                                duration: 1800,
+                                easing: 'easeOutQuart',
+                                animateRotate: true,
+                                animateScale: true
+                            },
+                            plugins: {
+                                legend: { position: 'bottom' },
+                                tooltip: {
+                                    callbacks: {
+                                        label(context) {
+                                            const value = Number(context.raw || 0);
+                                            const percentage = (totalIncome + totalPayments) > 0 ? value / (totalIncome + totalPayments) * 100 : 0;
+                                            return `${context.label}: ${formatCurrency(value)} (${percentage.toFixed(1)}%)`;
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     });
                 }
             }
 
-            // Cash Flow Performance Indicators
-            const avgIncomeText = document.getElementById('avg-income-text');
-            const avgExpenseText = document.getElementById('avg-expense-text');
+            // Cash Flow Performance Indicators: smooth count-up from zero.
+            animateReportMetric(document.getElementById('avg-income-text'), avgIncome, value => formatCurrency(value));
+            animateReportMetric(document.getElementById('avg-expense-text'), avgExpense, value => formatCurrency(value));
             const burnRateText = document.getElementById('burn-rate-text');
             const savingsText = document.getElementById('savings-multiplier-text');
-            if (avgIncomeText) avgIncomeText.textContent = formatCurrency(avgIncome);
-            if (avgExpenseText) avgExpenseText.textContent = formatCurrency(avgExpense);
             if (burnRateText) {
-                burnRateText.textContent = `${burnRate.toFixed(1)}%`;
                 burnRateText.className = `text-lg font-bold mt-1 block ${burnRate <= 80 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`;
+                animateReportMetric(burnRateText, burnRate, value => `${value.toFixed(1)}%`);
             }
             if (savingsText) {
-                savingsText.textContent = `${savingsMargin.toFixed(1)}%`;
                 savingsText.className = `text-lg font-bold mt-1 block ${savingsMargin >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`;
+                animateReportMetric(savingsText, savingsMargin, value => `${value.toFixed(1)}%`);
             }
 
-            // LedgerFlow Intelligent Audit Insights
+            // LedgerFlow Intelligent Audit Insights: actionable financial controls
+            // rather than generic status cards. Every insight is derived from the
+            // currently selected report range.
             const insightsGrid = document.getElementById('insights-grid');
             if (insightsGrid) {
-                insightsGrid.innerHTML = '';
-                const expenses = data.filter(t => t.type !== 'Receive');
+                const expenses = paymentTransactions;
                 const largestExpense = expenses.reduce((max, tx) => Number(tx.amount || 0) > Number(max?.amount || 0) ? tx : max, null);
                 const categories = new Map();
-                expenses.forEach(tx => { const key = reportCategory(tx); categories.set(key, (categories.get(key) || 0) + Number(tx.amount || 0)); });
-                const topCategory = [...categories.entries()].sort((a, b) => b[1] - a[1])[0];
-                const duplicateMap = new Map();
-                data.forEach(tx => {
-                    const key = `${String(tx.date || '')}|${String(tx.description || '').trim().toLowerCase()}|${Number(tx.amount || 0)}`;
-                    duplicateMap.set(key, (duplicateMap.get(key) || 0) + 1);
+                expenses.forEach(tx => {
+                    const key = reportCategory(tx);
+                    categories.set(key, (categories.get(key) || 0) + Number(tx.amount || 0));
                 });
-                const duplicateCount = [...duplicateMap.values()].reduce((sum, count) => sum + Math.max(0, count - 1), 0);
-                const pendingAudit = state.transactions.filter(tx => !state.lastCheckedDate || tx.date > state.lastCheckedDate).length;
-                const cards = [
-                    {
-                        label: 'Cash Flow Health',
-                        value: data.length ? (savingsMargin >= 20 ? 'Strong' : savingsMargin >= 0 ? 'Watch' : 'At Risk') : 'No Data',
-                        text: data.length ? `Savings margin is ${savingsMargin.toFixed(1)}%. ${savingsMargin >= 20 ? 'Income is comfortably ahead of payments.' : savingsMargin >= 0 ? 'Payments are consuming a significant share of income.' : 'Payments exceed recorded income in this period.'}` : 'Add transactions or change the report filters to generate an assessment.'
-                    },
-                    {
-                        label: 'Spending Concentration',
-                        value: topCategory ? `${topCategory[0]} · ${formatCurrency(topCategory[1])}` : 'No Expenses',
-                        text: topCategory && totalPayments ? `${((topCategory[1] / totalPayments) * 100).toFixed(1)}% of payments are concentrated in this category.` : 'No payment categories are available for the selected period.'
-                    },
-                    {
-                        label: 'Audit Alerts',
-                        value: duplicateCount || pendingAudit ? `${duplicateCount} possible duplicates · ${pendingAudit} pending` : 'All Clear',
-                        text: duplicateCount ? 'Review repeated date, description and amount combinations before reconciliation.' : pendingAudit ? 'Some ledger entries are newer than the last checked date and may need reconciliation.' : 'No duplicate-pattern or outstanding reconciliation alerts were detected.'
-                    }
-                ];
-                cards.forEach(card => {
+                const categoryRows = [...categories.entries()].sort((a, b) => b[1] - a[1]);
+                const topCategory = categoryRows[0];
+                const secondCategory = categoryRows[1];
+                const topTwoSpend = (topCategory?.[1] || 0) + (secondCategory?.[1] || 0);
+                const topTwoShare = totalPayments > 0 ? topTwoSpend / totalPayments * 100 : 0;
+
+                const duplicateGroups = new Map();
+                data.forEach(tx => {
+                    const description = String(tx.description || '').trim().toLowerCase().replace(/\s+/g, ' ');
+                    const key = `${tx.date || ''}|${description}|${Number(tx.amount || 0).toFixed(2)}|${tx.type || ''}`;
+                    const list = duplicateGroups.get(key) || [];
+                    list.push(tx);
+                    duplicateGroups.set(key, list);
+                });
+                const duplicateGroupsFound = [...duplicateGroups.values()].filter(group => group.length > 1);
+                const duplicateCount = duplicateGroupsFound.reduce((sum, group) => sum + group.length - 1, 0);
+
+                const lastCheckedDate = state.lastCheckedDate ? String(state.lastCheckedDate).split('T')[0] : '';
+                const pendingAudit = state.reconcileEnabled === false ? 0 : state.transactions.filter(tx => !lastCheckedDate || String(tx.date || '').split('T')[0] > lastCheckedDate).length;
+                const periodStart = data.reduce((min, tx) => !min || String(tx.date) < min ? String(tx.date) : min, '');
+                const periodEnd = data.reduce((max, tx) => !max || String(tx.date) > max ? String(tx.date) : max, '');
+                const daysCovered = periodStart && periodEnd ? Math.max(1, Math.ceil((new Date(periodEnd) - new Date(periodStart)) / 86400000) + 1) : 0;
+                const dailyPaymentAverage = daysCovered ? totalPayments / daysCovered : 0;
+                const incomeCoverage = totalPayments > 0 ? totalIncome / totalPayments : (totalIncome > 0 ? Infinity : 0);
+                const incomeCoverageText = !Number.isFinite(incomeCoverage) ? 'No payments recorded' : `${incomeCoverage.toFixed(2)}× income coverage`;
+
+                const insightCards = [];
+                const addInsight = (label, value, text, tone = 'neutral') => insightCards.push({ label, value, text, tone });
+
+                const health = !data.length ? ['No Data', 'Add transactions or change the report filters to generate an audit assessment.', 'neutral']
+                    : savingsMargin >= 25 ? ['Healthy', `Savings margin ${savingsMargin.toFixed(1)}%`, 'Income is comfortably ahead of recorded payments in this period.', 'good']
+                    : savingsMargin >= 0 ? ['Watch', `Savings margin ${savingsMargin.toFixed(1)}%`, 'Cash is positive, but payments are consuming a meaningful share of income.', 'warning']
+                    : ['At Risk', `Deficit ${formatCurrency(Math.abs(totalIncome - totalPayments))}`, 'Recorded payments exceed income. Review large or recurring outflows first.', 'danger'];
+                addInsight('Cash Flow Health', health[0], health[1], health[2]);
+
+                if (topCategory && totalPayments > 0) {
+                    const share = topCategory[1] / totalPayments * 100;
+                    addInsight('Spending Concentration', `${share.toFixed(1)}% · ${topCategory[0]}`, `${formatCurrency(topCategory[1])} is the largest payment category. The top two categories represent ${topTwoShare.toFixed(1)}% of total payments.`, share >= 50 ? 'warning' : 'neutral');
+                } else {
+                    addInsight('Spending Concentration', 'No Expenses', 'No outgoing transactions are available for the selected period.', 'neutral');
+                }
+
+                if (duplicateCount) {
+                    addInsight('Duplicate Risk', `${duplicateCount} possible duplicate${duplicateCount === 1 ? '' : 's'}`, `${duplicateGroupsFound.length} repeated date, description, amount and type pattern${duplicateGroupsFound.length === 1 ? '' : 's'} detected. Review before reconciliation.`, 'danger');
+                } else {
+                    addInsight('Duplicate Risk', 'No Matches', 'No exact duplicate transaction patterns were detected in the selected period.', 'good');
+                }
+
+                if (pendingAudit) {
+                    addInsight('Reconciliation Queue', `${pendingAudit} pending`, lastCheckedDate ? `Entries after ${formatDisplayDate(lastCheckedDate)} have not been marked as checked.` : 'No reconciliation checkpoint has been recorded yet.', 'warning');
+                } else {
+                    addInsight('Reconciliation Queue', 'Up to Date', 'There are no outstanding entries beyond the current reconciliation checkpoint.', 'good');
+                }
+
+                if (largestExpense) {
+                    const largeShare = totalPayments > 0 ? Number(largestExpense.amount || 0) / totalPayments * 100 : 0;
+                    addInsight('Largest Payment', formatCurrency(Number(largestExpense.amount || 0)), `${String(largestExpense.description || 'Unnamed payment')} accounts for ${largeShare.toFixed(1)}% of payments. ${largeShare >= 25 ? 'Consider reviewing the supporting record.' : 'No concentration warning from this transaction alone.'}`, largeShare >= 25 ? 'warning' : 'neutral');
+                }
+
+                addInsight('Income Coverage', incomeCoverageText, totalPayments > 0 ? `Average payment burn is ${formatCurrency(dailyPaymentAverage)} per covered day${daysCovered ? ` across ${daysCovered} day${daysCovered === 1 ? '' : 's'}` : ''}.` : 'There are no recorded payments requiring income coverage.', incomeCoverage >= 1 || totalPayments === 0 ? 'good' : 'danger');
+
+                insightsGrid.innerHTML = '';
+                const toneClasses = {
+                    good: 'border-emerald-200/70 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20',
+                    warning: 'border-amber-200/70 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20',
+                    danger: 'border-rose-200/70 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20',
+                    neutral: 'border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30'
+                };
+                const valueClasses = { good: 'text-emerald-700 dark:text-emerald-300', warning: 'text-amber-700 dark:text-amber-300', danger: 'text-rose-700 dark:text-rose-300', neutral: 'text-slate-800 dark:text-slate-100' };
+                insightCards.forEach(card => {
                     const el = document.createElement('div');
-                    el.className = 'p-4 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30';
-                    el.innerHTML = `<div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">${escapeHTML(card.label)}</div><div class="text-lg font-bold text-slate-800 dark:text-slate-100 truncate" title="${escapeHTML(card.value)}">${escapeHTML(card.value)}</div><p class="text-[11px] text-slate-500 mt-2 leading-relaxed">${escapeHTML(card.text)}</p>`;
+                    el.className = `p-4 rounded-xl border ${toneClasses[card.tone] || toneClasses.neutral} transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm`;
+                    el.innerHTML = `<div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">${escapeHTML(card.label)}</div><div class="text-lg font-bold ${valueClasses[card.tone] || valueClasses.neutral}" title="${escapeHTML(card.value)}">${escapeHTML(card.value)}</div><p class="text-[11px] text-slate-500 mt-2 leading-relaxed">${escapeHTML(card.text)}</p>`;
                     insightsGrid.appendChild(el);
                 });
             }
@@ -9940,7 +10065,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.11';
+        const LEDGERFLOW_APP_VERSION = '2.3.12';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
