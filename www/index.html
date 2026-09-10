@@ -10082,7 +10082,7 @@ function archiveProfile(
             // pending update automatically resumes when the app is reopened.
             if (isNativeLedgerFlowApp()) {
                 const updater = window.Capacitor?.Plugins?.ApkUpdater;
-                const configuredApkUrl = String(update?.apkUrl || LEDGERFLOW_UPDATE_CONFIG_URL.replace(/app-update\.json.*$/i, 'LedgerFlow-2.3.14.apk'));
+                const configuredApkUrl = String(update?.apkUrl || LEDGERFLOW_UPDATE_CONFIG_URL.replace(/app-update\.json.*$/i, 'LedgerFlow.apk'));
                 const separator = configuredApkUrl.includes('?') ? '&' : '?';
                 const apkUrl = `${configuredApkUrl}${separator}ledgerflow_update=${encodeURIComponent(String(update?.version || 'latest'))}-${Date.now()}`;
                 if (!updater?.installFromUrl) {
@@ -10097,7 +10097,7 @@ function archiveProfile(
                         requestedAt: Date.now()
                     }));
                     showToast('Downloading the latest LedgerFlow update…');
-                    const result = await updater.installFromUrl({ url: apkUrl, sha256: String(update?.sha256 || '') });
+                    const result = await updater.installFromUrl({ url: apkUrl, version: String(update?.version || 'latest'), sha256: String(update?.sha256 || '') });
                     if (result?.permissionRequired) {
                         showToast('Allow “Install unknown apps” for LedgerFlow. The update will continue automatically when you return.');
                         return;

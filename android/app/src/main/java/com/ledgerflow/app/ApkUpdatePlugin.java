@@ -11,7 +11,6 @@ import android.content.pm.Signature;
 import android.os.Build;
 import android.database.Cursor;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Environment;
 import android.provider.Settings;
 
@@ -34,7 +33,7 @@ import java.io.File;
  */
 @CapacitorPlugin(name = "ApkUpdater")
 public class ApkUpdatePlugin extends Plugin {
-    private static final String APK_FILE_NAME = "LedgerFlow-update.apk";
+    private String apkFileName = "LedgerFlow-update.apk";
 
     private DownloadManager downloadManager;
     private BroadcastReceiver downloadReceiver;
@@ -88,6 +87,13 @@ public class ApkUpdatePlugin extends Plugin {
         cancelActiveDownload();
 
         try {
+            String requestedVersion = call.getString("version", "latest").trim().replaceAll("[^0-9A-Za-z._-]", "_");
+            apkFileName = "LedgerFlow-update-" + (requestedVersion.isEmpty() ? "latest" : requestedVersion) + ".apk";
+            File destinationFile = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), apkFileName);
+            if (destinationFile.exists() && !destinationFile.delete()) {
+                call.reject("Unable to replace the previous update file.");
+                return;
+            }
             DownloadManager.Request request = new DownloadManager.Request(apkUri);
             request.setTitle("LedgerFlow update");
             request.setDescription("Downloading the latest LedgerFlow version…");
@@ -198,7 +204,7 @@ public class ApkUpdatePlugin extends Plugin {
                 }
             }
 
-            File apkFile = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), APK_FILE_NAME);
+            File apkFile = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), apkFileName);
             if (!apkFile.isFile() || apkFile.length() < 100_000L) {
                 throw new IllegalStateException("The downloaded update is not a valid APK file.");
             }

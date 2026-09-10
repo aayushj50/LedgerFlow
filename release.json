@@ -1,7 +1,7 @@
 {
   "version": "2.3.14",
   "versionCode": 37,
-  "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.14.apk",
+  "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "message": "LedgerFlow 2.3.14 fixes report date filtering, improves Monthly Cash Flow granularity, and strengthens Android APK updates.",
   "releaseNotes": {
     "newFeatures": [
