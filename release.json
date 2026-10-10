@@ -1,19 +1,20 @@
 {
-  "version": "2.3.15",
-  "versionCode": 38,
+  "version": "2.3.16",
+  "versionCode": 39,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "message": "LedgerFlow 2.3.15 is an updater test release using the verified APK download and Android installation flow.",
+  "message": "LedgerFlow 2.3.16 improves profile backup export and restore controls, with a more reliable responsive selector.",
   "releaseNotes": {
     "newFeatures": [
-      "Updater test release using the verified LedgerFlow.apk download endpoint."
+      "Clearer export and import choices for full-ledger backups and single-profile backups.",
+      "Single-profile backups support choosing both active and archived profiles."
     ],
     "improvements": [
-      "Android updater now downloads the APK with a fresh cache-busting request and a unique local filename.",
-      "APK package, version code, and signing certificate are validated before installation."
+      "Export and import dialogs use more consistent button sizing and distinct action colors.",
+      "The profile selector expands responsively to make the available profiles easier to browse on mobile and desktop."
     ],
     "bugFixes": [
-      "Fixed the release build compilation issue in ApkUpdatePlugin.",
-      "Prepared version 2.3.15 specifically to verify the in-app Android update flow."
+      "The profile dropdown stays closed until requested and can be toggled open or closed by clicking its control.",
+      "Improved dropdown visibility and interaction so closing the selector does not block other backup actions."
     ]
   }
 }

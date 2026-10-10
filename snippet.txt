@@ -40,7 +40,7 @@
                     <div id="report-type-switcher" class="flex flex-wrap gap-2" role="tablist" aria-label="Report types">
                         <button type="button" data-report-type="overview" onclick="setReportType('overview')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Overview</button>
                         <button type="button" data-report-type="income-expense" onclick="setReportType('income-expense')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Income &amp; Expenses</button>
-                        <button type="button" data-report-type="cash-flow" onclick="setReportType('cash-flow')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Monthly Cash Flow</button>
+                        <button type="button" data-report-type="cash-flow" onclick="setReportType('cash-flow')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Yearly Cash Flow</button>
                         <button type="button" data-report-type="categories" onclick="setReportType('categories')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Categories</button>
                         <button type="button" data-report-type="top-transactions" onclick="setReportType('top-transactions')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Top Transactions</button>
                     </div>
@@ -48,7 +48,7 @@
                 <div id="report-kpi-grid" class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5"></div>
                 <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
                     <div class="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-4 sm:p-5">
-                        <h4 id="report-primary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Monthly Cash Flow</h4><p id="report-primary-subtitle" class="text-[11px] text-slate-400 mt-1">Income, expenses and net movement.</p>
+                        <h4 id="report-primary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Yearly Cash Flow</h4><p id="report-primary-subtitle" class="text-[11px] text-slate-400 mt-1">Annual income, expenses and net movement.</p>
                         <div class="relative h-72 mt-3"><canvas id="report-primary-chart"></canvas><div id="report-primary-empty" class="hidden absolute inset-0 items-center justify-center text-xs text-slate-400">No data for this period.</div></div>
                     </div>
                     <div class="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-4 sm:p-5">

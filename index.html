@@ -31,6 +31,8 @@
 
         const showError = () => {
           document.documentElement.innerHTML = `<body style="margin:0;background:#242835;color:#fff;font-family:system-ui;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center">Google sign-in could not be completed. Return to LedgerFlow and try again.
+
+
 </body>`;
         };
 
@@ -218,16 +220,16 @@
             color: #f1f5f9 !important;
             border-color: #64748b !important;
         }
+        /* Keep the native option popup on a single dark surface. Windows Chromium
+           otherwise paints the unused right side of the popup white when option
+           colors differ between light and dark themes. */
         #filter-month option, #filter-year option,
         #report-filter-month option, #report-filter-year option {
-            background-color: #ffffff !important;
-            color: #1e293b !important;
-        }
-        .dark #filter-month option, .dark #filter-year option,
-        .dark #report-filter-month option, .dark #report-filter-year option {
             background-color: #1e293b !important;
-            color: #f1f5f9 !important;
+            color: #f8fafc !important;
         }
+        #filter-month, #filter-year,
+        #report-filter-month, #report-filter-year { color-scheme: dark; }
 
         /* Date inputs in the Add form / filters / reconcile widget: solid
            backgrounds + explicit text colors so the value is never washed out
@@ -298,6 +300,11 @@
         color-scheme: dark;
     }
 
+    select option {
+        background-color: #1e293b;
+        color: #f8fafc;
+    }
+
     .dark select option {
         background-color: #1e293b;
         color: #ffffff;
@@ -338,6 +345,7 @@
        Applies on laptop and mobile alike. The #export-format select keeps a dark
        background even in light mode, so it always gets the light chevron. */
     select {
+        color-scheme: dark;
         appearance: none;
         -webkit-appearance: none;
         -moz-appearance: none;
@@ -394,6 +402,45 @@
             display: none;
         }
     }
+
+        /* Report amounts stay on one line on narrow screens. */
+        #panel-reports .report-amount,
+        #panel-reports [data-report-amount] {
+            white-space: nowrap !important;
+            word-break: normal !important;
+            overflow-wrap: normal !important;
+            font-variant-numeric: tabular-nums;
+        }
+        #panel-reports .overflow-x-auto {
+            -webkit-overflow-scrolling: touch;
+        }
+        @media (max-width: 639px) {
+            #month-year-filter,
+            #report-month-year-filter {
+                gap: 0.5rem !important;
+            }
+            #filter-month, #filter-year,
+            #report-filter-month, #report-filter-year {
+                flex: 1 1 0 !important;
+                width: calc(50% - 0.25rem) !important;
+                margin: 0 !important;
+            }
+            #filter-month, #report-filter-month { margin-right: 0.125rem !important; }
+            #filter-year, #report-filter-year { margin-left: 0.125rem !important; }
+            #panel-reports .grid > div .truncate,
+            #panel-reports .grid > div .font-bold {
+                white-space: normal !important;
+                overflow-wrap: anywhere !important;
+                word-break: normal !important;
+            }
+            #panel-reports .report-amount,
+            #panel-reports [data-report-amount] {
+                white-space: nowrap !important;
+                overflow-wrap: normal !important;
+                word-break: normal !important;
+            }
+        }
+
     /* ── Workspace tabs: one stable, aligned navigation row on every viewport. */
     .lf-workspace-tabs {
         display: flex !important;
@@ -486,7 +533,7 @@
         #dashboard-filter-row,
         #reports-filter-row {
             flex-wrap: nowrap;
-            overflow: hidden;
+            overflow: visible !important;
         }
         /* Date range: hide labels, single line, inputs share the row and are
            wide enough to actually render the date value (not a blank box). */
@@ -1859,7 +1906,24 @@
         }
     }
 
-</style>
+
+        /* Keep only the two cash-flow metric amounts on one line and within their cards.
+           This deliberately does not alter any labels or other report text. */
+        #avg-income-text,
+        #avg-expense-text {
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            white-space: nowrap !important;
+            overflow-wrap: normal !important;
+            word-break: keep-all !important;
+            font-size: clamp(0.72rem, 3.5vw, 1.125rem) !important;
+            line-height: 1.35;
+            letter-spacing: -0.04em;
+            font-variant-numeric: tabular-nums;
+        }
+
+    </style>
 <script>(function(){try{var c=window.Capacitor;if(c&&((typeof c.isNativePlatform==='function'&&c.isNativePlatform())||c.platform==='android'||c.platform==='ios')){document.documentElement.classList.add('lf-native-app');}}catch(e){}})();</script>
 
 <style id="lf-v2333-final-fixes">
@@ -2166,6 +2230,200 @@ html, body {
 #workspace-tabs-bar { border-bottom-width: 1px !important; }
 </style>
 
+<style id="ledgerflow-period-dropdown-and-readable-type-fix">
+/* Accessible custom period selectors avoid platform-native white popup surfaces and duplicate arrows. */
+.lf-custom-select-host{position:relative;display:inline-flex;vertical-align:middle;min-width:0;flex:0 1 auto}
+.lf-custom-select-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;left:-10000px!important;top:auto!important}
+.lf-custom-select-trigger{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:0;min-height:42px;padding:.5rem .75rem;border:1px solid #64748b;border-radius:.625rem;background:#334155;color:#f1f5f9;font-family:inherit;font-size:1rem;font-weight:600;line-height:1.35;cursor:pointer;white-space:nowrap}
+.lf-custom-select-trigger:focus-visible{outline:2px solid #10b981;outline-offset:2px}
+.lf-custom-select-trigger>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lf-custom-select-chevron{box-sizing:border-box;display:block;flex:0 0 7px;width:7px;height:7px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(45deg);transform-origin:center;transition:transform .18s ease;align-self:center;margin-top:-3px}
+.lf-custom-select-host.lf-open .lf-custom-select-chevron{transform:rotate(225deg);margin-top:3px}
+.lf-custom-select-menu{position:absolute;z-index:10000;top:calc(100% + 5px);bottom:auto;left:0;min-width:100%;width:max-content;max-width:min(88vw,280px);max-height:min(60vh,420px);overflow:auto;padding:5px;background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:10px;box-shadow:0 12px 30px #0009;display:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.lf-custom-select-host.lf-open .lf-custom-select-menu{display:block}
+.lf-custom-select-host[data-select-id="filter-year"] .lf-custom-select-menu,.lf-custom-select-host[data-select-id="report-filter-year"] .lf-custom-select-menu{right:0;left:auto}
+.lf-custom-select-option{display:block;width:100%;min-height:36px;padding:8px 11px;border:0;border-radius:6px;background:transparent;color:#f8fafc;text-align:left;font-family:inherit;font-size:.95rem;font-weight:500;line-height:1.3;white-space:nowrap;cursor:pointer}
+.lf-custom-select-option:hover,.lf-custom-select-option:focus-visible,.lf-custom-select-option[aria-selected="true"]{background:#2563eb;color:#fff;outline:none}
+.lf-custom-select-host.lf-light .lf-custom-select-trigger{background:#f1f5f9;color:#1e293b;border-color:#94a3b8}
+.lf-custom-select-host.lf-light .lf-custom-select-menu{background:#fff;color:#1e293b;border-color:#cbd5e1}
+.lf-custom-select-host.lf-light .lf-custom-select-option{color:#1e293b}
+.lf-custom-select-host.lf-light .lf-custom-select-option:hover,.lf-custom-select-host.lf-light .lf-custom-select-option:focus-visible,.lf-custom-select-host.lf-light .lf-custom-select-option[aria-selected="true"]{background:#dbeafe;color:#1e293b}
+#month-year-filter,#report-month-year-filter{min-width:0;gap:.625rem!important}
+#month-year-filter .lf-custom-select-host,#report-month-year-filter .lf-custom-select-host{min-width:0}
+#panel-reports,#panel-reports *{box-sizing:border-box}
+#panel-reports h1,#panel-reports h2,#panel-reports h3,#panel-reports h4{max-width:100%;white-space:normal;overflow-wrap:break-word;word-break:normal}
+#panel-reports .lf-card{min-width:0}
+#panel-reports .overflow-x-auto{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#panel-reports .report-amount,#panel-reports [data-report-amount]{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;font-variant-numeric:tabular-nums}
+@media(max-width:639px){
+ #month-year-filter,#report-month-year-filter{display:flex!important;flex:1 1 100%;width:100%;max-width:100%;min-width:0!important;flex-wrap:nowrap!important;align-items:center;padding-left:0!important;padding-right:0!important;gap:.625rem!important}
+ #month-year-filter .lf-custom-select-host,#report-month-year-filter .lf-custom-select-host{flex:1 1 0!important;width:calc(50% - .3125rem)!important;max-width:calc(50% - .3125rem)!important}
+ #month-year-filter .lf-custom-select-trigger,#report-month-year-filter .lf-custom-select-trigger{width:100%;max-width:100%;min-height:42px;padding:.5rem .625rem;font-size:1rem;gap:.35rem}
+ #panel-reports h1{line-height:1.25}
+ #panel-reports h2{line-height:1.3}
+ #panel-reports h3{line-height:1.35}
+ #panel-reports h4{line-height:1.35}
+ #panel-reports p{line-height:1.5;overflow-wrap:anywhere}
+ #panel-reports #report-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.625rem}
+ #panel-reports #report-kpi-grid>div{min-width:0;padding:.75rem!important}
+ #panel-reports #report-kpi-grid .truncate{display:block;white-space:normal!important;overflow:visible;text-overflow:clip;line-height:1.3!important;overflow-wrap:anywhere}
+ #panel-reports #report-kpi-grid .font-bold{line-height:1.35!important;white-space:normal;overflow-wrap:anywhere}
+ #panel-reports #report-kpi-grid [data-report-amount],#panel-reports #report-kpi-grid .report-amount{white-space:nowrap!important;overflow-wrap:normal!important}
+ #panel-reports #insights-grid>div{min-width:0}
+ #panel-reports #insights-grid h4{line-height:1.35;overflow-wrap:anywhere}
+ #panel-reports #insights-grid .text-2xl{line-height:1.35!important}
+ #panel-reports canvas{max-width:100%}
+}
+</style>
+
+    <!-- Cash Flow Performance Indicators: keep only the two amounts on one line on mobile. -->
+    <style id="lf-cash-flow-amount-single-line-mobile-fix">
+      @media (max-width: 639px) {
+        #avg-income-text,
+        #avg-expense-text {
+          display: block !important;
+          width: 100% !important;
+          min-width: 0 !important;
+          max-width: 100% !important;
+          white-space: nowrap !important;
+          overflow-wrap: normal !important;
+          word-break: normal !important;
+          overflow: visible !important;
+          text-overflow: clip !important;
+          display: inline-block !important;
+          width: max-content !important;
+          min-width: max-content !important;
+          max-width: none !important;
+          white-space: pre !important;
+          overflow: visible !important;
+          font-size: clamp(10px, 3.1vw, 11px) !important;
+          line-height: 1.35 !important;
+          letter-spacing: -0.045em !important;
+          font-variant-numeric: tabular-nums !important;
+        }
+      }
+    </style>
+<style>
+
+    /* Backup popups: viewport-level modal, independent of transformed app panels. */
+    #backup-export-options,
+    #backup-import-options {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 2147483646 !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 20px !important;
+        background: rgba(2, 6, 23, 0.76) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+        backdrop-filter: blur(8px) !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+    }
+    #backup-export-options.hidden,
+    #backup-import-options.hidden { display: none !important; }
+    #backup-export-options > [role="dialog"],
+    #backup-import-options > [role="dialog"] {
+        position: relative !important;
+        flex: 0 0 auto !important;
+        width: min(100%, 760px) !important;
+        max-width: 760px !important;
+        max-height: calc(100dvh - 40px) !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: auto !important;
+        margin: auto !important;
+        align-self: center !important;
+        box-sizing: border-box !important;
+        background: #0f172a !important;
+        border: 1px solid #243548 !important;
+        border-radius: 20px !important;
+        padding: 24px !important;
+        box-shadow: 0 24px 80px rgba(0,0,0,.55) !important;
+    }
+    #backup-export-options .flex.flex-col.sm\:flex-row,
+    #backup-import-options .flex.flex-col.sm\:flex-row {
+        align-items: stretch !important;
+    }
+    #backup-export-options button.lf-cta,
+    #backup-import-options button.lf-cta {
+        box-sizing: border-box !important;
+        height: 46px !important;
+        min-height: 46px !important;
+        max-height: 46px !important;
+        flex: 1 1 0 !important;
+        align-self: stretch !important;
+        width: 100% !important;
+        line-height: 1.2 !important;
+        white-space: normal !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+    }
+    #backup-export-options .backup-modal-action { box-sizing: border-box !important; height: 46px !important; min-height: 46px !important; max-height: 46px !important; width: 100% !important; }
+    #backup-export-options .backup-export-actions { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; align-items: stretch !important; }
+    #backup-export-options .backup-export-actions > button { white-space: nowrap !important; font-size: clamp(11px, 1.2vw, 14px) !important; padding-left: 8px !important; padding-right: 8px !important; }
+    #backup-export-options #single-profile-backup-picker { position: relative !important; min-width: 0 !important; }
+    #single-profile-backup-menu {
+        position: fixed !important;
+        z-index: 2147483647 !important;
+        min-width: 0 !important;
+        max-width: calc(100vw - 24px) !important;
+        max-height: min(60dvh, 420px) !important;
+        overflow: auto !important;
+        overscroll-behavior: contain !important;
+        background: #1e293b !important;
+        border: 1px solid #475569 !important;
+        border-radius: 12px !important;
+        box-shadow: 0 16px 40px rgba(0,0,0,.55) !important;
+    }
+    #single-profile-backup-menu.hidden { display: none !important; }
+    #single-profile-backup-menu-options button {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 38px !important;
+        max-height: none !important;
+        text-align: left !important;
+        justify-content: flex-start !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        color: #f8fafc !important;
+    }
+    #single-profile-backup-menu-options button:hover,
+    #single-profile-backup-menu-options button:focus { background: #334155 !important; }
+    #backup-export-toggle { background: #059669 !important; color: #fff !important; }
+    #backup-export-toggle:hover { background: #047857 !important; }
+    #backup-import-toggle { background: #4f46e5 !important; color: #fff !important; }
+    #backup-import-toggle:hover { background: #4338ca !important; }
+    #backup-export-options #export-full-backup-btn,
+    #backup-export-options button[onclick="exportBackup()"] { background: #059669 !important; color: #fff !important; }
+    #backup-export-options #export-single-profile-backup-btn { background: #4f46e5 !important; color: #fff !important; }
+    #backup-export-options #export-single-profile-backup-btn:hover { background: #4338ca !important; }
+    #backup-export-options #export-single-profile-backup-btn[aria-expanded="true"] { background: #3730a3 !important; }
+    #backup-export-options #export-selected-profile-backup-btn { background: #059669 !important; color: #fff !important; }
+    #backup-export-options #export-selected-profile-backup-btn:hover { background: #047857 !important; }
+    #backup-import-options button[onclick="showBackupImportWarning('full')"] { background: #dc2626 !important; color: #fff !important; }
+    #backup-import-options button[onclick="showBackupImportWarning('profile')"] { background: #4f46e5 !important; color: #fff !important; }
+    #backup-import-options #backup-import-warning { color: #e2e8f0 !important; background: #111c30 !important; }
+    #backup-import-options #backup-import-warning h5 { color: #f8fafc !important; }
+    #backup-import-options #backup-import-warning p { color: #cbd5e1 !important; }
+    #backup-import-options #backup-import-continue { min-height: 46px !important; }
+    #backup-import-options .backup-warning-action { flex: 1 1 0 !important; width: 100% !important; height: 46px !important; min-height: 46px !important; max-height: 46px !important; }
+    #backup-import-options #backup-import-warning .flex { align-items: stretch !important; }
+    #backup-export-options #single-profile-backup-trigger { color: #f8fafc !important; background: #0f172a !important; }
+    @media (max-width: 639px) {
+        #backup-export-options, #backup-import-options { padding: 12px !important; }
+        #backup-export-options > [role="dialog"], #backup-import-options > [role="dialog"] {
+            width: 100% !important;
+            max-height: calc(100dvh - 24px) !important;
+            padding: 18px !important;
+        }
+        #single-profile-backup-menu { max-width: calc(100vw - 48px) !important; }
+    }
+
+</style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
 
@@ -2829,20 +3087,18 @@ html, body {
                     <div id="report-type-switcher" class="flex flex-wrap gap-2" role="tablist" aria-label="Report types">
                         <button type="button" data-report-type="overview" onclick="setReportType('overview')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Overview</button>
                         <button type="button" data-report-type="income-expense" onclick="setReportType('income-expense')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Income &amp; Expenses</button>
-                        <button type="button" data-report-type="cash-flow" onclick="setReportType('cash-flow')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Monthly Cash Flow</button>
-                        <button type="button" data-report-type="categories" onclick="setReportType('categories')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Categories</button>
                         <button type="button" data-report-type="top-transactions" onclick="setReportType('top-transactions')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Top Transactions</button>
                     </div>
                 </div>
                 <div id="report-kpi-grid" class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5"></div>
                 <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
                     <div class="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-4 sm:p-5">
-                        <h4 id="report-primary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Monthly Cash Flow</h4><p id="report-primary-subtitle" class="text-[11px] text-slate-400 mt-1">Income, expenses and net movement.</p>
-                        <div class="relative h-72 mt-3"><canvas id="report-primary-chart"></canvas><div id="report-primary-empty" class="hidden absolute inset-0 items-center justify-center text-xs text-slate-400">No data for this period.</div></div>
+                        <h4 id="report-primary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Yearly Cash Flow</h4><p id="report-primary-subtitle" class="text-[11px] text-slate-400 mt-1">Annual income, expenses and net movement.</p>
+                        <div class="relative h-72 mt-3"><canvas id="report-primary-chart"></canvas><div id="report-primary-empty" class="hidden absolute inset-0 items-center justify-center text-xs text-slate-400 pointer-events-none">No data for this period.</div></div>
                     </div>
                     <div class="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-4 sm:p-5">
                         <h4 id="report-secondary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">Spending Categories</h4><p id="report-secondary-subtitle" class="text-[11px] text-slate-400 mt-1">Where your payments are going.</p>
-                        <div class="relative h-72 mt-3"><canvas id="report-secondary-chart"></canvas><div id="report-secondary-empty" class="hidden absolute inset-0 items-center justify-center text-xs text-slate-400">No data for this period.</div></div>
+                        <div class="relative h-72 mt-3"><canvas id="report-secondary-chart"></canvas><div id="report-secondary-empty" class="hidden absolute inset-0 items-center justify-center text-xs text-slate-400 pointer-events-none">No data for this period.</div></div>
                     </div>
                 </div>
                 <div class="mt-6 overflow-hidden rounded-2xl border border-slate-100 dark:border-slate-700">
@@ -3001,23 +3257,61 @@ html, body {
             </div>
 
             <!-- Backup & Restore -->
-            <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300">
+            <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300">
                 <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Backup &amp; Restore</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Back up every profile and all ledger data to one JSON file, or restore a backup on this device. Restoring replaces the current local data.</p>
-                <div class="flex flex-col sm:flex-row gap-3">
-                    <button onclick="exportBackup()" class="lf-cta flex-1 bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm flex items-center justify-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                        </svg>
-                        Export Full Backup
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Choose whether to export or import a complete ledger or just one profile.</p>
+
+                <div id="backup-action-popover-anchor" class="relative">
+                <div class="flex flex-col sm:flex-row gap-3 w-full">
+                    <button type="button" onclick="toggleBackupAction('export')" aria-expanded="false" aria-controls="backup-export-options" id="backup-export-toggle" class="lf-cta flex-1 min-w-0 w-full bg-emerald-600 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 text-white font-bold py-2.5 px-5 rounded-xl text-sm inline-flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                        Export Backup
                     </button>
-                    <button onclick="document.getElementById('import-backup-input').click()" class="lf-cta flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm flex items-center justify-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
-                        </svg>
+                    <button type="button" onclick="toggleBackupAction('import')" aria-expanded="false" aria-controls="backup-import-options" id="backup-import-toggle" class="lf-cta flex-1 min-w-0 w-full bg-indigo-600 hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 text-white font-bold py-2.5 px-5 rounded-xl text-sm inline-flex items-center justify-center gap-2 transition-colors">
+                        <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0 5-5m-5 5-5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
                         Import Backup
                     </button>
-                    <input type="file" id="import-backup-input" accept="application/json,.json" class="hidden" onchange="importBackup(event)">
+                </div>
+
+                <section id="backup-export-options" class="hidden fixed inset-0 z-[9999] items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm" aria-label="Export backup options" onclick="if(event.target===this) toggleBackupAction(null)">
+                    <div class="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-600 bg-slate-900 p-5 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="backup-export-title">
+                    <div class="mb-4 flex items-center justify-between gap-3"><h4 id="backup-export-title" class="font-bold text-white text-lg">What would you like to export?</h4><button type="button" onclick="toggleBackupAction(null)" aria-label="Close export options" class="rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white">✕</button></div>
+                    <div class="backup-export-actions grid grid-cols-2 gap-3 w-full">
+                        <button id="export-full-backup-btn" type="button" onclick="exportBackup()" title="Download every profile and all ledger data" class="backup-modal-action lf-cta w-full min-w-0 bg-emerald-600 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 text-white font-bold px-3 rounded-xl text-sm transition-colors">Export Full Backup</button>
+                        <button id="export-single-profile-backup-btn" type="button" onclick="handleSingleProfileBackupAction()" aria-expanded="false" aria-controls="single-profile-backup-picker" class="backup-modal-action lf-cta w-full min-w-0 bg-indigo-600 hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 text-white font-bold px-3 rounded-xl text-sm transition-colors">Export Single Profile</button>
+                        <div id="single-profile-backup-picker" class="hidden relative w-full min-w-0 col-span-2">
+                            <label for="single-profile-backup-trigger" class="block text-xs font-semibold text-slate-300 mb-2">Single Profile Backup (Active &amp; Archived)</label>
+                            <input type="hidden" id="single-profile-backup-select" value="">
+                            <button type="button" id="single-profile-backup-trigger" aria-haspopup="listbox" aria-expanded="false" onclick="toggleSingleProfileBackupMenu()" class="backup-modal-action w-full min-w-0 flex items-center justify-between gap-3 rounded-xl border border-slate-600 bg-slate-950 text-white px-3 text-sm text-left">
+                                <span id="single-profile-backup-selected-label" class="min-w-0 truncate">Select a profile</span>
+                                <svg class="w-4 h-4 shrink-0 transition-transform" id="single-profile-backup-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+                            </button>
+                            <div id="single-profile-backup-menu" role="listbox" aria-label="Choose profile backup" class="hidden fixed z-[2147483647] overflow-y-auto rounded-xl border border-slate-600 bg-slate-800 text-white shadow-2xl"><div id="single-profile-backup-menu-options" class="py-1"></div></div>
+                            <button type="button" id="export-selected-profile-backup-btn" onclick="exportSingleProfileBackup()" class="backup-modal-action lf-cta mt-3 w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 text-sm transition-colors">Export Selected Profile</button>
+                        </div>
+                    </div>
+                    </div>
+                </section>
+
+                <section id="backup-import-options" class="hidden fixed inset-0 z-[9999] items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm" aria-label="Import backup options" onclick="if(event.target===this) toggleBackupAction(null)">
+                    <div class="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-600 bg-slate-900 p-5 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="backup-import-title">
+                    <div class="mb-4 flex items-center justify-between gap-3"><h4 id="backup-import-title" class="font-bold text-white text-lg">What would you like to import?</h4><button type="button" onclick="toggleBackupAction(null)" aria-label="Close import options" class="rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white">✕</button></div>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <button type="button" onclick="showBackupImportWarning('full')" class="lf-cta w-full sm:w-auto bg-red-600 hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition-colors">Import Full Backup</button>
+                        <button type="button" onclick="showBackupImportWarning('profile')" class="lf-cta w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition-colors">Import Single Profile Backup</button>
+                    </div>
+                    <div id="backup-import-warning" class="hidden mt-4 rounded-xl border p-4" role="status" aria-live="polite">
+                        <h5 id="backup-import-warning-title" class="font-bold text-slate-900 dark:text-white"></h5>
+                        <p id="backup-import-warning-description" class="mt-1 text-sm leading-6 text-slate-700 dark:text-slate-300"></p>
+                        <div class="mt-3 flex flex-col-reverse sm:flex-row gap-2">
+                            <button type="button" onclick="hideBackupImportWarning()" class="lf-cta backup-warning-action rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Cancel</button>
+                            <button type="button" id="backup-import-continue" onclick="continueBackupImport()" class="lf-cta backup-warning-action rounded-lg px-4 py-2 text-sm font-bold text-white">Choose Backup File</button>
+                        </div>
+                    </div>
+                    <input type="file" id="import-profile-backup-input" accept="application/json,.json" class="hidden" onchange="importBackup(event, 'profile')">
+                    <input type="file" id="import-full-backup-input" accept="application/json,.json" class="hidden" onchange="importBackup(event, 'full')">
+                    </div>
+                </section>
                 </div>
             </div>
 
@@ -3083,6 +3377,69 @@ html, body {
                     </a>
                 </div>
             </div>
+
+            <!-- About LedgerFlow -->
+            <section id="ledgerflow-about-card" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 sm:p-6 space-y-5 transition-colors duration-300">
+                <div class="flex items-start gap-4">
+                    <img src="icon-192.png" alt="LedgerFlow app icon" class="h-14 w-14 rounded-2xl shrink-0">
+                    <div class="min-w-0">
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white">About LedgerFlow</h3>
+                        <p class="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">A personal ledger for tracking income, payments, balances, and financial activity across your profiles.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4">
+                        <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100">Transactions &amp; reports</h4>
+                        <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Record received payments and expenses, review transaction history, and explore cash-flow charts, summaries, and financial insights using the selected report filters.</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4">
+                        <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100">Profiles &amp; reconciliation</h4>
+                        <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Keep separate ledgers for different purposes, rename or archive profiles, and use reconciliation details to review your records.</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4">
+                        <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100">Backup &amp; export</h4>
+                        <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Export transaction data and create a full JSON backup of profiles and ledger data. Restore backups carefully because restoring replaces local data.</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4">
+                        <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100">Cloud sync</h4>
+                        <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">When connected with Google, LedgerFlow can maintain its database in your Google Drive and sync supported profile settings and transactions across devices.</p>
+                    </div>
+                </div>
+
+                <div id="ledgerflow-app-version-section" class="hidden rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-300">Current version</span>
+                        <span id="ledgerflow-current-version" class="text-sm font-bold text-slate-900 dark:text-white tabular-nums">Checking…</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="text-sm font-semibold text-slate-600 dark:text-slate-300">Latest release</span>
+                        <span id="ledgerflow-latest-version" class="text-sm font-bold text-slate-900 dark:text-white tabular-nums">Not checked</span>
+                    </div>
+                    <div class="flex items-start gap-2 rounded-lg bg-slate-50 dark:bg-slate-900 px-3 py-2.5">
+                        <span id="ledgerflow-update-status-dot" class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400"></span>
+                        <p id="ledgerflow-update-status" class="text-xs leading-5 text-slate-600 dark:text-slate-300" role="status" aria-live="polite">Check for updates to see whether a newer version is available.</p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <button type="button" id="ledgerflow-check-updates-btn" onclick="checkLedgerFlowUpdate(true)" class="lf-cta flex-1 rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">Check for Updates</button>
+                        <button type="button" id="ledgerflow-update-now-btn" onclick="startLedgerFlowUpdate()" class="hidden flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition-colors">Update Now</button>
+                    </div>
+                    <div id="ledgerflow-release-notes" class="space-y-2">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Release notes will appear here after checking for updates.</p>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-100 dark:border-slate-700 pt-4">
+                    <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100">Project details</h4>
+                    <dl class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3 text-xs">
+                        <div><dt class="font-bold text-slate-500 dark:text-slate-400">Product</dt><dd class="mt-1 text-slate-700 dark:text-slate-200">LedgerFlow — Personal Ledger</dd></div>
+                        <div><dt class="font-bold text-slate-500 dark:text-slate-400">Platforms</dt><dd class="mt-1 text-slate-700 dark:text-slate-200">Web, installable PWA, Android app</dd></div>
+                        <div><dt class="font-bold text-slate-500 dark:text-slate-400">Data storage</dt><dd class="mt-1 text-slate-700 dark:text-slate-200">Local device storage with optional Google Drive / Sheets synchronization</dd></div>
+                        <div><dt class="font-bold text-slate-500 dark:text-slate-400">Android updates</dt><dd class="mt-1 text-slate-700 dark:text-slate-200">The app checks the published release configuration. Android requires user approval to install an APK update.</dd></div>
+                    </dl>
+                    <p class="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">Keep regular backups of important records. Cloud sync requires a working connection and Google authorization; an update check requires internet access. LedgerFlow does not replace professional accounting or tax advice.</p>
+                </div>
+            </section>
 
 
         </div>
@@ -4223,6 +4580,7 @@ html, body {
             if (year && year.value !== reportYear) year.value = reportYear;
             if (from && from.value !== reportFromDate) from.value = reportFromDate;
             if (to && to.value !== reportToDate) to.value = reportToDate;
+            window.refreshLedgerFlowPeriodSelects?.();
         }
 
         // Build dynamic calendar selectors with "All Years" option
@@ -4417,9 +4775,24 @@ html, body {
             let ignored = false;
             let activePanel = null;
 
-            const shouldIgnoreSwipe = (target) => Boolean(target?.closest(
-                'input, textarea, select, button, a, [role="button"], canvas, [data-no-tab-swipe], #custom-modal, #export-modal, #mobile-menu, .lf-mobile-detail-modal'
-            ));
+            const shouldIgnoreSwipe = (target) => {
+                if (target?.closest(
+                    'input, textarea, select, button, a, [role="button"], canvas, [data-no-tab-swipe], #custom-modal, #export-modal, #mobile-menu, .lf-mobile-detail-modal'
+                )) return true;
+
+                // Let horizontally scrollable report tables/cards consume the
+                // gesture instead of interpreting it as app-tab navigation.
+                let node = target instanceof Element ? target : null;
+                while (node && node !== workspace) {
+                    const style = window.getComputedStyle(node);
+                    const canScrollHorizontally =
+                        /(auto|scroll|overlay)/.test(style.overflowX) &&
+                        node.scrollWidth > node.clientWidth + 2;
+                    if (canScrollHorizontally) return true;
+                    node = node.parentElement;
+                }
+                return false;
+            };
 
             const reset = () => {
                 if (activePanel) {
@@ -4538,102 +4911,32 @@ html, body {
 
         // Show all time data - Dashboard
         function showAllTimeData() {
-            const filterMonth =
-                document.getElementById('filter-month');
-        
-            const filterYear =
-                document.getElementById('filter-year');
-        
-            const monthYearFilter =
-                document.getElementById('month-year-filter');
-        
-            const dateRangeFilter =
-                document.getElementById('date-range-filter');
-        
-            const filterModeText =
-                document.getElementById('filter-mode-text');
-        
-            const isCurrentlyAllTime =
-                filterMonth &&
-                filterMonth.value === 'all';
-        
-            // Show month/year filter and hide date range.
-            if (monthYearFilter) {
-                monthYearFilter.classList.remove('hidden');
-            }
-        
-            if (dateRangeFilter) {
-                dateRangeFilter.classList.add('hidden');
-            }
-        
-            if (filterModeText) {
-                filterModeText.innerText = 'Date Range';
-            }
-        
+            const filterMonth = document.getElementById('filter-month');
+            const filterYear = document.getElementById('filter-year');
+            const monthYearFilter = document.getElementById('month-year-filter');
+            const dateRangeFilter = document.getElementById('date-range-filter');
+            const filterModeText = document.getElementById('filter-mode-text');
+            const isCurrentlyAllTime = state.selectedMonth === 'all' && state.selectedYear === '';
+
+            monthYearFilter?.classList.remove('hidden');
+            dateRangeFilter?.classList.add('hidden');
+            if (filterModeText) filterModeText.innerText = 'Date Range';
+
             if (isCurrentlyAllTime) {
-                /*
-                 * Second click:
-                 * Show the current month and current year.
-                 */
                 const now = new Date();
-        
-                const currentMonth =
-                    String(now.getMonth());
-        
-                const currentYear =
-                    String(now.getFullYear());
-        
-                if (filterMonth) {
-                    filterMonth.value =
-                        currentMonth;
-                }
-        
-                if (filterYear) {
-                    /*
-                     * The year dropdown may not contain the current year yet.
-                     */
-                    const yearExists =
-                        Array.from(filterYear.options)
-                            .some(
-                                option =>
-                                    option.value === currentYear
-                            );
-        
-                    if (!yearExists) {
-                        const option =
-                            document.createElement('option');
-        
-                        option.value =
-                            currentYear;
-        
-                        option.textContent =
-                            currentYear;
-        
-                        filterYear.appendChild(
-                            option
-                        );
-                    }
-        
-                    filterYear.value =
-                        currentYear;
-                }
+                state.selectedMonth = String(now.getMonth());
+                state.selectedYear = String(now.getFullYear());
+                state.yearUserSelected = false;
             } else {
-                /*
-                 * First click:
-                 * Show all-time data.
-                 */
-                if (filterMonth) {
-                    filterMonth.value =
-                        'all';
-                }
-        
-                if (filterYear) {
-                    filterYear.value =
-                        '';
-                }
+                state.selectedMonth = 'all';
+                state.selectedYear = '';
+                state.yearUserSelected = true;
             }
-        
+
+            if (filterMonth) filterMonth.value = state.selectedMonth;
+            if (filterYear) filterYear.value = state.selectedYear;
             renderApp();
+            window.refreshLedgerFlowPeriodSelects?.();
         }
 
         // Show all time data - Reports
@@ -4654,6 +4957,7 @@ html, body {
                 reportYearUserSelected = true;
             }
             syncReportFilterUI();
+            window.refreshLedgerFlowPeriodSelects?.();
             renderReportsAnalytics();
         }
 
@@ -6139,6 +6443,7 @@ async function adoptCloudProfiles(
             // Keep the per-profile balances in the switcher fresh after every
             // render (add/edit/delete/import/undo/sync all funnel through here).
             renderProfileSwitcher();
+            window.refreshLedgerFlowPeriodSelects?.();
             // Recalculate description column width now that table is laid out
             if (typeof resizeTableDescCol === 'function') resizeTableDescCol();
         }
@@ -6444,7 +6749,7 @@ async function adoptCloudProfiles(
         function destroyReportCharts() { [reportPrimaryChart, reportSecondaryChart].forEach(c => { if (c) c.destroy(); }); reportPrimaryChart = null; reportSecondaryChart = null; }
         function reportChartOptions(extra = {}) {
             const colors = reportChartColors();
-            return { responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{color:colors.text,usePointStyle:true,padding:18,font:{family:'Plus Jakarta Sans',size:11}}},tooltip:{backgroundColor:'#1e293b',titleColor:'#f8fafc',bodyColor:'#cbd5e1',padding:10,cornerRadius:8}},scales:{x:{ticks:{color:colors.text,font:{size:10}},grid:{color:colors.grid}},y:{ticks:{color:colors.text,font:{size:10}},grid:{color:colors.grid}}},...extra };
+            return { responsive:true, maintainAspectRatio:false, interaction:{mode:'nearest',intersect:false}, plugins:{legend:{position:'bottom',labels:{color:colors.text,usePointStyle:true,padding:18,font:{family:'Plus Jakarta Sans',size:11}}},tooltip:{enabled:true,mode:'index',intersect:false,backgroundColor:'#1e293b',titleColor:'#f8fafc',bodyColor:'#cbd5e1',padding:10,cornerRadius:8}},scales:{x:{ticks:{color:colors.text,font:{size:10}},grid:{color:colors.grid}},y:{ticks:{color:colors.text,font:{size:10}},grid:{color:colors.grid}}},...extra };
         }
         function setReportEmpty(id, empty) { const el=document.getElementById(id); if(!el)return; el.classList.toggle('hidden',!empty); el.classList.toggle('flex',empty); }
         function renderReportKpis(data) {
@@ -6453,62 +6758,80 @@ async function adoptCloudProfiles(
             const net=income-expenses, savings=income?(net/income)*100:0, average=data.length?(income+expenses)/data.length:0;
             const values=[['Income',formatCurrency(income),'text-emerald-600 dark:text-emerald-400'],['Expenses',formatCurrency(expenses),'text-rose-600 dark:text-rose-400'],['Net Cash Flow',formatCurrency(net),net>=0?'text-emerald-600 dark:text-emerald-400':'text-rose-600 dark:text-rose-400'],['Savings Rate',`${savings.toFixed(1)}%`,savings>=0?'text-slate-800 dark:text-slate-100':'text-rose-600 dark:text-rose-400'],['Transactions',`${data.length}`,'text-slate-800 dark:text-slate-100']];
             const grid=document.getElementById('report-kpi-grid'); if(!grid)return;
-            grid.innerHTML=values.map(([l,v,c])=>`<div class="rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${l}</div><div class="mt-1 text-sm sm:text-base font-bold ${c} truncate">${v}</div>${l==='Transactions'?`<div class="text-[10px] text-slate-400 mt-1">Avg ${formatCurrency(average)}</div>`:''}</div>`).join('');
+            grid.innerHTML=values.map(([l,v,c])=>`<div class="rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${l}</div><div class="mt-1 text-sm sm:text-base font-bold ${c} ${['Income','Expenses','Net Cash Flow'].includes(l)?'report-amount':''}">${v}</div>${l==='Transactions'?`<div class="text-[10px] text-slate-400 mt-1">Avg <span class="report-amount">${formatCurrency(average)}</span></div>`:''}</div>`).join('');
         }
         function renderReportDetails(title, rows, headers) {
             const container=document.getElementById('report-detail-table'), titleEl=document.getElementById('report-detail-title'); if(titleEl)titleEl.textContent=title; if(!container)return;
             if(!rows.length){container.innerHTML='<div class="p-8 text-center text-xs text-slate-400">No report data is available for the selected period.</div>';return;}
-            container.innerHTML=`<table class="w-full text-left text-xs"><thead class="bg-slate-50 dark:bg-slate-900/70"><tr>${headers.map(h=>`<th class="px-4 py-3 font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="border-t border-slate-100 dark:border-slate-800">${r.map(c=>`<td class="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+            container.innerHTML=`<table class="w-full text-left text-xs"><thead class="bg-slate-50 dark:bg-slate-900/70"><tr>${headers.map(h=>`<th class="px-4 py-3 font-bold uppercase tracking-wider text-slate-400">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="border-t border-slate-100 dark:border-slate-800">${r.map((c,i)=>{const currencyColumn=['Amount','Total','Average','Income','Expenses','Net'].includes(String(headers[i]||''));return `<td class="px-4 py-3 text-slate-600 dark:text-slate-300 ${currencyColumn?'whitespace-nowrap':''}">${currencyColumn?`<span class="report-amount">${c}</span>`:c}</td>`}).join('')}</tr>`).join('')}</tbody></table>`;
         }
         function renderReportOverview(data) {
-            const months=new Map(); data.forEach(t=>{const k=reportMonthKey(t.date),r=months.get(k)||{income:0,expenses:0}; if(t.type==='Receive')r.income+=Number(t.amount||0);else r.expenses+=Number(t.amount||0);months.set(k,r);});
-            const rows=[...months.entries()].sort(([a],[b])=>a.localeCompare(b));
-            document.getElementById('report-primary-title').textContent='Monthly Cash Flow'; document.getElementById('report-primary-subtitle').textContent='Income, expenses and net movement.'; document.getElementById('report-secondary-title').textContent='Spending Categories'; document.getElementById('report-secondary-subtitle').textContent='Where your payments are going.';
-            if(rows.length && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'line',data:{labels:rows.map(x=>reportMonthLabel(x[0])),datasets:[{label:'Income',data:rows.map(x=>x[1].income),tension:.35,borderWidth:2},{label:'Expenses',data:rows.map(x=>x[1].expenses),tension:.35,borderWidth:2},{label:'Net',data:rows.map(x=>x[1].income-x[1].expenses),tension:.35,borderWidth:2}]},options:reportChartOptions()});
-            const categories=new Map(); data.filter(t=>t.type!=='Receive').forEach(t=>categories.set(reportCategory(t),(categories.get(reportCategory(t))||0)+Number(t.amount||0))); const top=[...categories.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);
-            if(top.length && typeof Chart !== 'undefined')reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:top.map(x=>x[0]),datasets:[{data:top.map(x=>x[1]),borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
-            renderReportDetails('Monthly Summary',rows.map(([k,r])=>[reportMonthLabel(k),formatCurrency(r.income),formatCurrency(r.expenses),formatCurrency(r.income-r.expenses)]),['Month','Income','Expenses','Net']);
+            // The default Reports overview is yearly, so every chart and table uses
+            // the same calendar-year aggregation and respects the active report filter.
+            renderReportCashFlow(data);
         }
         function renderReportIncomeExpense(data) {
             const income=data.filter(t=>t.type==='Receive').reduce((s,t)=>s+Number(t.amount||0),0), expense=data.filter(t=>t.type!=='Receive').reduce((s,t)=>s+Number(t.amount||0),0), ic=data.filter(t=>t.type==='Receive').length, ec=data.length-ic;
             document.getElementById('report-primary-title').textContent='Income vs Expenses'; document.getElementById('report-primary-subtitle').textContent='Total movement for the selected period.'; document.getElementById('report-secondary-title').textContent='Transaction Mix'; document.getElementById('report-secondary-subtitle').textContent='Count by transaction type.';
-            if((income||expense) && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:['Income','Expenses','Net'],datasets:[{label:'Amount',data:[income,expense,income-expense],borderWidth:1}]},options:reportChartOptions()});
-            if(data.length && typeof Chart !== 'undefined')reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:['Income transactions','Expense transactions'],datasets:[{data:[ic,ec],borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
+            if((income||expense) && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:['Income','Expenses','Net'],datasets:[{label:'Amount',data:[income,expense,income-expense],backgroundColor:['#10b981','#f43f5e','#f59e0b'],hoverBackgroundColor:['#34d399','#fb7185','#fbbf24'],borderWidth:1}]},options:reportChartOptions()});
+            if(data.length && typeof Chart !== 'undefined')reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:['Income transactions','Expense transactions'],datasets:[{data:[ic,ec],backgroundColor:['#10b981','#f43f5e'],hoverBackgroundColor:['#34d399','#fb7185'],borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
             renderReportDetails('Income & Expense Breakdown',[['Income',ic,formatCurrency(income),formatCurrency(ic?income/ic:0)],['Expenses',ec,formatCurrency(expense),formatCurrency(ec?expense/ec:0)]],['Type','Transactions','Total','Average']);
         }
+        function reportYearLabel(key) { return String(key); }
         function renderReportCashFlow(data) {
-            const monthKeys = new Set(data.map(t => reportMonthKey(t.date)).filter(Boolean));
-            const selectedSingleMonth = reportFilterMode === 'month' && reportMonth !== 'all' && reportYear !== '';
-            const showDaily = selectedSingleMonth || monthKeys.size === 1;
+            // Default: all 12 months of the selected/current year. All Time: aggregate by year.
+            const allTime = reportFilterMode !== 'range' && reportMonth === 'all' && reportYear === '';
+            let chartTransactions;
+            if (reportFilterMode === 'range') chartTransactions = data;
+            else if (allTime) chartTransactions = state.transactions;
+            else {
+                const year = String(reportYear || new Date().getFullYear());
+                chartTransactions = state.transactions.filter(t => reportNormalizeDate(t.date).slice(0, 4) === year);
+            }
             const buckets = new Map();
-            data.forEach(t => {
-                const normalizedDate = reportNormalizeDate(t.date);
-                const key = showDaily ? normalizedDate : normalizedDate.slice(0, 7);
-                if (!key) return;
-                const row = buckets.get(key) || { income: 0, expense: 0, count: 0 };
-                if (t.type === 'Receive') row.income += Number(t.amount || 0);
-                else row.expense += Number(t.amount || 0);
-                row.count += 1;
-                buckets.set(key, row);
-            });
+            if (allTime) {
+                chartTransactions.forEach(t => {
+                    const date = reportNormalizeDate(t.date), key = date ? date.slice(0, 4) : '';
+                    if (!key) return;
+                    const row = buckets.get(key) || { income: 0, expense: 0, count: 0 };
+                    if (t.type === 'Receive') row.income += Number(t.amount || 0); else row.expense += Number(t.amount || 0);
+                    row.count += 1; buckets.set(key, row);
+                });
+            } else {
+                const year = reportFilterMode === 'range' ? null : Number(reportYear || new Date().getFullYear());
+                if (year) for (let month = 1; month <= 12; month++) buckets.set(`${year}-${String(month).padStart(2, '0')}`, { income: 0, expense: 0, count: 0 });
+                chartTransactions.forEach(t => {
+                    const date = reportNormalizeDate(t.date), key = date ? date.slice(0, 7) : '';
+                    if (!key) return;
+                    const row = buckets.get(key) || { income: 0, expense: 0, count: 0 };
+                    if (t.type === 'Receive') row.income += Number(t.amount || 0); else row.expense += Number(t.amount || 0);
+                    row.count += 1; buckets.set(key, row);
+                });
+            }
             const rows = [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b));
-            const periodLabel = showDaily ? 'day by day' : 'month by month';
-            document.getElementById('report-primary-title').textContent = showDaily ? 'Daily Cash Flow' : 'Monthly Cash Flow';
-            document.getElementById('report-primary-subtitle').textContent = `Net cash movement ${periodLabel}.`;
-            document.getElementById('report-secondary-title').textContent = showDaily ? 'Daily Transaction Volume' : 'Monthly Transaction Volume';
-            document.getElementById('report-secondary-subtitle').textContent = showDaily ? 'Number of entries recorded each day.' : 'Number of entries recorded each month.';
-            const labels = rows.map(([key]) => showDaily ? reportDayLabel(key) : reportMonthLabel(key));
+            document.getElementById('report-primary-title').textContent = allTime ? 'Yearly Cash Flow' : 'Monthly Cash Flow';
+            document.getElementById('report-primary-subtitle').textContent = allTime ? 'Annual income, expenses and net cash movement.' : `Monthly income, expenses and net cash movement for ${reportYear || new Date().getFullYear()}.`;
+            document.getElementById('report-secondary-title').textContent = allTime ? 'Yearly Transaction Volume' : 'Monthly Transaction Volume';
+            document.getElementById('report-secondary-subtitle').textContent = allTime ? 'Number of entries recorded each calendar year.' : 'Number of entries recorded each month.';
+            const labels = rows.map(([key]) => allTime ? reportYearLabel(key) : reportMonthLabel(key));
+            // The empty-state overlay is driven by filtered KPI data, while this chart
+            // may intentionally aggregate the current year/all years independently.
+            // Keep it hidden whenever the chart has plotted rows so hover events reach Chart.js.
+            setReportEmpty('report-primary-empty', rows.length === 0);
+            setReportEmpty('report-secondary-empty', rows.length === 0);
+            document.getElementById('report-primary-chart')?.classList.toggle('hidden', rows.length === 0);
+            document.getElementById('report-secondary-chart')?.classList.toggle('hidden', rows.length === 0);
             if (rows.length && typeof Chart !== 'undefined') reportPrimaryChart = new Chart(document.getElementById('report-primary-chart'), {
-                type: 'line',
-                data: { labels, datasets: [{ label: 'Net Cash Flow', data: rows.map(([, row]) => row.income - row.expense), tension: .35, borderWidth: 3 }] },
-                options: reportChartOptions()
+                type: 'line', data: { labels, datasets: [
+                    { label: 'Income', data: rows.map(([, row]) => row.income), tension: .35, borderWidth: 2, pointRadius: 4, pointHoverRadius: 7, pointHitRadius: 14 },
+                    { label: 'Expenses', data: rows.map(([, row]) => row.expense), tension: .35, borderWidth: 2, pointRadius: 4, pointHoverRadius: 7, pointHitRadius: 14 },
+                    { label: 'Net Cash Flow', data: rows.map(([, row]) => row.income - row.expense), tension: .35, borderWidth: 3, pointRadius: 4, pointHoverRadius: 7, pointHitRadius: 14 }
+                ] }, options: reportChartOptions()
             });
             if (rows.length && typeof Chart !== 'undefined') reportSecondaryChart = new Chart(document.getElementById('report-secondary-chart'), {
-                type: 'bar',
-                data: { labels, datasets: [{ label: showDaily ? 'Transactions' : 'Transactions', data: rows.map(([, row]) => row.count), borderWidth: 1 }] },
-                options: reportChartOptions()
+                type: 'bar', data: { labels, datasets: [{ label: 'Transactions', data: rows.map(([, row]) => row.count), borderWidth: 1 }] }, options: reportChartOptions()
             });
-            renderReportDetails(showDaily ? 'Daily Cash Flow' : 'Monthly Cash Flow', rows.map(([key, row]) => [showDaily ? reportDayLabel(key) : reportMonthLabel(key), formatCurrency(row.income), formatCurrency(row.expense), formatCurrency(row.income - row.expense), String(row.count)]), [showDaily ? 'Date' : 'Month', 'Income', 'Expenses', 'Net', 'Entries']);
+            renderReportDetails(allTime ? 'Yearly Cash Flow' : 'Monthly Cash Flow', rows.map(([key, row]) => [allTime ? reportYearLabel(key) : reportMonthLabel(key), formatCurrency(row.income), formatCurrency(row.expense), formatCurrency(row.income - row.expense), String(row.count)]), [allTime ? 'Year' : 'Month', 'Income', 'Expenses', 'Net', 'Entries']);
         }
         function renderReportCategories(data) {
             const map=new Map();data.filter(t=>t.type!=='Receive').forEach(t=>{const k=reportCategory(t);map.set(k,(map.get(k)||0)+Number(t.amount||0));});const rows=[...map.entries()].sort((a,b)=>b[1]-a[1]);
@@ -6611,8 +6934,8 @@ async function adoptCloudProfiles(
             }
 
             // Cash Flow Performance Indicators: smooth count-up from zero.
-            animateReportMetric(document.getElementById('avg-income-text'), avgIncome, value => formatCurrency(value));
-            animateReportMetric(document.getElementById('avg-expense-text'), avgExpense, value => formatCurrency(value));
+            animateReportMetric(document.getElementById('avg-income-text'), avgIncome, value => formatCurrency(value).replace(/\s+/, '\u00a0'));
+            animateReportMetric(document.getElementById('avg-expense-text'), avgExpense, value => formatCurrency(value).replace(/\s+/, '\u00a0'));
             const burnRateText = document.getElementById('burn-rate-text');
             const savingsText = document.getElementById('savings-multiplier-text');
             if (burnRateText) {
@@ -7566,6 +7889,7 @@ async function adoptCloudProfiles(
         function importCSVFile(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
+            hideBackupImportWarning();
             const reader = new FileReader();
             reader.onload = () => {
                 const result = importCSVText(reader.result || '');
@@ -7657,6 +7981,27 @@ async function adoptCloudProfiles(
             body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
         }
     </style>
+
+<style id="lf-cash-flow-amount-single-line-final">
+@media (max-width: 639px) {
+  #avg-income-text,
+  #avg-expense-text {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: clip !important;
+    overflow-wrap: normal !important;
+    word-break: keep-all !important;
+    font-size: clamp(8px, 2.7vw, 10px) !important;
+    line-height: 1.35 !important;
+    letter-spacing: -0.04em !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+}
+</style>
 </head>
 <body>
     <h1>LedgerFlow Financial Report</h1>
@@ -7698,6 +8043,7 @@ async function adoptCloudProfiles(
             <div id="mobile-tx-details-content"></div>
         </div>
     </div>
+
 
 </body>
 </html>`;
@@ -7839,6 +8185,7 @@ async function adoptCloudProfiles(
 
       
         function renderProfileManager() {
+            refreshSingleProfileBackupOptions();
             const activeList =
                 document.getElementById(
                     'profile-manager-list'
@@ -8913,19 +9260,10 @@ function archiveProfile(
                          * Final fallback: provision/resolve the profile tab from its
                          * stable profile ID.
                          */
-                        if (
-                            !cloudTab &&
-                            typeof window.provisionProfileTab ===
-                            'function'
-                        ) {
-                            cloudTab =
-                                await window.provisionProfileTab(
-                                    profile.id
-                                );
-                        }
+
         
                         if (
-                            cloudTab &&
+                            (cloudTab || getMasterUrl()) &&
                             typeof window.apiRequest ===
                             'function'
                         ) {
@@ -8936,13 +9274,13 @@ function archiveProfile(
                                         'POST',
         
                                     body: {
-                                        tab:
-                                            cloudTab
+                                        tab: cloudTab,
+                                        profileId: profile.id
                                     }
                                 }
                             );
                         } else if (
-                            cloudTab &&
+                            (cloudTab || getMasterUrl()) &&
                             typeof window.ledgerFlowApiRequest ===
                             'function'
                         ) {
@@ -8953,8 +9291,8 @@ function archiveProfile(
                                         'POST',
         
                                     body: {
-                                        tab:
-                                            cloudTab
+                                        tab: cloudTab,
+                                        profileId: profile.id
                                     }
                                 }
                             );
@@ -9048,6 +9386,100 @@ function archiveProfile(
         // FULL JSON BACKUP / RESTORE
         // ==========================================================
 
+        let pendingBackupImportType = null;
+
+        const backupExportPanel = document.getElementById('backup-export-options');
+        const backupImportPanel = document.getElementById('backup-import-options');
+        // Portal the dialogs to <body> so transformed/blurred settings ancestors cannot
+        // trap fixed positioning or place later cards above the dialogs.
+        if (backupExportPanel && backupExportPanel.parentElement !== document.body) document.body.appendChild(backupExportPanel);
+        if (backupImportPanel && backupImportPanel.parentElement !== document.body) document.body.appendChild(backupImportPanel);
+
+        document.addEventListener('click', function(event) {
+            const anchor = document.getElementById('backup-action-popover-anchor');
+            const exportPanel = document.getElementById('backup-export-options');
+            const importPanel = document.getElementById('backup-import-options');
+            if ((anchor && anchor.contains(event.target)) || (exportPanel && exportPanel.contains(event.target)) || (importPanel && importPanel.contains(event.target))) return;
+            const exportToggle = document.getElementById('backup-export-toggle');
+            const importToggle = document.getElementById('backup-import-toggle');
+            exportPanel.classList.add('hidden');
+            importPanel.classList.add('hidden');
+            exportToggle.setAttribute('aria-expanded', 'false');
+            importToggle.setAttribute('aria-expanded', 'false');
+            hideBackupImportWarning();
+        });
+
+        function toggleBackupAction(action) {
+            const exportPanel = document.getElementById('backup-export-options');
+            const importPanel = document.getElementById('backup-import-options');
+            const exportToggle = document.getElementById('backup-export-toggle');
+            const importToggle = document.getElementById('backup-import-toggle');
+            const showExport = action === 'export' && exportPanel.classList.contains('hidden');
+            const showImport = action === 'import' && importPanel.classList.contains('hidden');
+            exportPanel.classList.toggle('hidden', !showExport);
+            exportPanel.classList.toggle('flex', showExport);
+            importPanel.classList.toggle('hidden', !showImport);
+            importPanel.classList.toggle('flex', showImport);
+            exportToggle.setAttribute('aria-expanded', String(showExport));
+            importToggle.setAttribute('aria-expanded', String(showImport));
+            if (!showImport) hideBackupImportWarning();
+            closeSingleProfileBackupMenu();
+            const profilePicker = document.getElementById('single-profile-backup-picker');
+            const profileAction = document.getElementById('export-single-profile-backup-btn');
+            if (profilePicker) profilePicker.classList.add('hidden');
+            if (profileAction) profileAction.setAttribute('aria-expanded', 'false');
+            if (showExport && typeof refreshSingleProfileBackupOptions === 'function') refreshSingleProfileBackupOptions();
+            if (showExport || showImport) {
+                const panel = showExport ? exportPanel : importPanel;
+                const firstButton = panel.querySelector('button:not([disabled])');
+                if (firstButton) firstButton.focus({ preventScroll: true });
+            }
+        }
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key !== 'Escape') return;
+            const exportPanel = document.getElementById('backup-export-options');
+            const importPanel = document.getElementById('backup-import-options');
+            if (exportPanel && !exportPanel.classList.contains('hidden')) toggleBackupAction(null);
+            else if (importPanel && !importPanel.classList.contains('hidden')) toggleBackupAction(null);
+        });
+
+        function showBackupImportWarning(type) {
+            const requestedType = type === 'full' ? 'full' : 'profile';
+            const existingCard = document.getElementById('backup-import-warning');
+            if (existingCard && !existingCard.classList.contains('hidden') && pendingBackupImportType === requestedType) {
+                hideBackupImportWarning();
+                return;
+            }
+            pendingBackupImportType = requestedType;
+            const card = document.getElementById('backup-import-warning');
+            const title = document.getElementById('backup-import-warning-title');
+            const description = document.getElementById('backup-import-warning-description');
+            const continueButton = document.getElementById('backup-import-continue');
+            const full = pendingBackupImportType === 'full';
+            card.classList.remove('hidden', 'border-amber-400', 'border-red-500', 'bg-amber-50', 'dark:bg-amber-950/30', 'bg-red-50', 'dark:bg-red-950/30');
+            card.classList.add(full ? 'border-red-500' : 'border-amber-400', full ? 'bg-red-50' : 'bg-amber-50', full ? 'dark:bg-red-950/30' : 'dark:bg-amber-950/30');
+            title.textContent = full ? 'Warning: Full Backup Replaces Your Ledger' : 'Single Profile Import: Adds Profile Data';
+            description.textContent = full
+                ? 'Importing a full backup will overwrite all existing local profiles and ledger data on this device with the contents of the selected backup. Export a backup of your current data first if you may need it. No data changes until you select a file and confirm the restore.'
+                : 'Importing a single-profile backup will add that profile and its transactions alongside your existing profiles. It will not overwrite or delete your current profiles or ledger data. If a profile has the same name, the imported profile is still added separately.';
+            continueButton.className = 'lf-cta backup-warning-action rounded-lg px-4 py-2 text-sm font-bold text-white ' + (full ? 'bg-red-700 hover:bg-red-800' : 'bg-amber-600 hover:bg-amber-700');
+            continueButton.textContent = full ? 'Continue to Full Backup Import' : 'Continue to Single Profile Import';
+        }
+
+        function hideBackupImportWarning() {
+            const card = document.getElementById('backup-import-warning');
+            if (card) card.classList.add('hidden');
+            pendingBackupImportType = null;
+        }
+
+        function continueBackupImport() {
+            if (!pendingBackupImportType) return;
+            const inputId = pendingBackupImportType === 'full' ? 'import-full-backup-input' : 'import-profile-backup-input';
+            const input = document.getElementById(inputId);
+            if (input) input.click();
+        }
+
         // Shared builder — captures all profiles and data for export.
         function buildBackupPayload() {
             const profiles =
@@ -9078,6 +9510,233 @@ function archiveProfile(
             };
         }
 
+
+        function updateSingleProfileBackupButton() {
+            const select = document.getElementById('single-profile-backup-select');
+            const button = document.getElementById('export-single-profile-backup-btn');
+            const profiles = getProfiles();
+            const selected = profiles.find(profile => profile.id === (select && select.value));
+            if (button) button.disabled = false;
+            const label = document.getElementById('single-profile-backup-selected-label');
+            if (label) {
+                if (!selected) label.textContent = profiles.length ? 'Select a profile' : 'No profiles available';
+                else label.textContent = `${selected.name || 'Untitled Profile'}${selected.id === state.activeProfileId ? ' · Current' : ''}${selected.archived === true ? ' · Archived' : ''}`;
+            }
+        }
+
+        function refreshSingleProfileBackupOptions() {
+            const select = document.getElementById('single-profile-backup-select');
+            const menu = document.getElementById('single-profile-backup-menu-options');
+            if (!select || !menu) return;
+            const previousValue = select.value;
+            const profiles = getProfiles();
+            const activeProfiles = profiles.filter(profile => profile.archived !== true);
+            const archivedProfiles = profiles.filter(profile => profile.archived === true);
+            menu.replaceChildren();
+
+            const addHeading = (label, count) => {
+                if (!count) return;
+                const heading = document.createElement('div');
+                heading.className = 'px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-300 bg-slate-900/70 whitespace-nowrap';
+                heading.textContent = `${label} (${count})`;
+                menu.appendChild(heading);
+            };
+            const addOption = (profile) => {
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.role = 'option';
+                option.setAttribute('aria-selected', String(profile.id === select.value));
+                option.className = 'block w-full px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-slate-700 focus:bg-slate-700 focus:outline-none';
+                if (profile.id === select.value) option.classList.add('bg-slate-700');
+                const suffix = `${profile.id === state.activeProfileId ? ' · Current' : ''}${profile.archived === true ? ' · Archived' : ''}`;
+                option.textContent = `${profile.name || 'Untitled Profile'}${suffix}`;
+                option.onclick = () => {
+                    select.value = profile.id;
+                    updateSingleProfileBackupButton();
+                    closeSingleProfileBackupMenu();
+                    refreshSingleProfileBackupOptions();
+                };
+                menu.appendChild(option);
+            };
+
+            if (!profiles.length) {
+                const empty = document.createElement('div');
+                empty.className = 'px-3 py-2 text-sm text-slate-300 whitespace-nowrap';
+                empty.textContent = 'No profiles available';
+                menu.appendChild(empty);
+            } else {
+                addHeading('Active profiles', activeProfiles.length);
+                activeProfiles.forEach(addOption);
+                addHeading('Archived profiles', archivedProfiles.length);
+                archivedProfiles.forEach(addOption);
+            }
+            if (profiles.some(profile => profile.id === previousValue)) select.value = previousValue;
+            else if (profiles.some(profile => profile.id === state.activeProfileId)) select.value = state.activeProfileId;
+            else select.value = '';
+            updateSingleProfileBackupButton();
+        }
+
+        function positionSingleProfileBackupMenu() {
+            const menu = document.getElementById('single-profile-backup-menu');
+            const trigger = document.getElementById('single-profile-backup-trigger');
+            if (!menu || !trigger || menu.classList.contains('hidden')) return;
+            const rect = trigger.getBoundingClientRect();
+            const margin = 12;
+            const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+            const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+            const width = Math.min(Math.max(rect.width, 240), viewportWidth - margin * 2);
+            const desiredHeight = Math.min(520, Math.floor(viewportHeight * 0.70));
+            const roomBelow = Math.max(0, viewportHeight - rect.bottom - margin);
+            const roomAbove = Math.max(0, rect.top - margin);
+            const openBelow = roomBelow >= Math.min(desiredHeight, 180) || roomBelow >= roomAbove;
+            const availableHeight = Math.max(100, Math.min(desiredHeight, openBelow ? roomBelow : roomAbove));
+            const top = openBelow
+                ? Math.min(viewportHeight - availableHeight - margin, rect.bottom + 5)
+                : Math.max(margin, rect.top - availableHeight - 5);
+            menu.style.left = `${Math.max(margin, Math.min(rect.left, viewportWidth - width - margin))}px`;
+            menu.style.top = `${top}px`;
+            menu.style.width = `${width}px`;
+            menu.style.maxHeight = `${availableHeight}px`;
+        }
+
+        function toggleSingleProfileBackupMenu() {
+            const menu = document.getElementById('single-profile-backup-menu');
+            const trigger = document.getElementById('single-profile-backup-trigger');
+            if (!menu || !trigger) return;
+            if (menu.classList.contains('hidden')) {
+                refreshSingleProfileBackupOptions();
+                // Portal the menu to body so modal overflow/backdrop-filter cannot clip it.
+                if (menu.parentElement !== document.body) document.body.appendChild(menu);
+                menu.classList.remove('hidden');
+                trigger.setAttribute('aria-expanded', 'true');
+                positionSingleProfileBackupMenu();
+            } else closeSingleProfileBackupMenu();
+        }
+
+        function closeSingleProfileBackupMenu() {
+            const menu = document.getElementById('single-profile-backup-menu');
+            const trigger = document.getElementById('single-profile-backup-trigger');
+            if (menu) {
+                menu.classList.add('hidden');
+                menu.style.left = '';
+                menu.style.top = '';
+                menu.style.width = '';
+                menu.style.maxHeight = '';
+            }
+            if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        }
+
+        function handleSingleProfileBackupAction() {
+            const picker = document.getElementById('single-profile-backup-picker');
+            const trigger = document.getElementById('single-profile-backup-trigger');
+            const actionButton = document.getElementById('export-single-profile-backup-btn');
+            if (!picker || !trigger || !actionButton) return;
+            const shouldShow = picker.classList.contains('hidden');
+            if (shouldShow) {
+                picker.classList.remove('hidden');
+                refreshSingleProfileBackupOptions();
+                actionButton.setAttribute('aria-expanded', 'true');
+                // Keep the profile list closed until the selector itself is clicked.
+                closeSingleProfileBackupMenu();
+            } else {
+                closeSingleProfileBackupMenu();
+                picker.classList.add('hidden');
+                actionButton.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        window.addEventListener('resize', positionSingleProfileBackupMenu, { passive: true });
+        window.addEventListener('scroll', positionSingleProfileBackupMenu, { passive: true, capture: true });
+
+        document.addEventListener('click', event => {
+            const picker = document.getElementById('single-profile-backup-picker');
+            const actionButton = document.getElementById('export-single-profile-backup-btn');
+            const menu = document.getElementById('single-profile-backup-menu');
+            if (picker && picker.contains(event.target)) return;
+            if (actionButton?.contains(event.target)) return;
+            if (menu && menu.contains(event.target)) return;
+            closeSingleProfileBackupMenu();
+            // Outside clicks dismiss the selector as well as the floating list.
+            if (picker) picker.classList.add('hidden');
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closeSingleProfileBackupMenu();
+        });
+
+        async function exportSingleProfileBackup() {
+            const select = document.getElementById('single-profile-backup-select');
+            const profileId = select && select.value;
+            const profile = getProfiles().find(item => item.id === profileId);
+            if (!profile) {
+                showModal('error', 'Select a Profile', 'Choose an active or archived profile to export.');
+                return;
+            }
+            try {
+                const backup = {
+                    app: 'LedgerFlow',
+                    version: 1,
+                    backupType: 'profile',
+                    exportedAt: new Date().toISOString(),
+                    profile: {
+                        name: profile.name || 'Profile',
+                        color: typeof profile.color === 'number' ? profile.color : 0,
+                        createdAt: profile.createdAt || Date.now(),
+                        archived: profile.archived === true,
+                        archivedAt: profile.archivedAt || null,
+                        data: loadProfileData(profile.id)
+                    }
+                };
+                const safeName = String(profile.name || 'Profile').replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '') || 'Profile';
+                const filename = `LedgerFlow_Profile_${safeName}_${new Date().toISOString().split('T')[0]}.json`;
+                const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+                await saveExportBlob(blob, filename, 'application/json');
+                showModal('success', 'Profile Backup Exported', `Saved ${filename}. This backup contains only "${profile.name || 'Profile'}".`);
+            } catch (error) {
+                console.error('Single-profile backup export failed:', error);
+                showModal('error', 'Profile Backup Failed', error?.message || 'Unable to save the profile backup.');
+            }
+        }
+
+        function addRestoredProfile(profileBackup) {
+            const source = profileBackup || {};
+            const sourceData = source.data && typeof source.data === 'object' ? source.data : {};
+            const existingProfiles = getProfiles();
+            const baseName = String(source.name || 'Restored Profile').trim().slice(0, 40) || 'Restored Profile';
+            let name = baseName;
+            let suffix = 2;
+            while (existingProfiles.some(profile => String(profile.name || '').toLowerCase() === name.toLowerCase())) {
+                const suffixText = ` (Restored ${suffix++})`;
+                name = `${baseName.slice(0, Math.max(1, 40 - suffixText.length))}${suffixText}`;
+            }
+            const profile = {
+                id: crypto.randomUUID(),
+                name,
+                color: typeof source.color === 'number' ? source.color : 0,
+                createdAt: source.createdAt || Date.now(),
+                archived: source.archived === true,
+                archivedAt: source.archived === true ? (source.archivedAt || Date.now()) : null
+            };
+            const restoredData = {
+                transactions: Array.isArray(sourceData.transactions) ? sourceData.transactions : [],
+                reconcileDate: sourceData.reconcileDate || '',
+                reconcileEnabled: normalizeBooleanSetting(sourceData.reconcileEnabled, true),
+                // A restored profile must not reuse the original profile's cloud
+                // tab/link; doing so could overwrite a different profile's data.
+                sheetId: '',
+                sheetUrl: '',
+                tabName: '',
+                autoSync: sourceData.autoSync !== false,
+                lastSyncTime: null,
+                lastSyncTimestamp: 0
+            };
+            saveProfileData(profile.id, restoredData);
+            saveProfiles([...existingProfiles, profile]);
+            refreshSingleProfileBackupOptions();
+            renderProfileManager();
+            renderProfileSwitcher();
+            showModal('success', 'Profile Restored', `"${name}" was added without replacing any existing profiles or transactions${profile.archived ? ' and restored as archived' : ''}.`);
+        }
+
         async function exportBackup() {
             try {
                 const backup = buildBackupPayload();
@@ -9091,22 +9750,49 @@ function archiveProfile(
             }
         }
 
-        function importBackup(event) {
+        function importBackup(event, expectedType = 'any') {
+            const inputId = event && event.target ? event.target.id : 'import-backup-input';
+            const reset = () => resetImportInput(inputId);
             const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
             reader.onload = () => {
                 let backup;
                 try { backup = JSON.parse(reader.result); }
-                catch (e) { showModal('error', 'Invalid Backup', 'The selected file is not valid JSON.'); resetImportInput(); return; }
+                catch (e) { showModal('error', 'Invalid Backup', 'The selected file is not valid JSON.'); reset(); return; }
 
-                if (!backup || backup.app !== 'LedgerFlow' || !Array.isArray(backup.profiles) || backup.profiles.length === 0) {
-                    showModal('error', 'Invalid Backup', 'This file does not look like a LedgerFlow backup. Expected app "LedgerFlow" with a profiles array.');
-                    resetImportInput();
+                const isSingleProfileBackup = backup && backup.app === 'LedgerFlow' && backup.backupType === 'profile' && backup.profile && typeof backup.profile === 'object' && backup.profile.data && typeof backup.profile.data === 'object';
+                const isFullBackup = backup && backup.app === 'LedgerFlow' && Array.isArray(backup.profiles) && backup.profiles.length > 0;
+                if (!isSingleProfileBackup && !isFullBackup) {
+                    showModal('error', 'Invalid Backup', 'This file is not a valid LedgerFlow full backup or single-profile backup.');
+                    reset();
+                    return;
+                }
+                if (expectedType === 'profile' && !isSingleProfileBackup) {
+                    showModal('error', 'Choose a Profile Backup', 'This import option accepts only a single-profile JSON backup. Your ledger has not been changed.');
+                    reset();
+                    return;
+                }
+                if (expectedType === 'full' && !isFullBackup) {
+                    showModal('error', 'Choose a Full Backup', 'This import option accepts only a complete LedgerFlow backup. Your ledger has not been changed.');
+                    reset();
                     return;
                 }
 
-                showModal('confirm', 'Restore Backup?', 'This will REPLACE all current profiles and data on this device with the backup. Continue?', 'Restore', () => {
+                if (isSingleProfileBackup) {
+                    showModal('confirm', 'Restore Single Profile?', `This will add "${backup.profile.name || 'Profile'}" as a new profile. It will not replace or modify your existing profiles, transactions, or ledger. Continue?`, 'Add Profile', () => {
+                        try {
+                            addRestoredProfile(backup.profile);
+                        } catch (error) {
+                            console.error('Single-profile restore failed:', error);
+                            showModal('error', 'Profile Restore Failed', error?.message || 'Unable to restore this profile.');
+                        }
+                    });
+                    reset();
+                    return;
+                }
+
+                showModal('confirm', 'Restore Full Backup?', 'This will REPLACE all current profiles and data on this device with the backup. Continue?', 'Restore', () => {
                     // Restore the shared Master URL (if the backup carried one).
                     if (typeof backup.masterUrl === 'string') setMasterUrl(backup.masterUrl);
                     // Adopt the backup's namespace code ONLY when this device
@@ -9210,13 +9896,13 @@ function archiveProfile(
                     switchTab('dashboard');
                     showModal('success', 'Backup Restored', 'All profiles and data were restored from the backup.');
                 });
-                resetImportInput();
+                reset();
             };
             reader.readAsText(file);
         }
 
-        function resetImportInput() {
-            const input = document.getElementById('import-backup-input');
+        function resetImportInput(inputId = 'import-backup-input') {
+            const input = document.getElementById(inputId);
             if (input) input.value = '';
         }
 
@@ -9897,6 +10583,16 @@ function archiveProfile(
 
         loadActiveProfileIntoState();
 
+        // Always start the Dashboard on the current calendar month and year.
+        // Do this after restoring the active profile and before renderApp reads
+        // the select controls, so a previously saved 'All Months' value cannot
+        // overwrite the intended startup period.
+        const startupPeriod = new Date();
+        state.selectedMonth = String(startupPeriod.getMonth());
+        state.selectedYear = String(startupPeriod.getFullYear());
+        state.yearUserSelected = false;
+        buildCalendarSelectors();
+
         // Immediately render the locally cached profile data.
         // Cloud synchronization will update the UI later when newer data arrives.
         renderApp();
@@ -10028,7 +10724,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.15.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.15';
+        const LEDGERFLOW_APP_VERSION = '2.3.16';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -10074,8 +10770,11 @@ function archiveProfile(
             const isNative = isNativeLedgerFlowApp();
             const downloadCard = document.getElementById('android-app-download-card');
             const authDownloadButton = document.getElementById('auth-android-download-btn');
+            const appVersionSection = document.getElementById('ledgerflow-app-version-section');
             if (downloadCard) downloadCard.classList.toggle('hidden', isNative);
             if (authDownloadButton) authDownloadButton.classList.toggle('hidden', isNative);
+            // Version and update controls are app-only; never show them on web/PWA.
+            if (appVersionSection) appVersionSection.classList.toggle('hidden', !isNative);
         }
 
         const LEDGERFLOW_UPDATE_CONFIG_URL = '/app-update.json';
@@ -10210,6 +10909,23 @@ function archiveProfile(
             );
         }
 
+        function renderLedgerFlowUpdateStatus(installedVersion, latestVersion, hasUpdate) {
+            const status = document.getElementById('ledgerflow-update-status');
+            const dot = document.getElementById('ledgerflow-update-status-dot');
+            const updateButton = document.getElementById('ledgerflow-update-now-btn');
+            if (updateButton) updateButton.classList.toggle('hidden', !hasUpdate);
+            if (status) {
+                status.textContent = hasUpdate
+                    ? `A new version (${latestVersion}) is available. You are currently using ${installedVersion}.`
+                    : latestVersion
+                        ? `You are up to date. Version ${installedVersion} is the latest available release.`
+                        : 'The latest release version could not be determined.';
+            }
+            if (dot) {
+                dot.className = `mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${hasUpdate ? 'bg-amber-500' : latestVersion ? 'bg-emerald-500' : 'bg-rose-500'}`;
+            }
+        }
+
         function renderLedgerFlowReleaseNotes(update) {
             const container = document.getElementById('ledgerflow-release-notes');
             if (!container) return;
@@ -10240,30 +10956,38 @@ function archiveProfile(
         }
 
         async function checkLedgerFlowUpdate(manual = false) {
+            // APK version checks and update actions belong exclusively to the native Android app.
+            if (!isNativeLedgerFlowApp()) return;
+            if (manual) {
+                const status = document.getElementById('ledgerflow-update-status');
+                if (status) status.textContent = 'Checking for updates…';
+            }
             let update = null;
+            // Show the installed version even if the release endpoint is temporarily unavailable.
+            const nativeVersion = isNativeLedgerFlowApp() ? await getNativeLedgerFlowVersion() : null;
+            // Android PackageManager is authoritative for the installed APK.
+            // The bundled web version is only the fallback for the website/PWA.
+            const installedVersion = String(nativeVersion || LEDGERFLOW_APP_VERSION).replace(/^v/i, '').trim();
+            const currentEl = document.getElementById('ledgerflow-current-version');
+            if (currentEl) currentEl.textContent = installedVersion;
             try {
                 const response = await fetch(`${LEDGERFLOW_UPDATE_CONFIG_URL}?t=${Date.now()}`, { cache: 'no-store', headers: { Accept: 'application/json' } });
                 if (!response.ok) throw new Error(`Update configuration lookup failed (${response.status})`);
                 update = await response.json();
                 const latestVersion = String(update?.version || '').replace(/^v/i, '');
-                const nativeVersion = isNativeLedgerFlowApp() ? await getNativeLedgerFlowVersion() : null;
-                // Android PackageManager is authoritative for the installed APK.
-                // The bundled web version is only the fallback for the website/PWA.
-                const installedVersion = String(nativeVersion || LEDGERFLOW_APP_VERSION).replace(/^v/i, '').trim();
-                const currentEl = document.getElementById('ledgerflow-current-version');
                 const latestEl = document.getElementById('ledgerflow-latest-version');
                 const badge = document.getElementById('ledgerflow-update-version-badge');
-                if (currentEl) currentEl.textContent = installedVersion;
                 if (latestEl) latestEl.textContent = latestVersion || 'Unavailable';
                 if (badge) badge.textContent = `Version ${installedVersion}`;
                 renderLedgerFlowReleaseNotes(update);
-                if (latestVersion && compareVersions(latestVersion, installedVersion) > 0) {
+                const hasUpdate = Boolean(latestVersion && compareVersions(latestVersion, installedVersion) > 0);
+                renderLedgerFlowUpdateStatus(installedVersion, latestVersion, hasUpdate);
+                if (hasUpdate) {
+                    window.__ledgerflowPendingUpdate = update;
                     if (isNativeLedgerFlowApp()) showLedgerFlowUpdateNotice(update, installedVersion);
-                    else if (manual) showModal('info', `LedgerFlow ${latestVersion} is available`, update?.message || 'Download the latest Android APK to update.');
+                    else if (manual) showModal('info', `LedgerFlow ${latestVersion} is available`, update?.message || 'A newer Android APK is available. Use Update Now to continue.');
                 } else {
                     window.__ledgerflowPendingUpdate = null;
-                    const updateButton = document.getElementById('ledgerflow-update-now-btn');
-                    if (updateButton) updateButton.classList.add('hidden');
                     await showLedgerFlowPostUpdateNotes(update, installedVersion);
                     if (manual) showModal('success', 'You are up to date', `LedgerFlow ${installedVersion} is the latest version.`);
                 }
@@ -10271,6 +10995,10 @@ function archiveProfile(
                 console.warn('LedgerFlow update check failed:', error);
                 const latestEl = document.getElementById('ledgerflow-latest-version');
                 if (latestEl) latestEl.textContent = 'Unable to check';
+                const status = document.getElementById('ledgerflow-update-status');
+                const dot = document.getElementById('ledgerflow-update-status-dot');
+                if (status) status.textContent = 'Unable to check for updates. Check your internet connection and try again.';
+                if (dot) dot.className = 'mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500';
                 if (manual) showModal('error', 'Update Check Failed', 'LedgerFlow could not check for updates. Please try again later.');
             }
         }
@@ -10279,7 +11007,9 @@ function archiveProfile(
 
         window.addEventListener('load', () => {
             configureAndroidDownloadAvailability();
-            if (isNativeLedgerFlowApp()) setTimeout(() => checkLedgerFlowUpdate(false), 1200);
+            if (isNativeLedgerFlowApp()) {
+                setTimeout(() => checkLedgerFlowUpdate(false), 1200);
+            }
         });
 
         // PWA Install Prompt
@@ -11049,6 +11779,38 @@ function archiveProfile(
             const menu = document.getElementById('mobile-profile-menu');
             if (menu && !menu.classList.contains('hidden')) positionMobileProfileMenu();
         });
+</script>
+
+
+<script id="ledgerflow-custom-period-dropdowns">
+(function installLedgerFlowCustomPeriodDropdowns(){
+ const ids=['filter-month','filter-year','report-filter-month','report-filter-year'];
+ const styleId='ledgerflow-period-dropdown-and-readable-type-fix';
+ if(!document.getElementById(styleId)) return;
+ function enhance(select){
+  if(!select||select.dataset.lfCustomized==='true')return;
+  const host=document.createElement('div');host.className='lf-custom-select-host';host.dataset.selectId=select.id;
+  if(!document.documentElement.classList.contains('dark'))host.classList.add('lf-light');
+  select.parentNode.insertBefore(host,select);host.appendChild(select);select.classList.add('lf-custom-select-native');select.dataset.lfCustomized='true';
+  const trigger=document.createElement('button');trigger.type='button';trigger.className='lf-custom-select-trigger';trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label',select.id.includes('month')?'Choose month':'Choose year');
+  const label=document.createElement('span');const chevron=document.createElement('span');chevron.className='lf-custom-select-chevron';chevron.setAttribute('aria-hidden','true');trigger.append(label,chevron);
+  const menu=document.createElement('div');menu.className='lf-custom-select-menu';menu.id=select.id+'-custom-menu';menu.setAttribute('role','listbox');trigger.setAttribute('aria-controls',menu.id);host.append(trigger,menu);
+  function close(){host.classList.remove('lf-open');trigger.setAttribute('aria-expanded','false')}
+  function refresh(){const selected=Array.from(select.options).find(o=>o.value===select.value)||select.options[0];label.textContent=selected?selected.textContent.trim():'';menu.replaceChildren();Array.from(select.options).forEach(option=>{const item=document.createElement('button');item.type='button';item.className='lf-custom-select-option';item.setAttribute('role','option');item.setAttribute('aria-selected',String(option.value===select.value));item.textContent=option.textContent.trim();item.disabled=option.disabled;item.addEventListener('click',()=>{if(select.value!==option.value){select.value=option.value;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}refresh();close();trigger.focus({preventScroll:true});});menu.appendChild(item)});}
+  trigger.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const willOpen=!host.classList.contains('lf-open');document.querySelectorAll('.lf-custom-select-host.lf-open').forEach(openHost=>{openHost.classList.remove('lf-open');openHost.querySelector('.lf-custom-select-trigger')?.setAttribute('aria-expanded','false')});if(willOpen){refresh();host.classList.add('lf-open');trigger.setAttribute('aria-expanded','true');}});
+  select._lfRefreshCustomSelect=refresh;select.addEventListener('change',refresh);select.addEventListener('input',refresh);
+  document.addEventListener('click',event=>{if(!host.contains(event.target))close()});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')close();if(host.classList.contains('lf-open')&&event.key==='ArrowDown'){event.preventDefault();menu.querySelector('[aria-selected="true"]')?.focus()}});
+  new MutationObserver(refresh).observe(select,{childList:true,subtree:true,attributes:true});
+  new MutationObserver(()=>host.classList.toggle('lf-light',!document.documentElement.classList.contains('dark'))).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+  refresh();
+ }
+ function run(){ids.forEach(id=>enhance(document.getElementById(id)));ids.forEach(id=>{const select=document.getElementById(id);if(select&&select._lfRefreshCustomSelect)select._lfRefreshCustomSelect()})}
+ window.refreshLedgerFlowPeriodSelects=()=>ids.forEach(id=>{const select=document.getElementById(id);if(select&&select._lfRefreshCustomSelect)select._lfRefreshCustomSelect()});
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
+ window.addEventListener('load',run,{once:true});
+ // Avoid observing the entire document: refresh() rebuilds menu nodes and would retrigger this observer indefinitely.
+})();
 </script>
 </body>
 </html>

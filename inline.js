@@ -3503,6 +3503,7 @@
         // ==========================================================
 
         function renderProfileManager() {
+            refreshSingleProfileBackupOptions();
             const list = document.getElementById('profile-manager-list');
             const empty = document.getElementById('profile-manager-empty');
             if (!list) return;
@@ -3809,19 +3810,10 @@
                                 '';
                         }
         
-                        if (
-                            !cloudTab &&
-                            typeof window.provisionProfileTab ===
-                            'function'
-                        ) {
-                            cloudTab =
-                                await window.provisionProfileTab(
-                                    profile.id
-                                );
-                        }
+
         
                         if (
-                            cloudTab &&
+                            (cloudTab || getMasterUrl()) &&
                             typeof window.apiRequest ===
                             'function'
                         ) {
@@ -3832,13 +3824,13 @@
                                         'POST',
         
                                     body: {
-                                        tab:
-                                            cloudTab
+                                        tab: cloudTab,
+                                        profileId: profile.id
                                     }
                                 }
                             );
                         } else if (
-                            cloudTab &&
+                            (cloudTab || getMasterUrl()) &&
                             typeof window.ledgerFlowApiRequest ===
                             'function'
                         ) {
@@ -3849,8 +3841,8 @@
                                         'POST',
         
                                     body: {
-                                        tab:
-                                            cloudTab
+                                        tab: cloudTab,
+                                        profileId: profile.id
                                     }
                                 }
                             );
@@ -3955,6 +3947,110 @@
             };
         }
 
+        
+        function updateSingleProfileBackupButton() {
+            const select = document.getElementById('single-profile-backup-select');
+            const button = document.getElementById('export-single-profile-backup-btn');
+            if (button) button.disabled = !(select && select.value && getProfiles().some(profile => profile.id === select.value));
+        }
+
+        function refreshSingleProfileBackupOptions() {
+            const select = document.getElementById('single-profile-backup-select');
+            if (!select) return;
+            const previousValue = select.value;
+            const profiles = getProfiles();
+            select.innerHTML = '';
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = profiles.length ? 'Select a profile' : 'No profiles available';
+            select.appendChild(placeholder);
+            profiles.forEach(profile => {
+                const option = document.createElement('option');
+                option.value = profile.id;
+                const status = profile.archived === true ? 'Archived' : 'Active';
+                const current = profile.id === state.activeProfileId ? ' · Current' : '';
+                option.textContent = `${profile.name || 'Untitled Profile'} — ${status}${current}`;
+                select.appendChild(option);
+            });
+            if (profiles.some(profile => profile.id === previousValue)) select.value = previousValue;
+            else if (profiles.some(profile => profile.id === state.activeProfileId)) select.value = state.activeProfileId;
+            updateSingleProfileBackupButton();
+        }
+
+        async function exportSingleProfileBackup() {
+            const select = document.getElementById('single-profile-backup-select');
+            const profileId = select && select.value;
+            const profile = getProfiles().find(item => item.id === profileId);
+            if (!profile) {
+                showModal('error', 'Select a Profile', 'Choose an active or archived profile to export.');
+                return;
+            }
+            try {
+                const backup = {
+                    app: 'LedgerFlow',
+                    version: 1,
+                    backupType: 'profile',
+                    exportedAt: new Date().toISOString(),
+                    profile: {
+                        name: profile.name || 'Profile',
+                        color: typeof profile.color === 'number' ? profile.color : 0,
+                        createdAt: profile.createdAt || Date.now(),
+                        archived: profile.archived === true,
+                        archivedAt: profile.archivedAt || null,
+                        data: loadProfileData(profile.id)
+                    }
+                };
+                const safeName = String(profile.name || 'Profile').replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '') || 'Profile';
+                const filename = `LedgerFlow_Profile_${safeName}_${new Date().toISOString().split('T')[0]}.json`;
+                const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+                await saveExportBlob(blob, filename, 'application/json');
+                showModal('success', 'Profile Backup Exported', `Saved ${filename}. This backup contains only "${profile.name || 'Profile'}".`);
+            } catch (error) {
+                console.error('Single-profile backup export failed:', error);
+                showModal('error', 'Profile Backup Failed', error?.message || 'Unable to save the profile backup.');
+            }
+        }
+
+        function addRestoredProfile(profileBackup) {
+            const source = profileBackup || {};
+            const sourceData = source.data && typeof source.data === 'object' ? source.data : {};
+            const existingProfiles = getProfiles();
+            const baseName = String(source.name || 'Restored Profile').trim().slice(0, 40) || 'Restored Profile';
+            let name = baseName;
+            let suffix = 2;
+            while (existingProfiles.some(profile => String(profile.name || '').toLowerCase() === name.toLowerCase())) {
+                const suffixText = ` (Restored ${suffix++})`;
+                name = `${baseName.slice(0, Math.max(1, 40 - suffixText.length))}${suffixText}`;
+            }
+            const profile = {
+                id: crypto.randomUUID(),
+                name,
+                color: typeof source.color === 'number' ? source.color : 0,
+                createdAt: source.createdAt || Date.now(),
+                archived: source.archived === true,
+                archivedAt: source.archived === true ? (source.archivedAt || Date.now()) : null
+            };
+            const restoredData = {
+                transactions: Array.isArray(sourceData.transactions) ? sourceData.transactions : [],
+                reconcileDate: sourceData.reconcileDate || '',
+                reconcileEnabled: normalizeBooleanSetting(sourceData.reconcileEnabled, true),
+                // A restored profile must not reuse the original profile's cloud
+                // tab/link; doing so could overwrite a different profile's data.
+                sheetId: '',
+                sheetUrl: '',
+                tabName: '',
+                autoSync: sourceData.autoSync !== false,
+                lastSyncTime: null,
+                lastSyncTimestamp: 0
+            };
+            saveProfileData(profile.id, restoredData);
+            saveProfiles([...existingProfiles, profile]);
+            refreshSingleProfileBackupOptions();
+            renderProfileManager();
+            renderProfileSwitcher();
+            showModal('success', 'Profile Restored', `"${name}" was added without replacing any existing profiles or transactions${profile.archived ? ' and restored as archived' : ''}.`);
+        }
+
         function exportBackup() {
             const backup = buildBackupPayload();
             const filename = 'LedgerFlow_Backup_' + new Date().toISOString().split('T')[0] + '.json';
@@ -3973,13 +4069,28 @@
                 try { backup = JSON.parse(reader.result); }
                 catch (e) { showModal('error', 'Invalid Backup', 'The selected file is not valid JSON.'); resetImportInput(); return; }
 
-                if (!backup || backup.app !== 'LedgerFlow' || !Array.isArray(backup.profiles) || backup.profiles.length === 0) {
-                    showModal('error', 'Invalid Backup', 'This file does not look like a LedgerFlow backup. Expected app "LedgerFlow" with a profiles array.');
+                const isSingleProfileBackup = backup && backup.app === 'LedgerFlow' && backup.backupType === 'profile' && backup.profile && typeof backup.profile === 'object' && backup.profile.data && typeof backup.profile.data === 'object';
+                const isFullBackup = backup && backup.app === 'LedgerFlow' && Array.isArray(backup.profiles) && backup.profiles.length > 0;
+                if (!isSingleProfileBackup && !isFullBackup) {
+                    showModal('error', 'Invalid Backup', 'This file is not a valid LedgerFlow full backup or single-profile backup.');
                     resetImportInput();
                     return;
                 }
 
-                showModal('confirm', 'Restore Backup?', 'This will REPLACE all current profiles and data on this device with the backup. Continue?', 'Restore', () => {
+                if (isSingleProfileBackup) {
+                    showModal('confirm', 'Restore Single Profile?', `This will add "${backup.profile.name || 'Profile'}" as a new profile. It will not replace or modify your existing profiles, transactions, or ledger. Continue?`, 'Add Profile', () => {
+                        try {
+                            addRestoredProfile(backup.profile);
+                        } catch (error) {
+                            console.error('Single-profile restore failed:', error);
+                            showModal('error', 'Profile Restore Failed', error?.message || 'Unable to restore this profile.');
+                        }
+                    });
+                    resetImportInput();
+                    return;
+                }
+
+                showModal('confirm', 'Restore Full Backup?', 'This will REPLACE all current profiles and data on this device with the backup. Continue?', 'Restore', () => {
                     // Restore the shared Master URL (if the backup carried one).
                     if (typeof backup.masterUrl === 'string') setMasterUrl(backup.masterUrl);
                     // Adopt the backup's namespace code ONLY when this device

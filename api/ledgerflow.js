@@ -1792,25 +1792,42 @@ async function renameProfile(
   };
 }
 
-async function deleteProfile(token, database, tabName) {
+async function deleteProfile(token, database, requestedTabName, profileId = '') {
+  const rows = await readValues(token, database.id, 'ProfileSettings!A1:C');
+  let tabName = String(requestedTabName || '').trim();
+
+  // Resolve by immutable profile ID first. A locally cached tab name can be stale
+  // after a rename or a previous sync, while ProfileSettings maps IDs to tabs.
+  if (profileId) {
+    const mapped = rows.slice(1).find(row =>
+      String(row[1] || '') === 'profileId' && String(row[2] || '') === String(profileId)
+    );
+    if (mapped?.[0]) tabName = String(mapped[0]).trim();
+  }
+  if (!tabName) throw new Error('The Google Sheets tab for this profile could not be identified.');
+
   const spreadsheet = await getSpreadsheet(token, database.id);
   const sheet = spreadsheet.sheets?.find(s => s.properties?.title === tabName);
-  if (!sheet) return { status: 'success' };
-  const profileSheets = (spreadsheet.sheets || []).filter(s => !SYSTEM_SHEETS.has(s.properties?.title));
-  if (profileSheets.length <= 1) throw new Error('At least one LedgerFlow profile must remain.');
+  if (sheet) {
+    const profileSheets = (spreadsheet.sheets || []).filter(s => !SYSTEM_SHEETS.has(s.properties?.title));
+    if (profileSheets.length <= 1) throw new Error('At least one LedgerFlow profile must remain.');
+    await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {
+      token,
+      method: 'POST',
+      body: { requests: [{ deleteSheet: { sheetId: sheet.properties.sheetId } }] }
+    });
+  }
 
-  await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {
-    token,
-    method: 'POST',
-    body: { requests: [{ deleteSheet: { sheetId: sheet.properties.sheetId } }] }
-  });
-
-  const rows = await readValues(token, database.id, 'ProfileSettings!A1:C');
+  // Remove every setting row belonging to this tab, including stale metadata.
   const kept = rows.length ? [rows[0]] : [['Profile', 'Key', 'Value']];
-  for (const row of rows.slice(1)) if (String(row[0] || '') !== tabName) kept.push(row);
+  for (const row of rows.slice(1)) {
+    const rowTab = String(row[0] || '').trim();
+    const isProfileIdRow = String(row[1] || '') === 'profileId' && String(row[2] || '') === String(profileId);
+    if (rowTab !== tabName && !isProfileIdRow) kept.push(row);
+  }
   await clearValues(token, database.id, 'ProfileSettings!A1:C');
   await writeValues(token, database.id, 'ProfileSettings!A1:C', kept);
-  return { status: 'success' };
+  return { status: 'success', deletedTab: tabName };
 }
 
 function createMobileAuthorizationUrl(request, returnUri) {
@@ -2111,8 +2128,9 @@ async function handle(request) {
 
   if (action === 'delete') {
     const tab = body.tab || url.searchParams.get('tab') || '';
-    if (!tab) return finish(json({ status: 'error', message: 'A profile tab is required.' }, 400), request, session);
-    return finish(json(await deleteProfile(token, database, tab)), request, session);
+    const profileId = body.profileId || url.searchParams.get('profileId') || '';
+    if (!tab && !profileId) return finish(json({ status: 'error', message: 'A profile ID or tab is required.' }, 400), request, session);
+    return finish(json(await deleteProfile(token, database, tab, profileId)), request, session);
   }
 
   if (action === 'claim') return finish(json({ status: 'success' }), request, session);
