@@ -1,5 +1,13 @@
 # LedgerFlow release process
 
+## 2.3.19
+
+- Kept confirmation and success dialogs above the backup import options so they remain visible after selecting a file.
+- Hid the inline warning while the native file picker is open, and restored it if file selection is cancelled.
+- Kept the export options dialog open when selecting a profile for a single-profile backup.
+- Fixed profile-menu scrolling so scrolling the menu no longer repositions it or scrolls the page instead.
+- Capped the profile list to the available viewport and retained independent vertical scrolling for large profile collections.
+- Added/retained success confirmations for successful full-backup exports, single-profile exports, full restores, and single-profile restores.
 ## 2.3.18
 
 - Fixed profile selector scrolling so long lists of active and archived profiles remain accessible.

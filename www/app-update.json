@@ -1,19 +1,25 @@
 {
-  "version": "2.3.18",
-  "versionCode": 41,
-  "message": "LedgerFlow 2.3.18 fixes profile selector scrolling and reveals long profile names with a left-to-right slide animation.",
+  "version": "2.3.19",
+  "versionCode": 42,
+  "message": "LedgerFlow 2.3.19 fixes backup import confirmation visibility and keeps the import flow responsive while choosing a file.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
     "newFeatures": [
-      "Long profile names slide into view from left to right when the profile option is hovered or focused."
+      "Shows a clear success confirmation after full-backup and single-profile imports complete successfully.",
+      "Reports the imported profile name and transaction count so the result is easy to verify."
     ],
     "improvements": [
-      "Profile selector menus have an explicit scrollable height, visible scrollbar styling, and touch-friendly vertical scrolling.",
-      "On mobile, the profile dropdown expands to the available screen width so long names are easier to read."
+      "Selecting a profile no longer dismisses the entire export options dialog.",
+      "The profile dropdown scrolls independently of the page and modal, including lists with dozens or hundreds of profiles.",
+      "The dropdown retains a fixed viewport-bounded height and supports mouse wheel, trackpad, touch, and scrollbar interaction."
     ],
     "bugFixes": [
-      "Fixed active and archived profiles being inaccessible in long profile lists.",
-      "Fixed long profile labels being permanently truncated without a way to read the full name."
+      "Fixed confirmation dialogs hiding the success message after an import.",
+      "Fixed the import options panel closing when the hidden file picker is opened; it closes after a successful restore instead.",
+      "Fixed single-profile import feedback and added a saved-profile verification check.",
+      "Duplicate profile names are imported as separate profiles with a distinct restored name instead of being silently skipped.",
+      "Fixed restore confirmation and success dialogs appearing behind the backup import options.",
+      "The import warning hides while the native file picker is open and returns if file selection is cancelled."
     ]
   }
 }

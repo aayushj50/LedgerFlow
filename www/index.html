@@ -3583,7 +3583,7 @@ html, body {
     </div>
 
     <!-- Custom Modal -->
-    <div id="custom-modal" onclick="if (event.target === this) closeModal()" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in cursor-pointer overflow-y-auto">
+    <div id="custom-modal" onclick="if (event.target === this) closeModal()" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in cursor-pointer overflow-y-auto" style="z-index: 2147483647">
         <div onclick="event.stopPropagation()" class="bg-white dark:bg-slate-800 rounded-2xl max-w-sm w-full max-h-[calc(100dvh-2rem)] p-6 border border-slate-100 dark:border-slate-700 transform scale-95 transition-all duration-300 cursor-default flex flex-col">
             <div id="modal-icon-container" class="mx-auto flex items-center justify-center h-12 w-12 shrink-0 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 mb-4">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
@@ -9435,11 +9435,22 @@ function archiveProfile(
         // trap fixed positioning or place later cards above the dialogs.
         if (backupExportPanel && backupExportPanel.parentElement !== document.body) document.body.appendChild(backupExportPanel);
         if (backupImportPanel && backupImportPanel.parentElement !== document.body) document.body.appendChild(backupImportPanel);
+        // Keep result/confirmation dialogs in the same top-level stacking context as
+        // the portalled backup panels, so file selection confirmations cannot hide behind them.
+        const backupResultModal = document.getElementById('custom-modal');
+        if (backupResultModal && backupResultModal.parentElement !== document.body) document.body.appendChild(backupResultModal);
 
         document.addEventListener('click', function(event) {
             const anchor = document.getElementById('backup-action-popover-anchor');
             const exportPanel = document.getElementById('backup-export-options');
             const importPanel = document.getElementById('backup-import-options');
+            const customModal = document.getElementById('custom-modal');
+            // Confirmation/success dialogs belong to the import flow; interacting with
+            // them must not dismiss the underlying import options prematurely.
+            if (customModal && customModal.contains(event.target)) return;
+            // Hidden file inputs are commonly portalled outside the import panel.
+            // Their synthetic click must not dismiss the panel before the picker opens.
+            if (event.target instanceof HTMLInputElement && event.target.type === 'file') return;
             if ((anchor && anchor.contains(event.target)) || (exportPanel && exportPanel.contains(event.target)) || (importPanel && importPanel.contains(event.target))) return;
             const exportToggle = document.getElementById('backup-export-toggle');
             const importToggle = document.getElementById('backup-import-toggle');
@@ -9449,6 +9460,19 @@ function archiveProfile(
             importToggle.setAttribute('aria-expanded', 'false');
             hideBackupImportWarning();
         });
+
+        function closeBackupActionPanels() {
+            const exportPanel = document.getElementById('backup-export-options');
+            const importPanel = document.getElementById('backup-import-options');
+            const exportToggle = document.getElementById('backup-export-toggle');
+            const importToggle = document.getElementById('backup-import-toggle');
+            if (exportPanel) { exportPanel.classList.add('hidden'); exportPanel.classList.remove('flex'); }
+            if (importPanel) { importPanel.classList.add('hidden'); importPanel.classList.remove('flex'); }
+            if (exportToggle) exportToggle.setAttribute('aria-expanded', 'false');
+            if (importToggle) importToggle.setAttribute('aria-expanded', 'false');
+            hideBackupImportWarning();
+            closeSingleProfileBackupMenu();
+        }
 
         function toggleBackupAction(action) {
             const exportPanel = document.getElementById('backup-export-options');
@@ -9518,8 +9542,31 @@ function archiveProfile(
             if (!pendingBackupImportType) return;
             const inputId = pendingBackupImportType === 'full' ? 'import-full-backup-input' : 'import-profile-backup-input';
             const input = document.getElementById(inputId);
-            if (input) input.click();
+            if (!input) {
+                showModal('error', 'File Picker Unavailable', 'LedgerFlow could not open the backup file picker. Please close this message and try again.');
+                return;
+            }
+
+            // Hide only the inline warning while the native file picker is open.
+            // Keep the import options modal and pending type alive until a file is chosen.
+            const warning = document.getElementById('backup-import-warning');
+            if (warning) warning.classList.add('hidden');
+            input.click();
         }
+
+        // If the user cancels the native picker, bring the warning card back so they
+        // can retry. Selecting a file proceeds to the restore confirmation modal.
+        ['import-profile-backup-input', 'import-full-backup-input'].forEach(inputId => {
+            const input = document.getElementById(inputId);
+            if (!input || input.dataset.cancelHandlerBound === 'true') return;
+            input.dataset.cancelHandlerBound = 'true';
+            input.addEventListener('cancel', () => {
+                if (pendingBackupImportType) {
+                    const warning = document.getElementById('backup-import-warning');
+                    if (warning) warning.classList.remove('hidden');
+                }
+            });
+        });
 
         // Shared builder — captures all profiles and data for export.
         function buildBackupPayload() {
@@ -9596,7 +9643,12 @@ function archiveProfile(
                 label.className = 'lf-profile-option-marquee';
                 label.textContent = fullLabel;
                 option.appendChild(label);
-                option.onclick = () => {
+                option.onclick = (event) => {
+                    // The floating menu is portaled to <body>. Stop bubbling so the
+                    // outside-click handler cannot dismiss the picker/modal after
+                    // refreshSingleProfileBackupOptions replaces this option node.
+                    event.preventDefault();
+                    event.stopPropagation();
                     select.value = profile.id;
                     updateSingleProfileBackupButton();
                     closeSingleProfileBackupMenu();
@@ -9636,14 +9688,14 @@ function archiveProfile(
             const viewportBottom = viewportTop + viewportHeight;
             const isPhone = viewportWidth <= 639;
             const width = Math.max(0, Math.min(isPhone ? viewportWidth - margin * 2 : Math.max(rect.width, 280), viewportWidth - margin * 2));
-            const desiredHeight = Math.max(160, Math.min(560, Math.floor(viewportHeight * 0.70)));
-            const availableHeight = Math.max(120, Math.min(desiredHeight, viewportHeight - margin * 2));
+            const desiredHeight = Math.min(560, Math.max(120, Math.floor(viewportHeight * 0.70)));
+            const availableHeight = Math.max(80, Math.min(desiredHeight, viewportHeight - margin * 2));
 
             // Read the complete list height, then cap only the visible viewport. Overflow remains scrollable.
             menu.style.height = 'auto';
             menu.style.maxHeight = `${availableHeight}px`;
             const contentHeight = Math.max(1, menu.scrollHeight);
-            const actualHeight = Math.min(availableHeight, Math.max(120, contentHeight));
+            const actualHeight = Math.min(availableHeight, Math.max(80, contentHeight));
             const roomBelow = Math.max(0, viewportBottom - rect.bottom - margin);
             const roomAbove = Math.max(0, rect.top - viewportTop - margin);
             const openBelow = roomBelow >= Math.min(actualHeight, 180) || roomBelow >= roomAbove;
@@ -9727,7 +9779,14 @@ function archiveProfile(
         }
 
         window.addEventListener('resize', positionSingleProfileBackupMenu, { passive: true });
-        window.addEventListener('scroll', positionSingleProfileBackupMenu, { passive: true, capture: true });
+        window.addEventListener('scroll', event => {
+            const menu = document.getElementById('single-profile-backup-menu');
+            // Do not reposition the floating menu in response to its own scroll.
+            // Otherwise wheel/touch scrolling makes the menu jump instead of moving
+            // through long profile lists.
+            if (menu && (event.target === menu || menu.contains(event.target))) return;
+            positionSingleProfileBackupMenu();
+        }, { passive: true, capture: true });
 
         document.addEventListener('click', event => {
             const picker = document.getElementById('single-profile-backup-picker');
@@ -9815,7 +9874,10 @@ function archiveProfile(
             refreshSingleProfileBackupOptions();
             renderProfileManager();
             renderProfileSwitcher();
-            showModal('success', 'Profile Restored', `"${name}" was added without replacing any existing profiles or transactions${profile.archived ? ' and restored as archived' : ''}.`);
+            const savedProfile = getProfiles().find(item => item.id === profile.id);
+            if (!savedProfile) throw new Error('The profile data could not be saved. Check available browser storage and try again.');
+            closeBackupActionPanels();
+            showModal('success', 'Profile Imported Successfully', `"${name}" was added with ${restoredData.transactions.length} transaction(s)${profile.archived ? ' and restored as archived' : ''}. Existing profiles and transactions were preserved.`);
         }
 
         async function exportBackup() {
@@ -9836,6 +9898,10 @@ function archiveProfile(
             const reset = () => resetImportInput(inputId);
             const file = event.target.files && event.target.files[0];
             if (!file) return;
+            // The selected file is now being processed; remove the inline warning.
+            // The restore confirmation and final result modal render above the options modal.
+            const warning = document.getElementById('backup-import-warning');
+            if (warning) warning.classList.add('hidden');
             const reader = new FileReader();
             reader.onload = () => {
                 let backup;
@@ -9975,7 +10041,8 @@ function archiveProfile(
                     renderProfileManager();
                     renderApp();
                     switchTab('dashboard');
-                    showModal('success', 'Backup Restored', 'All profiles and data were restored from the backup.');
+                    closeBackupActionPanels();
+                    showModal('success', 'Full Backup Imported Successfully', `Restored ${newProfiles.length} profile(s) and their ledger data. All previous local profiles and data were replaced.`);
                 });
                 reset();
             };
@@ -10033,7 +10100,12 @@ function archiveProfile(
             } else if (type === 'confirm') {
                 iconContainer.className = "mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 mb-4";
                 iconContainer.innerHTML = '<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.008v.008H12v-.008Z" /></svg>';
-                window.modalConfirmAction = () => { if (confirmCallback) confirmCallback(); closeModal(); };
+                // Close the confirmation first so a success/error modal opened by the
+                // callback remains visible instead of being immediately hidden.
+                window.modalConfirmAction = () => {
+                    closeModal();
+                    if (confirmCallback) confirmCallback();
+                };
                 mActions.innerHTML = `
                     <button onclick="closeModal()" class="flex-1 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-300 font-semibold py-2.5 px-4 rounded-xl transition-all text-sm">Cancel</button>
                     <button onclick="modalConfirmAction()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm">${actionText}</button>
@@ -10805,7 +10877,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.15.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.18';
+        const LEDGERFLOW_APP_VERSION = '2.3.19';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
