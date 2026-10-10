@@ -1,20 +1,19 @@
 {
-  "version": "2.3.16",
-  "versionCode": 39,
+  "version": "2.3.17",
+  "versionCode": 40,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "message": "LedgerFlow 2.3.16 improves profile backup export and restore controls, with a more reliable responsive selector.",
+  "message": "LedgerFlow 2.3.17 fixes profile selection scrolling in backup dialogs and improves responsive dropdown usability.",
   "releaseNotes": {
     "newFeatures": [
-      "Clearer export and import choices for full-ledger backups and single-profile backups.",
-      "Single-profile backups support choosing both active and archived profiles."
+      "Profile backup selection now supports scrolling through all active and archived profiles."
     ],
     "improvements": [
-      "Export and import dialogs use more consistent button sizing and distinct action colors.",
-      "The profile selector expands responsively to make the available profiles easier to browse on mobile and desktop."
+      "The profile menu uses a viewport-aware height and stays within the visible screen area on desktop and mobile.",
+      "Improved touch, trackpad, and mouse-wheel scrolling inside the profile list."
     ],
     "bugFixes": [
-      "The profile dropdown stays closed until requested and can be toggled open or closed by clicking its control.",
-      "Improved dropdown visibility and interaction so closing the selector does not block other backup actions."
+      "Fixed profile options being inaccessible when the list extends beyond the visible screen.",
+      "Kept the selector menu independently scrollable without scrolling or blocking the page behind it."
     ]
   }
 }

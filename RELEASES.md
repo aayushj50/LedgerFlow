@@ -1,5 +1,11 @@
 # LedgerFlow release process
 
+## 2.3.17
+
+- Fixed the profile selector so all active and archived profiles remain reachable in long lists.
+- Made the dropdown height viewport-aware and independently scrollable on desktop and mobile.
+- Improved touch, mouse-wheel, and trackpad scrolling inside the profile menu.
+
 ## 2.3.16
 
 - Added clearer full-ledger and single-profile backup export/import choices.

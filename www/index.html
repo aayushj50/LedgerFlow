@@ -2360,9 +2360,12 @@ html, body {
         z-index: 2147483647 !important;
         min-width: 0 !important;
         max-width: calc(100vw - 24px) !important;
-        max-height: min(60dvh, 420px) !important;
-        overflow: auto !important;
+        max-height: min(70dvh, 560px) !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
         overscroll-behavior: contain !important;
+        touch-action: pan-y !important;
         background: #1e293b !important;
         border: 1px solid #475569 !important;
         border-radius: 12px !important;
@@ -9572,21 +9575,28 @@ function archiveProfile(
             if (!menu || !trigger || menu.classList.contains('hidden')) return;
             const rect = trigger.getBoundingClientRect();
             const margin = 12;
-            const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-            const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
-            const width = Math.min(Math.max(rect.width, 240), viewportWidth - margin * 2);
-            const desiredHeight = Math.min(520, Math.floor(viewportHeight * 0.70));
-            const roomBelow = Math.max(0, viewportHeight - rect.bottom - margin);
-            const roomAbove = Math.max(0, rect.top - margin);
+            const viewport = window.visualViewport;
+            const viewportWidth = Math.floor(viewport?.width || document.documentElement.clientWidth || window.innerWidth);
+            const viewportHeight = Math.floor(viewport?.height || document.documentElement.clientHeight || window.innerHeight);
+            const viewportTop = Math.max(0, Math.floor(viewport?.offsetTop || 0));
+            const viewportBottom = viewportTop + viewportHeight;
+            const width = Math.max(0, Math.min(Math.max(rect.width, 240), viewportWidth - margin * 2));
+            const desiredHeight = Math.min(560, Math.floor(viewportHeight * 0.70));
+            const roomBelow = Math.max(0, viewportBottom - rect.bottom - margin);
+            const roomAbove = Math.max(0, rect.top - viewportTop - margin);
             const openBelow = roomBelow >= Math.min(desiredHeight, 180) || roomBelow >= roomAbove;
-            const availableHeight = Math.max(100, Math.min(desiredHeight, openBelow ? roomBelow : roomAbove));
+            // Keep the menu scrollable even when neither side has enough room for the full list.
+            const availableHeight = Math.max(120, Math.min(desiredHeight, viewportHeight - margin * 2));
             const top = openBelow
-                ? Math.min(viewportHeight - availableHeight - margin, rect.bottom + 5)
-                : Math.max(margin, rect.top - availableHeight - 5);
+                ? Math.max(viewportTop + margin, Math.min(viewportBottom - availableHeight - margin, rect.bottom + 5))
+                : Math.max(viewportTop + margin, Math.min(rect.top - availableHeight - 5, viewportBottom - availableHeight - margin));
             menu.style.left = `${Math.max(margin, Math.min(rect.left, viewportWidth - width - margin))}px`;
             menu.style.top = `${top}px`;
             menu.style.width = `${width}px`;
+            menu.style.height = 'auto';
             menu.style.maxHeight = `${availableHeight}px`;
+            menu.style.overflowY = 'auto';
+            menu.style.webkitOverflowScrolling = 'touch';
         }
 
         function toggleSingleProfileBackupMenu() {
@@ -9612,6 +9622,9 @@ function archiveProfile(
                 menu.style.top = '';
                 menu.style.width = '';
                 menu.style.maxHeight = '';
+                menu.style.height = '';
+                menu.style.overflowY = '';
+                menu.style.webkitOverflowScrolling = '';
             }
             if (trigger) trigger.setAttribute('aria-expanded', 'false');
         }
@@ -10714,7 +10727,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.15.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.16';
+        const LEDGERFLOW_APP_VERSION = '2.3.17';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
