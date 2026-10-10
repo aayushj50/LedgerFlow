@@ -2427,6 +2427,54 @@ html, body {
     }
 
 </style>
+
+<style id="lf-v2318-profile-selector-scroll-marquee">
+/* Scroll inside the floating list without resizing the export/import dialog. */
+#single-profile-backup-menu {
+  box-sizing: border-box !important;
+  position: fixed !important;
+  overflow-x: hidden !important;
+  overflow-y: scroll !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+  scrollbar-width: auto !important;
+  scrollbar-color: #94a3b8 #1e293b !important;
+  background: #1e293b !important;
+  border: 1px solid #475569 !important;
+  max-height: 70dvh !important;
+  z-index: 2147483647 !important;
+}
+#single-profile-backup-menu::-webkit-scrollbar { width: 10px !important; display: block !important; }
+#single-profile-backup-menu::-webkit-scrollbar-track { background: #1e293b !important; border-radius: 8px !important; }
+#single-profile-backup-menu::-webkit-scrollbar-thumb { background: #94a3b8 !important; border: 2px solid #1e293b !important; border-radius: 8px !important; }
+#single-profile-backup-menu-options { min-width: 0 !important; overflow: visible !important; }
+#single-profile-backup-menu-options > button {
+  box-sizing: border-box !important; display: block !important; width: 100% !important;
+  min-width: 0 !important; min-height: 44px !important; height: 44px !important;
+  padding: 0 12px !important; overflow: hidden !important; white-space: nowrap !important;
+  text-align: left !important; background: transparent !important; color: #f8fafc !important;
+}
+#single-profile-backup-menu-options > button .lf-profile-option-marquee {
+  display: block !important; width: max-content !important; max-width: none !important;
+  white-space: nowrap !important; will-change: transform; transform: translateX(0);
+}
+#single-profile-backup-menu-options > button.lf-profile-option-overflow .lf-profile-option-marquee {
+  animation: lf-profile-label-slide-in 3.8s ease-in-out .25s infinite alternate both !important;
+  animation-play-state: running !important;
+}
+#single-profile-backup-menu-options > button:hover,
+#single-profile-backup-menu-options > button:focus-visible { background: #334155 !important; }
+@keyframes lf-profile-label-slide-in {
+  from { transform: translateX(var(--lf-profile-label-shift, -40px)); }
+  to { transform: translateX(0); }
+}
+@media (max-width: 639px) {
+  #single-profile-backup-menu { max-width: calc(100vw - 24px) !important; max-height: 70dvh !important; }
+  #single-profile-backup-menu-options > button { min-height: 46px !important; height: 46px !important; }
+}
+</style>
+
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
 
@@ -9552,7 +9600,12 @@ function archiveProfile(
                 option.className = 'block w-full px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-slate-700 focus:bg-slate-700 focus:outline-none';
                 if (profile.id === select.value) option.classList.add('bg-slate-700');
                 const suffix = `${profile.id === state.activeProfileId ? ' · Current' : ''}${profile.archived === true ? ' · Archived' : ''}`;
-                option.textContent = `${profile.name || 'Untitled Profile'}${suffix}`;
+                const fullLabel = `${profile.name || 'Untitled Profile'}${suffix}`;
+                option.title = fullLabel;
+                const label = document.createElement('span');
+                label.className = 'lf-profile-option-marquee';
+                label.textContent = fullLabel;
+                option.appendChild(label);
                 option.onclick = () => {
                     select.value = profile.id;
                     updateSingleProfileBackupButton();
@@ -9583,6 +9636,7 @@ function archiveProfile(
             const menu = document.getElementById('single-profile-backup-menu');
             const trigger = document.getElementById('single-profile-backup-trigger');
             if (!menu || !trigger || menu.classList.contains('hidden')) return;
+
             const rect = trigger.getBoundingClientRect();
             const margin = 12;
             const viewport = window.visualViewport;
@@ -9590,25 +9644,49 @@ function archiveProfile(
             const viewportHeight = Math.floor(viewport?.height || document.documentElement.clientHeight || window.innerHeight);
             const viewportTop = Math.max(0, Math.floor(viewport?.offsetTop || 0));
             const viewportBottom = viewportTop + viewportHeight;
-            const width = Math.max(0, Math.min(Math.max(rect.width, 240), viewportWidth - margin * 2));
-            const desiredHeight = Math.min(560, Math.floor(viewportHeight * 0.70));
-            const roomBelow = Math.max(0, viewportBottom - rect.bottom - margin);
-            const roomAbove = Math.max(0, rect.top - viewportTop - margin);
-            const openBelow = roomBelow >= Math.min(desiredHeight, 180) || roomBelow >= roomAbove;
-            // Keep the menu scrollable even when neither side has enough room for the full list.
+            const isPhone = viewportWidth <= 639;
+            const width = Math.max(0, Math.min(isPhone ? viewportWidth - margin * 2 : Math.max(rect.width, 280), viewportWidth - margin * 2));
+            const desiredHeight = Math.max(160, Math.min(560, Math.floor(viewportHeight * 0.70)));
             const availableHeight = Math.max(120, Math.min(desiredHeight, viewportHeight - margin * 2));
-            const top = openBelow
-                ? Math.max(viewportTop + margin, Math.min(viewportBottom - availableHeight - margin, rect.bottom + 5))
-                : Math.max(viewportTop + margin, Math.min(rect.top - availableHeight - 5, viewportBottom - availableHeight - margin));
-            menu.style.left = `${Math.max(margin, Math.min(rect.left, viewportWidth - width - margin))}px`;
-            menu.style.top = `${top}px`;
-            menu.style.width = `${width}px`;
+
+            // Read the complete list height, then cap only the visible viewport. Overflow remains scrollable.
             menu.style.height = 'auto';
             menu.style.maxHeight = `${availableHeight}px`;
-            menu.style.overflowY = 'auto';
-            menu.style.webkitOverflowScrolling = 'touch';
-        }
+            const contentHeight = Math.max(1, menu.scrollHeight);
+            const actualHeight = Math.min(availableHeight, Math.max(120, contentHeight));
+            const roomBelow = Math.max(0, viewportBottom - rect.bottom - margin);
+            const roomAbove = Math.max(0, rect.top - viewportTop - margin);
+            const openBelow = roomBelow >= Math.min(actualHeight, 180) || roomBelow >= roomAbove;
+            const top = openBelow
+                ? Math.max(viewportTop + margin, Math.min(viewportBottom - actualHeight - margin, rect.bottom + 5))
+                : Math.max(viewportTop + margin, Math.min(rect.top - actualHeight - 5, viewportBottom - actualHeight - margin));
 
+            menu.style.left = `${isPhone ? margin : Math.max(margin, Math.min(rect.left, viewportWidth - width - margin))}px`;
+            menu.style.top = `${top}px`;
+            menu.style.width = `${width}px`;
+            menu.style.height = `${actualHeight}px`;
+            menu.style.maxHeight = `${availableHeight}px`;
+            menu.style.overflowY = 'scroll';
+            menu.style.overflowX = 'hidden';
+            menu.style.webkitOverflowScrolling = 'touch';
+
+            menu.querySelectorAll('#single-profile-backup-menu-options > button').forEach(option => {
+                const label = option.querySelector('.lf-profile-option-marquee');
+                if (!label) return;
+                // Measure the untransformed text width, not its currently animated visual bounds.
+                label.style.removeProperty('animation');
+                label.style.removeProperty('transform');
+                const availableTextWidth = Math.max(0, option.clientWidth - 28);
+                const textWidth = Math.ceil(label.scrollWidth || label.getBoundingClientRect().width || 0);
+                const overflow = textWidth > availableTextWidth + 2;
+                option.classList.toggle('lf-profile-option-overflow', overflow);
+                if (overflow) {
+                    option.style.setProperty('--lf-profile-label-shift', `${Math.min(0, availableTextWidth - textWidth)}px`);
+                } else {
+                    option.style.removeProperty('--lf-profile-label-shift');
+                }
+            });
+        }
         function toggleSingleProfileBackupMenu() {
             const menu = document.getElementById('single-profile-backup-menu');
             const trigger = document.getElementById('single-profile-backup-trigger');
@@ -10737,7 +10815,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.15.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.17';
+        const LEDGERFLOW_APP_VERSION = '2.3.18';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')

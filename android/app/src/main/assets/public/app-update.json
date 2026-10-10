@@ -1,19 +1,19 @@
 {
-  "version": "2.3.17",
-  "versionCode": 40,
-  "message": "LedgerFlow 2.3.17 fixes profile selection scrolling in backup dialogs and improves responsive dropdown usability.",
+  "version": "2.3.18",
+  "versionCode": 41,
+  "message": "LedgerFlow 2.3.18 fixes profile selector scrolling and reveals long profile names with a left-to-right slide animation.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
     "newFeatures": [
-      "Profile backup selection now supports scrolling through all active and archived profiles."
+      "Long profile names slide into view from left to right when the profile option is hovered or focused."
     ],
     "improvements": [
-      "The profile menu uses a viewport-aware height and stays within the visible screen area on desktop and mobile.",
-      "Improved touch, trackpad, and mouse-wheel scrolling inside the profile list."
+      "Profile selector menus have an explicit scrollable height, visible scrollbar styling, and touch-friendly vertical scrolling.",
+      "On mobile, the profile dropdown expands to the available screen width so long names are easier to read."
     ],
     "bugFixes": [
-      "Fixed profile options being inaccessible when the list extends beyond the visible screen.",
-      "Kept the selector menu independently scrollable without scrolling or blocking the page behind it."
+      "Fixed active and archived profiles being inaccessible in long profile lists.",
+      "Fixed long profile labels being permanently truncated without a way to read the full name."
     ]
   }
 }

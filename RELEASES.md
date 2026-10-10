@@ -1,5 +1,12 @@
 # LedgerFlow release process
 
+## 2.3.18
+
+- Fixed profile selector scrolling so long lists of active and archived profiles remain accessible.
+- Made the profile dropdown explicitly scrollable with a visible scrollbar and touch-friendly vertical scrolling.
+- Expanded the mobile dropdown to the available screen width.
+- Added a left-to-right slide animation on hover or keyboard focus to reveal long profile names.
+
 ## 2.3.17
 
 - Fixed the profile selector so all active and archived profiles remain reachable in long lists.
