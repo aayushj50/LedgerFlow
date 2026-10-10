@@ -9837,7 +9837,7 @@ function archiveProfile(
             }
         }
 
-        function addRestoredProfile(profileBackup) {
+        async function addRestoredProfile(profileBackup) {
             const source = profileBackup || {};
             const sourceData = source.data && typeof source.data === 'object' ? source.data : {};
             const existingProfiles = getProfiles();
@@ -9876,8 +9876,30 @@ function archiveProfile(
             renderProfileSwitcher();
             const savedProfile = getProfiles().find(item => item.id === profile.id);
             if (!savedProfile) throw new Error('The profile data could not be saved. Check available browser storage and try again.');
+            // A profile import is a real local change, so immediately provision
+            // its own cloud tab and sync its transactions/reconcile settings.
+            // The imported backup's old tab identifiers are deliberately cleared
+            // above to prevent writing into the source profile's cloud tab.
+            let cloudSyncResult = null;
+            if (getMasterUrl()) {
+                try {
+                    await ensureUserWorkspace();
+                    cloudSyncResult = await syncProfile(profile);
+                } catch (syncError) {
+                    console.warn('Imported profile cloud sync failed:', syncError);
+                    cloudSyncResult = { synced: false };
+                }
+            }
+
             closeBackupActionPanels();
-            showModal('success', 'Profile Imported Successfully', `"${name}" was added with ${restoredData.transactions.length} transaction(s)${profile.archived ? ' and restored as archived' : ''}. Existing profiles and transactions were preserved.`);
+            const importedSummary = `"${name}" was added with ${restoredData.transactions.length} transaction(s)${profile.archived ? ' and restored as archived' : ''}. Existing profiles and transactions were preserved.`;
+            if (cloudSyncResult?.synced) {
+                showModal('success', 'Profile Imported and Synced', `${importedSummary} Its profile data and transactions were synchronized with Google Sheets.`);
+            } else if (!getMasterUrl()) {
+                showModal('success', 'Profile Imported Locally', `${importedSummary} Google Sheets sync is not configured on this device. Connect the Master URL in Settings to back up this profile to Google Sheets.`);
+            } else {
+                showModal('error', 'Profile Imported — Sync Failed', `${importedSummary} It is saved on this device, but Google Sheets synchronization failed. Use “Sync Data with Google Sheets” to retry.`);
+            }
         }
 
         async function exportBackup() {
@@ -9927,9 +9949,9 @@ function archiveProfile(
                 }
 
                 if (isSingleProfileBackup) {
-                    showModal('confirm', 'Restore Single Profile?', `This will add "${backup.profile.name || 'Profile'}" as a new profile. It will not replace or modify your existing profiles, transactions, or ledger. Continue?`, 'Add Profile', () => {
+                    showModal('confirm', 'Restore Single Profile?', `This will add "${backup.profile.name || 'Profile'}" as a new profile. It will not replace or modify your existing profiles, transactions, or ledger. Continue?`, 'Add Profile', async () => {
                         try {
-                            addRestoredProfile(backup.profile);
+                            await addRestoredProfile(backup.profile);
                         } catch (error) {
                             console.error('Single-profile restore failed:', error);
                             showModal('error', 'Profile Restore Failed', error?.message || 'Unable to restore this profile.');
@@ -10877,7 +10899,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.15.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.19';
+        const LEDGERFLOW_APP_VERSION = '2.3.20';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')

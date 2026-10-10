@@ -1,7 +1,7 @@
 {
-  "version": "2.3.19",
-  "versionCode": 42,
-  "message": "LedgerFlow 2.3.19 fixes backup import confirmation visibility and keeps the import flow responsive while choosing a file.",
+  "version": "2.3.20",
+  "versionCode": 43,
+  "message": "LedgerFlow 2.3.20 fixes Google Sheets synchronization for imported single-profile backups.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
     "newFeatures": [
@@ -19,7 +19,10 @@
       "Fixed single-profile import feedback and added a saved-profile verification check.",
       "Duplicate profile names are imported as separate profiles with a distinct restored name instead of being silently skipped.",
       "Fixed restore confirmation and success dialogs appearing behind the backup import options.",
-      "The import warning hides while the native file picker is open and returns if file selection is cancelled."
+      "The import warning hides while the native file picker is open and returns if file selection is cancelled.",
+      "Fixed imported single-profile backups remaining only on the current device when Google Sheets is configured.",
+      "Imported profiles now receive a separate cloud tab and synchronize their transactions and reconciliation settings after local save.",
+      "Import confirmation distinguishes successful cloud sync, local-only import, and cloud-sync failure so it does not claim a cloud backup succeeded when it did not."
     ]
   }
 }
