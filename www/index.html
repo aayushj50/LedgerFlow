@@ -1941,7 +1941,12 @@
         .lf-profile-search-wrap input { min-width:0; width:100%; padding:5px 0; color:#f8fafc; background:transparent; border:0; outline:0; font-size:13px; }
         .lf-profile-search-wrap input::placeholder { color:#8290a5; }
         .lf-profile-search-wrap kbd { flex:0 0 auto; padding:2px 5px; color:#94a3b8; border:1px solid #334155; border-radius:5px; font-size:10px; }
-        .lf-profile-options { display:block; flex:1 1 auto; min-height:0; max-height:100%; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-gutter:stable; -webkit-overflow-scrolling:touch; }
+        .lf-profile-options { display:block; flex:1 1 0%; min-height:0; max-height:none; overflow-x:hidden !important; overflow-y:auto !important; overscroll-behavior-y:contain; touch-action:pan-y; scrollbar-gutter:stable; -webkit-overflow-scrolling:touch; position:relative; }
+        .lf-profile-menu { min-height:0; }
+        .lf-profile-menu .lf-profile-search-wrap { flex:0 0 auto; }
+        .lf-profile-options > .lf-profile-group,
+        .lf-profile-options > .lf-profile-option,
+        .lf-profile-options > .lf-profile-empty { flex-shrink:0; }
         .lf-profile-options::-webkit-scrollbar { width:9px; }
         .lf-profile-options::-webkit-scrollbar-track { background:#0b1220; }
         .lf-profile-options::-webkit-scrollbar-thumb { background:#475569; border:2px solid #0b1220; border-radius:999px; }
@@ -8039,9 +8044,16 @@ async function adoptCloudProfiles(
             if (picker && !picker.contains(event.target) && !menu?.contains(event.target)) closeExportProfilePicker();
         });
         window.addEventListener("resize", positionExportProfilePicker, { passive: true });
-        window.addEventListener("scroll", positionExportProfilePicker, { passive: true, capture: true });
+        window.addEventListener("scroll", event => {
+            const menu = document.getElementById("export-profile-menu");
+            // Scroll events from the profile list bubble through window in capture phase.
+            // Repositioning here makes the menu jump and prevents reliable touch scrolling.
+            if (menu && (event.target === menu || menu.contains(event.target))) return;
+            positionExportProfilePicker();
+        }, { passive: true, capture: true });
         window.visualViewport?.addEventListener("resize", positionExportProfilePicker, { passive: true });
-        window.visualViewport?.addEventListener("scroll", positionExportProfilePicker, { passive: true });
+        // visualViewport resize handles keyboard appearance. Do not reposition on viewport
+        // scroll: mobile browsers can emit it while users are interacting with the picker.
 
         function openExportModal() {
             const modal = document.getElementById("export-modal");
@@ -11301,7 +11313,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.15.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.22';
+        const LEDGERFLOW_APP_VERSION = '2.3.23';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')

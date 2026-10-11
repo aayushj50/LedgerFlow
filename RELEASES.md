@@ -7,6 +7,13 @@
 
 # LedgerFlow release process
 
+## 2.3.23
+
+- Fixed mobile touch scrolling in the Export Data profile selector.
+- Kept the search field stationary while active and archived profile options scroll independently.
+- Prevented scroll events inside the dropdown from moving the floating menu.
+- Improved dropdown sizing and scrolling while the on-screen keyboard is visible.
+
 ## 2.3.21
 
 - Fixed stale cloud-tab links for name-matched profiles, including the first Personal profile.

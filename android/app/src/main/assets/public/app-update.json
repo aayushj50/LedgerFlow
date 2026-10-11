@@ -1,19 +1,18 @@
 {
-  "version": "2.3.22",
-  "versionCode": 45,
-  "message": "LedgerFlow 2.3.22 makes successful syncs cloud-authoritative and verifies explicit backup overwrites to Google Sheets.",
+  "version": "2.3.23",
+  "versionCode": 46,
+  "message": "LedgerFlow 2.3.23 fixes mobile scrolling in the Export Data profile selector.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
-    "newFeatures": [
-      "Full and single-profile backup export now explicitly writes the selected local snapshot to Google Sheets and verifies it by reading it back."
-    ],
+    "newFeatures": [],
     "improvements": [
-      "After a successful sync, an existing profile adopts the latest Google Sheets transactions and reconciliation settings locally.",
-      "Backup files are still saved even if cloud overwrite fails, with a clear warning instead of a false success."
+      "The Export Data profile picker keeps its search field visible while the profile list scrolls independently.",
+      "Profile selection works with touch scrolling when the mobile keyboard is open."
     ],
     "bugFixes": [
-      "Prevents routine clean-profile synchronization from rewriting unchanged Google Sheets data.",
-      "Reports backup-to-cloud success only after the saved transactions are confirmed by a follow-up read."
+      "Prevented scroll events inside the Export Data profile list from repositioning the floating menu.",
+      "Removed viewport-scroll repositioning that could make the profile list jump instead of scrolling.",
+      "Kept the dropdown bounded to the visible screen while retaining an independently scrollable options area."
     ]
   }
 }
