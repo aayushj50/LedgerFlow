@@ -1,17 +1,17 @@
 {
-  "version": "2.3.27",
-  "versionCode": 50,
-  "message": "LedgerFlow 2.3.27 fixes the white Export Data format dropdown patch and keeps mobile backup export button labels on one line.",
+  "version": "2.3.25",
+  "versionCode": 48,
+  "message": "LedgerFlow 2.3.25 closes the Export Data profile menu after selection and stacks backup export actions on mobile.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
     "newFeatures": [],
     "improvements": [
-      "Export Full Backup and Export Single Profile Backup remain vertically stacked on mobile, with each label on one line.",
-      "Export Data defaults to PDF whenever the dialog opens."
+      "Selecting a profile closes the profile dropdown while keeping the Export Data dialog open.",
+      "Full backup and single-profile backup actions stack vertically on mobile, matching the import actions layout."
     ],
     "bugFixes": [
-      "Replaced the native Export Data format dropdown with a dark custom picker to remove the white patch.",
-      "Prevented backup export button labels from wrapping on mobile."
+      "Fixed Export Data profile picker staying open after a profile is selected.",
+      "Improved mobile readability and tap targets for backup export actions."
     ]
   }
 }
