@@ -3224,7 +3224,7 @@
 
         function startExport() {
             const selected = document.querySelector('input[name="exportType"]:checked');
-            const format = document.getElementById("export-format")?.value || "csv";
+            const format = document.getElementById("export-format")?.value || "pdf";
             const profileSelect = document.getElementById("export-profile");
             const profileId = profileSelect?.value || "";
             const profiles = typeof getProfiles === "function" ? getProfiles() : [];

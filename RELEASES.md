@@ -1,3 +1,8 @@
+## 2.3.25
+
+- Export Data profile dropdown closes after selection while the Export Data dialog stays open.
+- Full Backup and Single Profile Backup buttons stack vertically on mobile, matching the import layout.
+
 ## 2.3.22 — Cloud-authoritative sync and verified backup overwrite
 
 - Existing profiles replace local transaction and reconciliation data with Google Sheets data after a successful sync.

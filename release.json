@@ -1,18 +1,17 @@
 {
-  "version": "2.3.23",
-  "versionCode": 46,
+  "version": "2.3.25",
+  "versionCode": 48,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "message": "LedgerFlow 2.3.23 fixes mobile scrolling in the Export Data profile selector.",
+  "message": "LedgerFlow 2.3.25 closes the Export Data profile menu after selection and stacks backup export actions on mobile.",
   "releaseNotes": {
     "newFeatures": [],
     "improvements": [
-      "The Export Data profile picker keeps its search field visible while the profile list scrolls independently.",
-      "Profile selection works with touch scrolling when the mobile keyboard is open."
+      "Selecting a profile closes the profile dropdown while keeping the Export Data dialog open.",
+      "Full backup and single-profile backup actions stack vertically on mobile, matching the import actions layout."
     ],
     "bugFixes": [
-      "Prevented scroll events inside the Export Data profile list from repositioning the floating menu.",
-      "Removed viewport-scroll repositioning that could make the profile list jump instead of scrolling.",
-      "Kept the dropdown bounded to the visible screen while retaining an independently scrollable options area."
+      "Fixed Export Data profile picker staying open after a profile is selected.",
+      "Improved mobile readability and tap targets for backup export actions."
     ]
   }
 }
