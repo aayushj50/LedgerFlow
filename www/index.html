@@ -6080,6 +6080,62 @@ async function adoptCloudProfiles(
         }
     }
 
+    /*
+     * Remove stale, previously synced local profiles that no longer exist in
+     * the authoritative cloud profile list. A cached tab name such as "Test"
+     * may refer to a sheet that was deleted or renamed on another device; if
+     * left behind, syncProfile repeatedly reads that missing tab and causes
+     * the active-profile sync warning.
+     *
+     * Preserve profiles with unsynced local edits (cloudDirty), and preserve
+     * profiles without a tab link because they may be newly created locally
+     * and still need provisioning.
+     */
+    const cloudTabKeys = new Set(
+        cloudProfiles.flatMap(profile => [profile.tab, profile.name])
+            .map(value => String(value || '').trim().toLowerCase())
+            .filter(Boolean)
+    );
+    const staleProfiles = profiles.filter(profile => {
+        if (matchedLocalIds.has(profile.id) || cloudIds.has(String(profile.id))) {
+            return false;
+        }
+
+        const blob = loadProfileData(profile.id);
+        if (blob.cloudDirty === true) return false;
+
+        const cachedTab = String(blob.tabName || '').trim();
+        if (!cachedTab) return false;
+
+        return !cloudTabKeys.has(cachedTab.toLowerCase()) &&
+            !cloudTabKeys.has(String(profile.name || '').trim().toLowerCase());
+    });
+
+    if (staleProfiles.length) {
+        const staleIds = new Set(staleProfiles.map(profile => profile.id));
+        for (const profile of staleProfiles) {
+            try {
+                localStorage.removeItem(profileStorageKey(profile.id));
+            } catch (error) {
+                console.warn('Could not remove stale cached profile data:', error);
+            }
+        }
+
+        const remainingProfiles = profiles.filter(profile => !staleIds.has(profile.id));
+        profiles.splice(0, profiles.length, ...remainingProfiles);
+        profilesChanged = true;
+
+        if (staleIds.has(state.activeProfileId)) {
+            const replacement = remainingProfiles.find(profile => profile.archived !== true) || remainingProfiles[0] || null;
+            state.activeProfileId = replacement ? replacement.id : '';
+            if (replacement) {
+                localStorage.setItem('lf_active_profile', replacement.id);
+            } else {
+                localStorage.removeItem('lf_active_profile');
+            }
+        }
+    }
+
     if (profilesChanged) {
         saveProfiles(
             profiles
