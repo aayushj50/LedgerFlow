@@ -1,3 +1,10 @@
+## 2.3.22 — Cloud-authoritative sync and verified backup overwrite
+
+- Existing profiles replace local transaction and reconciliation data with Google Sheets data after a successful sync.
+- Full and single-profile backup exports explicitly overwrite the corresponding Google Sheets profile data from the local snapshot.
+- Backup exports remain available if cloud sync fails; the UI reports the cloud failure instead of claiming success.
+- Cloud overwrite is verified by reading the profile back before reporting success.
+
 # LedgerFlow release process
 
 ## 2.3.21

@@ -1,21 +1,19 @@
 {
-  "version": "2.3.21",
-  "versionCode": 44,
+  "version": "2.3.22",
+  "versionCode": 45,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "message": "LedgerFlow 2.3.21 fixes Personal profile cloud routing and applies fresh Google Sheets data after background sync.",
+  "message": "LedgerFlow 2.3.22 makes successful syncs cloud-authoritative and verifies explicit backup overwrites to Google Sheets.",
   "releaseNotes": {
     "newFeatures": [
-      "The active ledger refreshes as soon as its Google Sheets synchronization finishes, without waiting for other profiles."
+      "Full and single-profile backup export now explicitly writes the selected local snapshot to Google Sheets and verifies it by reading it back."
     ],
     "improvements": [
-      "Local profile data is rendered immediately at startup while Google Sheets synchronization runs in the background.",
-      "After a successful cloud read, the active profile is reloaded from its updated local cache and the dashboard refreshes."
+      "After a successful sync, an existing profile adopts the latest Google Sheets transactions and reconciliation settings locally.",
+      "Backup files are still saved even if cloud overwrite fails, with a clear warning instead of a false success."
     ],
     "bugFixes": [
-      "Fixed stale tab links for name-matched profiles, including the first Personal profile, by reconciling them to the canonical cloud tab.",
-      "Fixed local saves dropping cloud-dirty and profile-level metadata in the legacy save-state path.",
-      "Synchronization status now reports failed profiles instead of always claiming the cloud is fully connected.",
-      "Preserved unsynchronized local edits for merge and upload while clean profiles accept the latest Google Sheets data."
+      "Prevents routine clean-profile synchronization from rewriting unchanged Google Sheets data.",
+      "Reports backup-to-cloud success only after the saved transactions are confirmed by a follow-up read."
     ]
   }
 }

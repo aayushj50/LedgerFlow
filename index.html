@@ -10213,6 +10213,15 @@ function archiveProfile(
                 showModal('error', 'Select a Profile', 'Choose an active or archived profile to export.');
                 return;
             }
+            let cloudSyncError = null;
+            try {
+                if (typeof window.overwriteProfileFromLocal === 'function') {
+                    await window.overwriteProfileFromLocal(profile);
+                }
+            } catch (error) {
+                cloudSyncError = error;
+                console.error('Single-profile backup cloud overwrite failed:', error);
+            }
             try {
                 const backup = {
                     app: 'LedgerFlow',
@@ -10232,7 +10241,11 @@ function archiveProfile(
                 const filename = `LedgerFlow_Profile_${safeName}_${new Date().toISOString().split('T')[0]}.json`;
                 const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
                 await saveExportBlob(blob, filename, 'application/json');
-                showModal('success', 'Profile Backup Exported', `Saved ${filename}. This backup contains only "${profile.name || 'Profile'}".`);
+                if (cloudSyncError) {
+                    showModal('error', 'Profile Backup Saved — Cloud Sync Failed', `Saved ${filename}, but Google Sheets was not updated: ${cloudSyncError.message || 'Unknown sync error'}. Your downloaded backup is safe; retry after fixing the cloud connection.`);
+                } else {
+                    showModal('success', 'Profile Backup Exported and Synced', `Saved ${filename} and verified that "${profile.name || 'Profile'}" was overwritten in Google Sheets.`);
+                }
             } catch (error) {
                 console.error('Single-profile backup export failed:', error);
                 showModal('error', 'Profile Backup Failed', error?.message || 'Unable to save the profile backup.');
@@ -10305,12 +10318,28 @@ function archiveProfile(
         }
 
         async function exportBackup() {
+            // Capture the local snapshot first so the user's backup remains safe
+            // even if Google Sheets is unavailable or rejects an overwrite.
+            const backup = buildBackupPayload();
+            let cloudSyncError = null;
             try {
-                const backup = buildBackupPayload();
+                if (typeof window.overwriteProfilesFromLocal === 'function') {
+                    await window.overwriteProfilesFromLocal();
+                }
+            } catch (error) {
+                cloudSyncError = error;
+                console.error('Full backup cloud overwrite failed:', error);
+            }
+
+            try {
                 const filename = 'LedgerFlow_Backup_' + new Date().toISOString().split('T')[0] + '.json';
                 const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
                 await saveExportBlob(blob, filename, 'application/json');
-                showModal('success', 'Backup Exported', `Saved ${filename} to your Downloads folder.`);
+                if (cloudSyncError) {
+                    showModal('error', 'Backup Saved — Cloud Sync Failed', `Saved ${filename}, but Google Sheets was not fully updated: ${cloudSyncError.message || 'Unknown sync error'}. Your downloaded backup is safe; retry after fixing the cloud connection.`);
+                } else {
+                    showModal('success', 'Backup Exported and Synced', `Saved ${filename}. All ${backup.profiles.length} profile(s) were overwritten in Google Sheets and verified.`);
+                }
             } catch (error) {
                 console.error('Backup export failed:', error);
                 showModal('error', 'Backup Export Failed', error?.message || 'Unable to save the backup file.');
@@ -11301,7 +11330,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.15.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.21';
+        const LEDGERFLOW_APP_VERSION = '2.3.22';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')

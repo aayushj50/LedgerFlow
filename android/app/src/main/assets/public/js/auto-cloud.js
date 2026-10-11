@@ -550,7 +550,7 @@ async function apiRequest(
     return payload;
 }
 
-  async function provisionProfileTab(profileId) {
+  async function provisionProfileTab(profileId, { force = false } = {}) {
     const resolvedProfileId =
       profileId ||
       state.activeProfileId;
@@ -586,7 +586,7 @@ async function apiRequest(
      * A profile that already knows its tab does not need another
      * provisioning request.
      */
-    if (existingTab) {
+    if (existingTab && !force) {
       return existingTab;
     }
 
@@ -999,7 +999,7 @@ async function apiRequest(
         ''
       ).trim();
 
-    const tab =
+    let tab =
       alreadyProvisioned
         ? String(
             originalBlob.tabName
@@ -1029,14 +1029,17 @@ async function apiRequest(
         profile.id
       );
 
-    const localWasDirty =
-      blob.cloudDirty ===
-      true ||
-      !alreadyProvisioned;
+    // A successful normal sync is cloud-authoritative for profiles that already
+    // have a cloud tab. Only a brand-new/unprovisioned profile uploads its local
+    // seed data; explicit backup export has a separate local-to-cloud overwrite.
+    let localWasDirty = !alreadyProvisioned;
+
+    let recoveredMissingTab = false;
 
     try {
-      const result =
-        await apiRequest(
+      let result;
+      try {
+        result = await apiRequest(
           'read',
           {
             query: {
@@ -1046,6 +1049,33 @@ async function apiRequest(
             }
           }
         );
+      } catch (readError) {
+        const message = String(readError?.message || '');
+        const missingTab = /tab .* not found|was not found|unable to parse range|no existing tab could be matched/i.test(message);
+        if (!missingTab) throw readError;
+
+        // Repair stale local tab links without discarding local transactions.
+        // The server first checks the permanent profile ID mapping, then safely
+        // reuses an unclaimed matching tab or provisions a unique tab.
+        const repairedTab = await provisionProfileTab(profile.id, { force: true });
+        if (!repairedTab) throw readError;
+
+        tab = repairedTab;
+        recoveredMissingTab = true;
+        // A newly provisioned replacement tab is empty. Preserve the local
+        // snapshot for this one recovery write so the profile is not orphaned.
+        localWasDirty = true;
+        result = await apiRequest(
+          'read',
+          {
+            query: {
+              tab,
+              profileId: profile.id,
+              profileName: profile.name || ''
+            }
+          }
+        );
+      }
 
       const resolvedTab =
         String(
@@ -1244,7 +1274,8 @@ async function apiRequest(
         (
           mergedTransactionsChanged ||
           settingsChanged ||
-          !alreadyProvisioned
+          !alreadyProvisioned ||
+          recoveredMissingTab
         );
 
       /*
@@ -1322,6 +1353,49 @@ async function apiRequest(
           'Cloud request failed'
       };
     }
+  }
+
+  async function overwriteProfileFromLocal(profile) {
+    if (!profile?.id) throw new Error('Choose a valid profile to back up to Google Sheets.');
+
+    let tab = await provisionProfileTab(profile.id, { force: true });
+    if (!tab) throw new Error(`Could not prepare the Google Sheets tab for ${profile.name || 'this profile'}.`);
+
+    const blob = loadProfileData(profile.id);
+    const expectedTransactions = sanitizeTransactions(blob.transactions || []);
+    const payload = syncWriteBody({ tab }, profile, blob);
+
+    // Explicit backup is the intentional local -> cloud overwrite operation.
+    await apiRequest('write', { method: 'POST', body: payload });
+
+    // Verify the write by reading the profile back; don't report success merely
+    // because a request was sent.
+    const verification = await apiRequest('read', {
+      query: { tab, profileId: profile.id, profileName: profile.name || '' }
+    });
+    const actualTransactions = sanitizeTransactions(verification.data?.transactions || []);
+    if (transactionSignature(actualTransactions) !== transactionSignature(expectedTransactions)) {
+      throw new Error(`Google Sheets did not confirm the backup for ${profile.name || 'this profile'}. Your downloaded backup remains available.`);
+    }
+
+    blob.tabName = String(verification.tabName || verification.data?.tabName || tab);
+    blob.sheetId = verification.sheetId || blob.sheetId || localStorage.getItem('lf_database_id') || '';
+    blob.sheetUrl = verification.url || blob.sheetUrl || '';
+    blob.cloudDirty = false;
+    blob.lastSyncTimestamp = Date.now();
+    blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
+    saveProfileData(profile.id, blob);
+    return { id: profile.id, name: profile.name, synced: true, count: actualTransactions.length };
+  }
+
+  async function overwriteProfilesFromLocal() {
+    const profiles = getProfiles();
+    if (!profiles.length) throw new Error('There are no profiles to back up to Google Sheets.');
+    const results = [];
+    for (const profile of profiles) {
+      results.push(await overwriteProfileFromLocal(profile));
+    }
+    return results;
   }
 
   async function syncRemainingProfiles(
@@ -2234,6 +2308,8 @@ async function startupSync() {
     discoverCloudProfiles,
     discoverAndAdopt,
     syncProfile,
+    overwriteProfileFromLocal,
+    overwriteProfilesFromLocal,
     syncRemainingProfiles,
     syncAllProfilesWithDiscovery,
     syncProfilesWithLimit,
