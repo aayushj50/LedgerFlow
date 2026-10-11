@@ -1040,10 +1040,19 @@ async function apiRequest(
           'read',
           {
             query: {
-              tab
+              tab,
+              profileId: profile.id,
+              profileName: profile.name || ''
             }
           }
         );
+
+      const resolvedTab =
+        String(
+          result.tabName ||
+          result.data?.tabName ||
+          tab
+        ).trim() || tab;
 
       const cloudTransactions =
         (
@@ -1122,7 +1131,7 @@ async function apiRequest(
       }
 
       blob.tabName =
-        tab;
+        resolvedTab;
 
       blob.sheetId =
         result.sheetId ||
@@ -1205,7 +1214,7 @@ async function apiRequest(
       const localPayload =
         syncWriteBody(
           {
-            tab
+            tab: resolvedTab
           },
           profile,
           blob

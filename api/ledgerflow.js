@@ -1117,15 +1117,87 @@ function normalizeTransactionRow(row) {
   };
 }
 
+async function resolveReadableProfileTab(
+  token,
+  database,
+  requestedTab,
+  profileId = '',
+  profileName = ''
+) {
+  const requested = normalizeTabName(requestedTab);
+  const spreadsheet = await getSpreadsheet(token, database.id);
+  const sheets = Array.isArray(spreadsheet.sheets) ? spreadsheet.sheets : [];
+  const sheetNames = new Set(
+    sheets
+      .map(sheet => String(sheet.properties?.title || ''))
+      .filter(Boolean)
+  );
+
+  if (sheetNames.has(requested)) {
+    const sheet = sheets.find(item => item.properties?.title === requested);
+    return {
+      tabName: requested,
+      gid: sheet?.properties?.sheetId ?? null
+    };
+  }
+
+  /*
+   * A local cache can retain a tab name that was renamed or deleted on
+   * another device. Resolve the profile ID against the canonical cloud
+   * mapping before attempting a values API read; otherwise Sheets returns
+   * HTTP 400 ("Unable to parse range") for the missing tab.
+   */
+  const mappings = await getProfileIdMappings(token, database);
+  const candidates = [];
+
+  const mappedTab = profileId
+    ? mappings.byProfileId.get(String(profileId))
+    : '';
+  if (mappedTab) candidates.push(mappedTab);
+
+  if (profileName) {
+    for (const row of mappings.rows.slice(1)) {
+      const rowTab = String(row[0] || '');
+      const key = String(row[1] || '');
+      const value = String(row[2] ?? '');
+      if (key === 'profileName' && value.trim() === String(profileName).trim()) {
+        candidates.push(rowTab);
+      }
+    }
+  }
+
+  for (const candidate of candidates) {
+    if (!sheetNames.has(candidate)) continue;
+    const sheet = sheets.find(item => item.properties?.title === candidate);
+    return {
+      tabName: candidate,
+      gid: sheet?.properties?.sheetId ?? null
+    };
+  }
+
+  throw new Error(
+    `Google Sheets tab "${requested}" was not found. ` +
+    `No existing tab could be matched to profile "${String(profileName || profileId || 'unknown')}". ` +
+    'No cloud data was changed. Refresh the profile list and retry synchronization.'
+  );
+}
+
 async function readProfile(
   token,
   database,
-  tabName
+  tabName,
+  profileId = '',
+  profileName = ''
 ) {
-  const safeTab =
-    normalizeTabName(
-      tabName
+  const resolvedTab =
+    await resolveReadableProfileTab(
+      token,
+      database,
+      tabName,
+      profileId,
+      profileName
     );
+  const safeTab = resolvedTab.tabName;
 
   const [
     transactionRows,
@@ -1207,7 +1279,9 @@ async function readProfile(
 
   return {
     transactions,
-    settings
+    settings,
+    tabName: safeTab,
+    gid: resolvedTab.gid
   };
 }
 
@@ -2016,11 +2090,20 @@ async function handle(request) {
 
   if (action === 'read') {
     const tab = body.tab || url.searchParams.get('tab') || 'Personal';
+    const profileId = body.profileId || url.searchParams.get('profileId') || '';
+    const profileName = body.profileName || url.searchParams.get('profileName') || '';
     const readDatabase = requestedDatabaseId
       ? { id: requestedDatabaseId, name: database.name || requestedDatabaseName, url: database.url || `https://docs.google.com/spreadsheets/d/${requestedDatabaseId}/edit` }
       : database;
-    const data = await readProfile(token, readDatabase, tab);
-    return finish(json({ status: 'success', data, sheetId: readDatabase.id, url: `${readDatabase.url}#gid=${encodeURIComponent(tab)}`, name: readDatabase.name }), request, session);
+    const data = await readProfile(token, readDatabase, tab, profileId, profileName);
+    return finish(json({
+      status: 'success',
+      data,
+      tabName: data.tabName,
+      sheetId: readDatabase.id,
+      url: `${readDatabase.url}#gid=${encodeURIComponent(data.gid ?? tab)}`,
+      name: readDatabase.name
+    }), request, session);
   }
 
   if (action === 'write') {
