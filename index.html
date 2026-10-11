@@ -1934,13 +1934,14 @@
         .lf-profile-trigger-meta { color:#94a3b8; font-size:11px; line-height:1.25; }
         .lf-profile-chevron { flex:0 0 18px; width:18px; height:18px; color:#cbd5e1; transition:transform .18s ease; }
         .lf-profile-trigger[aria-expanded="true"] .lf-profile-chevron { transform:rotate(180deg); }
-        .lf-profile-menu { position:fixed; z-index:2147483647; top:0; left:0; right:auto; max-height:min(70dvh, 520px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; border:1px solid rgba(100,116,139,.55); border-radius:14px; background:#0f172a; box-shadow:0 20px 48px rgba(0,0,0,.48), inset 0 1px rgba(255,255,255,.04); }
+        .lf-profile-menu { position:fixed; z-index:2147483647; top:0; left:0; right:auto; max-height:min(70dvh, 520px); display:none; flex-direction:column; overflow:hidden; overscroll-behavior:contain; border:1px solid rgba(100,116,139,.55); border-radius:14px; background:#0f172a; box-shadow:0 20px 48px rgba(0,0,0,.48), inset 0 1px rgba(255,255,255,.04); }
+        .lf-profile-menu:not(.hidden) { display:flex; }
         .lf-profile-search-wrap { display:flex; align-items:center; gap:9px; padding:10px 11px; border-bottom:1px solid rgba(148,163,184,.17); background:#111c30; }
         .lf-profile-search-wrap svg { width:17px; height:17px; flex:0 0 17px; color:#94a3b8; }
         .lf-profile-search-wrap input { min-width:0; width:100%; padding:5px 0; color:#f8fafc; background:transparent; border:0; outline:0; font-size:13px; }
         .lf-profile-search-wrap input::placeholder { color:#8290a5; }
         .lf-profile-search-wrap kbd { flex:0 0 auto; padding:2px 5px; color:#94a3b8; border:1px solid #334155; border-radius:5px; font-size:10px; }
-        .lf-profile-options { max-height:none; overflow:visible; overscroll-behavior:contain; scrollbar-gutter:stable; -webkit-overflow-scrolling:touch; }
+        .lf-profile-options { display:block; flex:1 1 auto; min-height:0; max-height:100%; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-gutter:stable; -webkit-overflow-scrolling:touch; }
         .lf-profile-options::-webkit-scrollbar { width:9px; }
         .lf-profile-options::-webkit-scrollbar-track { background:#0b1220; }
         .lf-profile-options::-webkit-scrollbar-thumb { background:#475569; border:2px solid #0b1220; border-radius:999px; }
@@ -7914,14 +7915,15 @@ async function adoptCloudProfiles(
             menu.style.right = "auto";
             menu.style.height = "auto";
             menu.style.maxHeight = `${Math.max(120, Math.min(520, viewportHeight - margin * 2))}px`;
-            menu.style.overflowY = "auto";
-            menu.style.overflowX = "hidden";
+            menu.style.overflow = "hidden";
             const desiredHeight = Math.min(menu.scrollHeight, Math.max(120, Math.min(520, viewportHeight - margin * 2)));
             const roomBelow = Math.max(0, viewportBottom - rect.bottom - margin - 6);
             const roomAbove = Math.max(0, rect.top - viewportTop - margin - 6);
             const openBelow = roomBelow >= Math.min(desiredHeight, 180) || roomBelow >= roomAbove;
             const availableHeight = Math.max(100, Math.min(desiredHeight, openBelow ? roomBelow : roomAbove));
-            menu.style.maxHeight = `${availableHeight}px`;
+            /* Give the menu a real bounded height so its profile list—not the page or modal—scrolls on touch devices. */
+            menu.style.height = `${Math.min(desiredHeight, availableHeight)}px`;
+            menu.style.maxHeight = `${Math.min(desiredHeight, availableHeight)}px`;
             menu.style.top = `${openBelow ? Math.max(viewportTop + margin, rect.bottom + 6) : Math.max(viewportTop + margin, rect.top - availableHeight - 6)}px`;
         }
 
