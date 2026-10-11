@@ -1207,7 +1207,7 @@ async function readProfile(
       token,
       database.id,
       [
-        `${quoteSheet(safeTab)}!A1:F`,
+        `${quoteSheet(safeTab)}!A:F`,
         'ProfileSettings!A1:C'
       ]
     );
@@ -1585,7 +1585,7 @@ async function writeProfile(
   await clearValues(
     token,
     database.id,
-    `${quoteSheet(resolvedTab)}!A1:F`
+    `${quoteSheet(resolvedTab)}!A:F`
   );
 
   await writeValues(
