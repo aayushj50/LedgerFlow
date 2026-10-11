@@ -1,5 +1,13 @@
 # LedgerFlow release process
 
+## 2.3.21
+
+- Fixed stale cloud-tab links for name-matched profiles, including the first Personal profile.
+- Local cached data renders immediately while Google Sheets synchronization runs in the background.
+- The active profile refreshes as soon as its cloud sync finishes, instead of waiting for every other profile.
+- Preserved unsynchronized local changes for merge/upload and applied cloud data to clean profiles.
+- Improved synchronization status so failed profile reads are not reported as a complete success.
+
 ## 2.3.19
 
 - Kept confirmation and success dialogs above the backup import options so they remain visible after selecting a file.

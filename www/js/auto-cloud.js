@@ -1773,58 +1773,56 @@ async function startupSync() {
          * is slower but prevents the application from appearing stuck while
          * concurrent requests wait on each other.
          */
+        const profileSyncResults = [];
+
         for (
           let index = 0;
           index < profiles.length;
           index += 1
         ) {
-          const profile =
-            profiles[index];
+          const profile = profiles[index];
 
           updateStatus(
             'syncing',
             `Synchronizing ${index + 1} of ${profiles.length} profiles…`
           );
 
+          let syncResult = null;
           try {
-            await Promise.race(
-              [
-                syncProfile(
-                  profile
-                ),
-
-                new Promise(
-                  (_, reject) =>
-                    setTimeout(
-                      () => {
-                        reject(
-                          new Error(
-                            `Synchronization timed out for ${profile.name}.`
-                          )
-                        );
-                      },
-                      90000
-                    )
-                )
-              ]
-            );
+            syncResult = await Promise.race([
+              syncProfile(profile),
+              new Promise((_, reject) =>
+                setTimeout(() => reject(new Error(`Synchronization timed out for ${profile.name}.`)), 90000)
+              )
+            ]);
           } catch (error) {
-            console.warn(
-              `Profile synchronization failed for ${profile.name}:`,
-              error
-            );
+            console.warn(`Profile synchronization failed for ${profile.name}:`, error);
+            syncResult = {
+              id: profile.id,
+              name: profile.name,
+              synced: false,
+              reason: error?.message || 'Synchronization failed'
+            };
           }
 
-          /*
-           * Allow the browser to update the interface between profiles.
-           */
-          await new Promise(
-            resolve =>
-              setTimeout(
-                resolve,
-                0
-              )
-          );
+          profileSyncResults.push(syncResult || {
+            id: profile.id,
+            name: profile.name,
+            synced: false,
+            reason: 'No synchronization result was returned'
+          });
+
+          // Update the active ledger immediately when its own cloud read finishes.
+          // Do not make it wait for unrelated archived or secondary profiles.
+          if (profile.id === state.activeProfileId && syncResult?.synced) {
+            loadActiveProfileIntoState();
+            if (typeof buildCalendarSelectors === 'function') buildCalendarSelectors();
+            renderProfileSwitcher();
+            renderProfileManager();
+            renderApp();
+          }
+
+          await new Promise(resolve => setTimeout(resolve, 0));
         }
 
         const updatedProfiles =
@@ -1897,10 +1895,18 @@ async function startupSync() {
 
         saveState();
 
-        updateStatus(
-          'connected',
-          'Cloud Connected'
-        );
+        const failedProfileSyncs = profileSyncResults.filter(result => !result?.synced);
+        if (failedProfileSyncs.length) {
+          const activeFailed = failedProfileSyncs.some(result => result.id === state.activeProfileId);
+          updateStatus(
+            activeFailed ? 'offline' : 'connected',
+            activeFailed
+              ? 'Active profile sync failed — using cached data'
+              : `${profiles.length - failedProfileSyncs.length} profiles synced • ${failedProfileSyncs.length} need retry`
+          );
+        } else {
+          updateStatus('connected', 'Cloud Connected');
+        }
 
         updateDatabaseStatus({
           ...(bootstrap || {}),

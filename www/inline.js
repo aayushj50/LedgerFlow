@@ -297,7 +297,9 @@
                 true
             );
         
+            const existingProfileData = loadProfileData(state.activeProfileId);
             saveProfileData(state.activeProfileId, {
+                ...existingProfileData,
                 transactions: state.transactions,
                 reconcileDate: state.lastCheckedDate,
                 reconcileEnabled: state.reconcileEnabled,
@@ -1720,45 +1722,89 @@
                             );
                     }
 
-                    const blob =
-                        blobs.get(
-                            existing.id
-                        );
 
-                    if (
-                        !blob.tabName
-                    ) {
-                        blob.tabName =
-                            cp.tab ||
-                            cp.name;
+                                        const blob = blobs.get(existing.id);
 
-                        blob.sheetUrl =
-                            cp.url ||
-                            blob.sheetUrl ||
-                            '';
 
-                        saveProfileData(
-                            existing.id,
-                            blob
-                        );
+                                        const cloudTab = String(cp.tab || cp.name || '').trim();
 
-                        localTabs.add(
-                            (
-                                cp.tab ||
-                                cp.name
-                            ).toLowerCase()
-                        );
 
-                        localByTab.set(
-                            (
-                                cp.tab ||
-                                cp.name
-                            ).toLowerCase(),
-                            existing
-                        );
+                                        const previousTab = String(blob.tabName || '').trim();
 
-                        linked++;
-                    }
+
+                                        const cloudTabKey = cloudTab.toLowerCase();
+
+
+                                        const previousTabKey = previousTab.toLowerCase();
+
+
+                    
+
+
+                                        if (cloudTab && previousTabKey !== cloudTabKey) {
+
+
+                                            if (previousTabKey) {
+
+
+                                                localTabs.delete(previousTabKey);
+
+
+                                                localByTab.delete(previousTabKey);
+
+
+                                            }
+
+
+                    
+
+
+                                            blob.tabName = cloudTab;
+
+
+                                            blob.sheetUrl = cp.url || blob.sheetUrl || '';
+
+
+                                            saveProfileData(existing.id, blob);
+
+
+                                            localTabs.add(cloudTabKey);
+
+
+                                            localByTab.set(cloudTabKey, existing);
+
+
+                                            linked++;
+
+
+                    
+
+
+                                            // Keep the active profile's in-memory sync target aligned
+
+
+                                            // with the canonical Google Sheets tab before it is read.
+
+
+                                            if (existing.id === state.activeProfileId) {
+
+
+                                                state.tabName = cloudTab;
+
+
+                                                state.sheetUrl = cp.url || blob.sheetUrl || '';
+
+
+                                                state.sheetId = '';
+
+
+                                            }
+
+
+                                        }
+
+
+                    
 
                     /*
                      * Save archive-state changes even when the tab was already
@@ -3170,18 +3216,61 @@
             }
         }
 
+        function populateExportProfileOptions() {
+            const select = document.getElementById("export-profile");
+            if (!select) return;
+
+            const profiles = typeof getProfiles === "function" ? getProfiles() : [];
+            const active = profiles.filter(profile => profile && profile.archived !== true);
+            const archived = profiles.filter(profile => profile && profile.archived === true);
+            const previousValue = select.value;
+            const preferredId = profiles.some(profile => profile.id === previousValue)
+                ? previousValue
+                : (profiles.some(profile => profile.id === state.activeProfileId)
+                    ? state.activeProfileId
+                    : (active[0]?.id || archived[0]?.id || ""));
+
+            select.replaceChildren();
+            const addGroup = (label, entries) => {
+                if (!entries.length) return;
+                const group = document.createElement("optgroup");
+                group.label = `${label} (${entries.length})`;
+                entries.forEach(profile => {
+                    const option = document.createElement("option");
+                    option.value = String(profile.id);
+                    const name = String(profile.name || "Unnamed profile");
+                    option.textContent = profile.id === state.activeProfileId && profile.archived !== true
+                        ? `${name} · Current`
+                        : (profile.archived === true ? `${name} · Archived` : name);
+                    group.appendChild(option);
+                });
+                select.appendChild(group);
+            };
+            addGroup("Active profiles", active);
+            addGroup("Archived profiles", archived);
+
+            if (!profiles.length) {
+                const option = document.createElement("option");
+                option.value = "";
+                option.textContent = "No profiles available";
+                option.disabled = true;
+                option.selected = true;
+                select.appendChild(option);
+            } else {
+                select.value = preferredId;
+            }
+        }
+
         function openExportModal() {
             const modal = document.getElementById("export-modal");
             if (!modal) return;
-
+            populateExportProfileOptions();
             const allRadio = document.querySelector('input[name="exportType"][value="all"]');
             if (allRadio) allRadio.checked = true;
-
             const from = document.getElementById("export-from");
             const to = document.getElementById("export-to");
             if (from) from.value = "";
             if (to) to.value = "";
-
             modal.classList.remove("hidden");
             toggleExportRange();
         }
@@ -3199,13 +3288,26 @@
         function startExport() {
             const selected = document.querySelector('input[name="exportType"]:checked');
             const format = document.getElementById("export-format")?.value || "csv";
+            const profileSelect = document.getElementById("export-profile");
+            const profileId = profileSelect?.value || "";
+            const profiles = typeof getProfiles === "function" ? getProfiles() : [];
+            const profile = profiles.find(item => String(item.id) === String(profileId));
 
+            if (!profile) {
+                showModal("error", "Select a Profile", "Choose an active or archived profile to export.");
+                return;
+            }
             if (!selected) {
                 showModal("error", "Export Failed", "Please choose what you want to export.");
                 return;
             }
 
-            let data = [...state.transactions];
+            // Use live state for the currently active profile so recent edits are included;
+            // archived and inactive profiles are read directly from their own local data blob.
+            const profileData = profile.id === state.activeProfileId
+                ? { transactions: state.transactions }
+                : (typeof loadProfileData === "function" ? loadProfileData(profile.id) : {});
+            let data = Array.isArray(profileData?.transactions) ? [...profileData.transactions] : [];
             let rangeLabel = "All Transactions";
 
             if (selected.value === "range") {
@@ -3216,31 +3318,39 @@
                     showModal("error", "Missing Dates", "Please select both a From date and a To date.");
                     return;
                 }
-
                 if (from > to) {
                     showModal("error", "Invalid Date Range", "The From date cannot be after the To date.");
                     return;
                 }
 
-                data = data.filter(tx => tx.date >= from && tx.date <= to);
+                data = data.filter(tx => String(tx.date || "") >= from && String(tx.date || "") <= to);
                 rangeLabel = `${from} to ${to}`;
-
                 if (data.length === 0) {
-                    showModal("error", "Nothing to Export", `There are no transactions between ${from} and ${to}.`);
+                    showModal("error", "Nothing to Export", `There are no transactions for ${profile.name || "the selected profile"} between ${from} and ${to}.`);
                     return;
                 }
             }
 
-            closeExportModal();
+            if (data.length === 0) {
+                showModal("error", "Nothing to Export", `There are no transactions to export for ${profile.name || "the selected profile"}.`);
+                return;
+            }
 
+            const safeProfileName = String(profile.name || "Profile")
+                .normalize("NFKD")
+                .replace(/[^a-zA-Z0-9_-]+/g, "_")
+                .replace(/^_+|_+$/g, "") || "Profile";
             const filenameSuffix = selected.value === "range"
                 ? `_${document.getElementById("export-from").value}_${document.getElementById("export-to").value}`
                 : "";
+            const baseName = `LedgerFlow_${safeProfileName}_Transactions${filenameSuffix}`;
+            const reportLabel = `${profile.name || "Selected Profile"} · ${rangeLabel}`;
 
+            closeExportModal();
             if (format === "csv") {
-                exportCSV(data, `LedgerFlow_Transactions${filenameSuffix}`);
+                exportCSV(data, baseName);
             } else {
-                exportPDF(data, rangeLabel);
+                exportPDF(data, reportLabel);
             }
         }
 

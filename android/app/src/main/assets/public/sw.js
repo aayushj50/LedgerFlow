@@ -5,8 +5,8 @@ const ASSETS = [
   'manifest.json',
   'icon-192.png',
   'icon-512.png',
-  'js/config.js?v=24',
-  'js/auto-cloud.js?v=28',
+  'js/config.js?v=25',
+  'js/auto-cloud.js?v=29',
   'https://cdn.tailwindcss.com',
   'https://cdn.jsdelivr.net/npm/chart.js',
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght=300;400;500;600;700&display=swap'

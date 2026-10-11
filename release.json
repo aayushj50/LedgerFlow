@@ -1,28 +1,21 @@
 {
-  "version": "2.3.20",
-  "versionCode": 43,
+  "version": "2.3.21",
+  "versionCode": 44,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "message": "LedgerFlow 2.3.20 fixes Google Sheets synchronization for imported single-profile backups.",
+  "message": "LedgerFlow 2.3.21 fixes Personal profile cloud routing and applies fresh Google Sheets data after background sync.",
   "releaseNotes": {
     "newFeatures": [
-      "Shows a clear success confirmation after full-backup and single-profile imports complete successfully.",
-      "Reports the imported profile name and transaction count so the result is easy to verify."
+      "The active ledger refreshes as soon as its Google Sheets synchronization finishes, without waiting for other profiles."
     ],
     "improvements": [
-      "Selecting a profile no longer dismisses the entire export options dialog.",
-      "The profile dropdown scrolls independently of the page and modal, including lists with dozens or hundreds of profiles.",
-      "The dropdown retains a fixed viewport-bounded height and supports mouse wheel, trackpad, touch, and scrollbar interaction."
+      "Local profile data is rendered immediately at startup while Google Sheets synchronization runs in the background.",
+      "After a successful cloud read, the active profile is reloaded from its updated local cache and the dashboard refreshes."
     ],
     "bugFixes": [
-      "Fixed confirmation dialogs hiding the success message after an import.",
-      "Fixed the import options panel closing when the hidden file picker is opened; it closes after a successful restore instead.",
-      "Fixed single-profile import feedback and added a saved-profile verification check.",
-      "Duplicate profile names are imported as separate profiles with a distinct restored name instead of being silently skipped.",
-      "Fixed restore confirmation and success dialogs appearing behind the backup import options.",
-      "The import warning hides while the native file picker is open and returns if file selection is cancelled.",
-      "Fixed imported single-profile backups remaining only on the current device when Google Sheets is configured.",
-      "Imported profiles now receive a separate cloud tab and synchronize their transactions and reconciliation settings after local save.",
-      "Import confirmation distinguishes successful cloud sync, local-only import, and cloud-sync failure so it does not claim a cloud backup succeeded when it did not."
+      "Fixed stale tab links for name-matched profiles, including the first Personal profile, by reconciling them to the canonical cloud tab.",
+      "Fixed local saves dropping cloud-dirty and profile-level metadata in the legacy save-state path.",
+      "Synchronization status now reports failed profiles instead of always claiming the cloud is fully connected.",
+      "Preserved unsynchronized local edits for merge and upload while clean profiles accept the latest Google Sheets data."
     ]
   }
 }

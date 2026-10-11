@@ -21,7 +21,7 @@
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="manifest" href="manifest.json">
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script src="./js/config.js?v=24"></script>
+    <script src="./js/config.js?v=25"></script>
     <script>
       (async () => {
         const params = new URLSearchParams(window.location.search);
@@ -75,6 +75,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="LedgerFlow">
+    <!-- Vercel Web Analytics -->
+    <script>
+      window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+    <!-- Vercel Speed Insights -->
+    <script>
+      window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/speed-insights/script.js"></script>
     <style>
         #profile-manager-content {
         overflow: hidden;
@@ -1913,7 +1923,40 @@
             font-variant-numeric: tabular-nums;
         }
 
-    </style>
+    
+        /* Polished export profile picker: stable dimensions, searchable groups, and a genuinely scrollable menu. */
+        .lf-profile-picker { min-width: 0; z-index: 20; }
+        .lf-profile-trigger { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:58px; padding:10px 13px; text-align:left; color:#f8fafc; background:rgba(15,23,42,.94); border:1px solid rgba(100,116,139,.48); border-radius:14px; transition:border-color .18s ease, box-shadow .18s ease, background .18s ease; }
+        .lf-profile-trigger:hover, .lf-profile-trigger[aria-expanded="true"] { border-color:rgba(16,185,129,.8); background:rgba(15,23,42,.99); box-shadow:0 0 0 3px rgba(16,185,129,.10); }
+        .lf-profile-trigger:focus-visible { outline:2px solid #34d399; outline-offset:2px; }
+        .lf-profile-trigger-copy { display:flex; flex-direction:column; min-width:0; gap:3px; }
+        .lf-profile-trigger-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:650; color:#f8fafc; }
+        .lf-profile-trigger-meta { color:#94a3b8; font-size:11px; line-height:1.25; }
+        .lf-profile-chevron { flex:0 0 18px; width:18px; height:18px; color:#cbd5e1; transition:transform .18s ease; }
+        .lf-profile-trigger[aria-expanded="true"] .lf-profile-chevron { transform:rotate(180deg); }
+        .lf-profile-menu { position:fixed; z-index:2147483647; top:0; left:0; right:auto; max-height:min(70dvh, 520px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; border:1px solid rgba(100,116,139,.55); border-radius:14px; background:#0f172a; box-shadow:0 20px 48px rgba(0,0,0,.48), inset 0 1px rgba(255,255,255,.04); }
+        .lf-profile-search-wrap { display:flex; align-items:center; gap:9px; padding:10px 11px; border-bottom:1px solid rgba(148,163,184,.17); background:#111c30; }
+        .lf-profile-search-wrap svg { width:17px; height:17px; flex:0 0 17px; color:#94a3b8; }
+        .lf-profile-search-wrap input { min-width:0; width:100%; padding:5px 0; color:#f8fafc; background:transparent; border:0; outline:0; font-size:13px; }
+        .lf-profile-search-wrap input::placeholder { color:#8290a5; }
+        .lf-profile-search-wrap kbd { flex:0 0 auto; padding:2px 5px; color:#94a3b8; border:1px solid #334155; border-radius:5px; font-size:10px; }
+        .lf-profile-options { max-height:none; overflow:visible; overscroll-behavior:contain; scrollbar-gutter:stable; -webkit-overflow-scrolling:touch; }
+        .lf-profile-options::-webkit-scrollbar { width:9px; }
+        .lf-profile-options::-webkit-scrollbar-track { background:#0b1220; }
+        .lf-profile-options::-webkit-scrollbar-thumb { background:#475569; border:2px solid #0b1220; border-radius:999px; }
+        .lf-profile-group { position:sticky; top:0; z-index:1; padding:8px 12px; color:#a7f3d0; background:#111c30; border-top:1px solid rgba(148,163,184,.08); font-size:10px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; }
+        .lf-profile-option { display:flex; align-items:center; gap:9px; width:100%; min-height:43px; padding:9px 12px; text-align:left; color:#e2e8f0; background:#1e293b; border-bottom:1px solid rgba(148,163,184,.06); font-size:13px; }
+        .lf-profile-option:hover, .lf-profile-option:focus-visible { outline:0; background:#29384d; }
+        .lf-profile-option[aria-selected="true"] { background:rgba(5,150,105,.19); color:#ecfdf5; box-shadow:inset 3px 0 #10b981; }
+        .lf-profile-option-name { min-width:0; flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+        .lf-profile-option:hover .lf-profile-option-name { text-overflow:clip; animation:lf-profile-marquee 5s ease-in-out infinite alternate; }
+        .lf-profile-option-check { width:16px; height:16px; flex:0 0 16px; color:#34d399; opacity:0; }
+        .lf-profile-option[aria-selected="true"] .lf-profile-option-check { opacity:1; }
+        .lf-profile-empty { padding:18px 12px; text-align:center; color:#94a3b8; font-size:12px; }
+        @keyframes lf-profile-marquee { 0%, 12% { transform:translateX(0); } 88%, 100% { transform:translateX(calc(-1 * var(--lf-profile-overflow, 0px))); } }
+        @media (max-width:480px) { .lf-profile-menu { max-width:calc(100vw - 24px); } .lf-profile-trigger { min-height:54px; } }
+        @media (prefers-reduced-motion:reduce) { .lf-profile-trigger, .lf-profile-chevron { transition:none; } .lf-profile-option:hover .lf-profile-option-name { animation:none; } }
+</style>
 <script>(function(){try{var c=window.Capacitor;if(c&&((typeof c.isNativePlatform==='function'&&c.isNativePlatform())||c.platform==='android'||c.platform==='ios')){document.documentElement.classList.add('lf-native-app');}}catch(e){}})();</script>
 
 <style id="lf-v2333-final-fixes">
@@ -2229,7 +2272,7 @@ html, body {
 .lf-custom-select-trigger>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .lf-custom-select-chevron{box-sizing:border-box;display:block;flex:0 0 7px;width:7px;height:7px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(45deg);transform-origin:center;transition:transform .18s ease;align-self:center;margin-top:-3px}
 .lf-custom-select-host.lf-open .lf-custom-select-chevron{transform:rotate(225deg);margin-top:3px}
-.lf-custom-select-menu{position:absolute;z-index:10000;bottom:calc(100% + 5px);top:auto;left:0;min-width:100%;width:max-content;max-width:min(88vw,280px);max-height:min(60vh,420px);overflow:auto;padding:5px;background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:10px;box-shadow:0 12px 30px #0009;display:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.lf-custom-select-menu{position:absolute;z-index:10000;top:calc(100% + 5px);bottom:auto;left:0;min-width:100%;width:max-content;max-width:min(88vw,280px);max-height:min(60vh,420px);overflow:auto;padding:5px;background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:10px;box-shadow:0 12px 30px #0009;display:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .lf-custom-select-host.lf-open .lf-custom-select-menu{display:block}
 .lf-custom-select-host[data-select-id="filter-year"] .lf-custom-select-menu,.lf-custom-select-host[data-select-id="report-filter-year"] .lf-custom-select-menu{right:0;left:auto}
 .lf-custom-select-option{display:block;width:100%;min-height:36px;padding:8px 11px;border:0;border-radius:6px;background:transparent;color:#f8fafc;text-align:left;font-family:inherit;font-size:.95rem;font-weight:500;line-height:1.3;white-space:nowrap;cursor:pointer}
@@ -2423,8 +2466,10 @@ html, body {
 #single-profile-backup-menu {
   box-sizing: border-box !important;
   position: fixed !important;
+  display: flex !important;
+  flex-direction: column !important;
   overflow-x: hidden !important;
-  overflow-y: scroll !important;
+  overflow-y: auto !important;
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch !important;
   touch-action: pan-y !important;
@@ -2438,7 +2483,9 @@ html, body {
 #single-profile-backup-menu::-webkit-scrollbar { width: 10px !important; display: block !important; }
 #single-profile-backup-menu::-webkit-scrollbar-track { background: #1e293b !important; border-radius: 8px !important; }
 #single-profile-backup-menu::-webkit-scrollbar-thumb { background: #94a3b8 !important; border: 2px solid #1e293b !important; border-radius: 8px !important; }
-#single-profile-backup-menu-options { min-width: 0 !important; overflow: visible !important; }
+#single-profile-backup-menu .lf-backup-profile-search { position: sticky !important; top: 0 !important; z-index: 4 !important; flex: 0 0 auto !important; }
+#single-profile-backup-menu .lf-backup-profile-search input { color: #f8fafc !important; }
+#single-profile-backup-menu-options { min-width: 0 !important; overflow: visible !important; flex: 0 0 auto !important; }
 #single-profile-backup-menu-options > button {
   box-sizing: border-box !important; display: block !important; width: 100% !important;
   min-width: 0 !important; min-height: 44px !important; height: 44px !important;
@@ -3327,7 +3374,14 @@ html, body {
                                 <span id="single-profile-backup-selected-label" class="min-w-0 truncate">Select a profile</span>
                                 <svg class="w-4 h-4 shrink-0 transition-transform" id="single-profile-backup-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
                             </button>
-                            <div id="single-profile-backup-menu" role="listbox" aria-label="Choose profile backup" class="hidden fixed z-[2147483647] overflow-y-auto rounded-xl border border-slate-600 bg-slate-800 text-white shadow-2xl"><div id="single-profile-backup-menu-options" class="py-1"></div></div>
+                            <div id="single-profile-backup-menu" role="listbox" aria-label="Choose profile backup" class="hidden fixed z-[2147483647] rounded-xl border border-slate-600 bg-slate-800 text-white shadow-2xl">
+                                <div class="lf-profile-search-wrap lf-backup-profile-search">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 3.48 9.76l3.63 3.63a.75.75 0 1 0 1.06-1.06l-3.63-3.63A5.5 5.5 0 0 0 9 3.5ZM5 9a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z" clip-rule="evenodd"/></svg>
+                                    <input id="single-profile-backup-search" type="search" placeholder="Search profiles…" autocomplete="off" aria-label="Search active and archived profiles">
+                                    <kbd>Esc</kbd>
+                                </div>
+                                <div id="single-profile-backup-menu-options" class="py-1"></div>
+                            </div>
                             <button type="button" id="export-selected-profile-backup-btn" onclick="exportSingleProfileBackup()" class="backup-modal-action lf-cta mt-3 w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 text-sm transition-colors">Export Selected Profile</button>
                         </div>
                     </div>
@@ -3517,6 +3571,34 @@ html, body {
                 </select>
             </div>
 
+
+
+            <div class="mt-5">
+                <label for="export-profile" class="block text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Profile to export</label>
+                <div id="export-profile-picker" class="lf-profile-picker relative mt-2">
+                    <select id="export-profile" class="sr-only" tabindex="-1" aria-hidden="true">
+                        <option value="">Loading profiles…</option>
+                    </select>
+                    <button id="export-profile-trigger" type="button" class="lf-profile-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="export-profile-menu">
+                        <span class="lf-profile-trigger-copy">
+                            <span class="lf-profile-trigger-name">Loading profiles…</span>
+                            <span class="lf-profile-trigger-meta">Select an active or archived profile</span>
+                        </span>
+                        <svg class="lf-profile-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
+                    </button>
+                    <div id="export-profile-menu" class="lf-profile-menu hidden" role="listbox" aria-label="Choose profile">
+                        <div class="lf-profile-search-wrap">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 3.48 9.76l3.63 3.63a.75.75 0 1 0 1.06-1.06l-3.63-3.63A5.5 5.5 0 0 0 9 3.5ZM5 9a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z" clip-rule="evenodd"/></svg>
+                            <input id="export-profile-search" type="search" placeholder="Search profiles…" autocomplete="off" aria-label="Search profiles">
+                            <kbd>Esc</kbd>
+                        </div>
+                        <div id="export-profile-options" class="lf-profile-options"></div>
+                        <div id="export-profile-empty" class="lf-profile-empty hidden">No matching profiles</div>
+                    </div>
+                </div>
+                <p id="export-profile-help" class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Choose any active or archived profile without switching ledgers.</p>
+            </div>
+
             <fieldset class="mt-5">
                 <legend class="block text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-3">Data to export</legend>
 
@@ -3530,7 +3612,7 @@ html, body {
                         class="mt-0.5 accent-emerald-600">
                     <span>
                         <span class="block text-sm font-bold text-slate-800 dark:text-slate-100">Export Everything</span>
-                        <span class="block mt-0.5 text-xs text-slate-500 dark:text-slate-400">Download every transaction in the active profile.</span>
+                        <span class="block mt-0.5 text-xs text-slate-500 dark:text-slate-400">Download every transaction in the selected profile.</span>
                     </span>
                 </label>
 
@@ -5750,6 +5832,9 @@ async function adoptCloudProfiles(
     const cloudIds =
         new Set();
 
+    const matchedLocalIds =
+        new Set();
+
     let profilesChanged =
         false;
 
@@ -5772,10 +5857,37 @@ async function adoptCloudProfiles(
             cloudId
         );
 
-        let localProfile =
-            localById.get(
-                cloudId
-            );
+        const cloudTabName = String(
+            cloudProfile.tab ||
+            cloudProfile.name ||
+            ''
+        ).trim();
+
+        let localProfile = localById.get(cloudId);
+
+        // Older devices can have a device-local UUID for the same Personal
+        // profile. Match by its canonical cloud tab first, then by name, so
+        // startup does not create a duplicate and sync the wrong ledger.
+        if (!localProfile) {
+            localProfile = profiles.find(profile => {
+                if (matchedLocalIds.has(profile.id)) return false;
+                const localTab = String(loadProfileData(profile.id).tabName || '').trim();
+                return !!cloudTabName && localTab.toLowerCase() === cloudTabName.toLowerCase();
+            }) || null;
+        }
+
+        if (!localProfile) {
+            const cloudName = String(cloudProfile.name || '').trim().toLowerCase();
+            localProfile = profiles.find(profile =>
+                !matchedLocalIds.has(profile.id) &&
+                String(profile.name || '').trim().toLowerCase() === cloudName
+            ) || null;
+        }
+
+        if (localProfile) {
+            localById.set(cloudId, localProfile);
+            matchedLocalIds.add(localProfile.id);
+        }
 
         if (!localProfile) {
             localProfile = {
@@ -5819,17 +5931,10 @@ async function adoptCloudProfiles(
                     )
             };
 
-            profiles.push(
-                localProfile
-            );
-
-            localById.set(
-                cloudId,
-                localProfile
-            );
-
-            profilesChanged =
-                true;
+            profiles.push(localProfile);
+            localById.set(cloudId, localProfile);
+            matchedLocalIds.add(localProfile.id);
+            profilesChanged = true;
                 } else {
                     const localUpdatedAt =
                         Number(
@@ -5953,30 +6058,25 @@ async function adoptCloudProfiles(
                     }
                 }
 
-        const blob =
-            loadProfileData(
-                cloudId
-            );
-
-        blob.tabName =
+        const localProfileId = localProfile.id;
+        const blob = loadProfileData(localProfileId);
+        const canonicalTab = String(
             cloudProfile.tab ||
+            cloudProfile.name ||
             blob.tabName ||
-            '';
+            ''
+        ).trim();
 
-        blob.sheetId =
-            cloudProfile.sheetId ||
-            blob.sheetId ||
-            '';
+        blob.tabName = canonicalTab;
+        blob.sheetId = cloudProfile.sheetId || blob.sheetId || '';
+        blob.sheetUrl = cloudProfile.url || blob.sheetUrl || '';
+        saveProfileData(localProfileId, blob);
 
-        blob.sheetUrl =
-            cloudProfile.url ||
-            blob.sheetUrl ||
-            '';
-
-        saveProfileData(
-            cloudId,
-            blob
-        );
+        if (localProfileId === state.activeProfileId) {
+            state.tabName = canonicalTab;
+            state.sheetId = blob.sheetId || '';
+            state.sheetUrl = blob.sheetUrl || '';
+        }
     }
 
     if (profilesChanged) {
@@ -7686,10 +7786,210 @@ async function adoptCloudProfiles(
             }
         }
 
+        function populateExportProfileOptions() {
+            const select = document.getElementById("export-profile");
+            const optionsHost = document.getElementById("export-profile-options");
+            const trigger = document.getElementById("export-profile-trigger");
+            const menu = document.getElementById("export-profile-menu");
+            const search = document.getElementById("export-profile-search");
+            if (!select || !optionsHost || !trigger || !menu) return;
+
+            const profiles = typeof getProfiles === "function" ? getProfiles() : [];
+            const active = profiles.filter(profile => profile && profile.archived !== true);
+            const archived = profiles.filter(profile => profile && profile.archived === true);
+            const previousValue = select.value;
+            const preferredId = profiles.some(profile => String(profile.id) === String(previousValue))
+                ? String(previousValue)
+                : (profiles.some(profile => String(profile.id) === String(state.activeProfileId) && profile.archived !== true)
+                    ? String(state.activeProfileId)
+                    : String(active[0]?.id || archived[0]?.id || ""));
+
+            select.replaceChildren();
+            optionsHost.replaceChildren();
+            const addGroup = (label, entries) => {
+                if (!entries.length) return;
+                const optionGroup = document.createElement("optgroup");
+                optionGroup.label = `${label} (${entries.length})`;
+                const heading = document.createElement("div");
+                heading.className = "lf-profile-group";
+                heading.textContent = `${label} (${entries.length})`;
+                heading.dataset.group = label.toLowerCase();
+                optionsHost.appendChild(heading);
+                entries.forEach(profile => {
+                    const id = String(profile.id);
+                    const name = String(profile.name || "Unnamed profile");
+                    const isCurrent = String(profile.id) === String(state.activeProfileId) && profile.archived !== true;
+                    const displayName = isCurrent ? `${name} · Current` : (profile.archived === true ? `${name} · Archived` : name);
+                    const nativeOption = document.createElement("option");
+                    nativeOption.value = id;
+                    nativeOption.textContent = displayName;
+                    optionGroup.appendChild(nativeOption);
+
+                    const item = document.createElement("button");
+                    item.type = "button";
+                    item.className = "lf-profile-option";
+                    item.setAttribute("role", "option");
+                    item.dataset.profileId = id;
+                    item.dataset.search = `${name} ${displayName} ${profile.archived === true ? "archived" : "active"}`.toLowerCase();
+                    item.setAttribute("aria-selected", id === preferredId ? "true" : "false");
+                    const text = document.createElement("span");
+                    text.className = "lf-profile-option-name";
+                    text.textContent = displayName;
+                    text.title = displayName;
+                    const check = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                    check.setAttribute("viewBox", "0 0 20 20");
+                    check.setAttribute("fill", "currentColor");
+                    check.setAttribute("aria-hidden", "true");
+                    check.classList.add("lf-profile-option-check");
+                    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    path.setAttribute("fill-rule", "evenodd");
+                    path.setAttribute("d", "M16.704 5.29a1 1 0 0 1 .006 1.414l-7.2 7.25a1 1 0 0 1-1.42.003l-3.8-3.8a1 1 0 0 1 1.414-1.414l3.09 3.09 6.493-6.537a1 1 0 0 1 1.417-.006Z");
+                    path.setAttribute("clip-rule", "evenodd");
+                    check.appendChild(path);
+                    item.append(text, check);
+                    item.addEventListener("pointerenter", () => {
+                        const overflow = Math.max(0, text.scrollWidth - text.clientWidth);
+                        text.style.setProperty("--lf-profile-overflow", `${overflow}px`);
+                    });
+                    item.addEventListener("click", (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        select.value = id;
+                        select.dispatchEvent(new Event("change", { bubbles: true }));
+                        updateExportProfilePicker();
+                        closeExportProfilePicker();
+                    });
+                    optionsHost.appendChild(item);
+                });
+                select.appendChild(optionGroup);
+            };
+            addGroup("Active profiles", active);
+            addGroup("Archived profiles", archived);
+
+            if (!profiles.length) {
+                const option = document.createElement("option");
+                option.value = "";
+                option.textContent = "No profiles available";
+                option.disabled = true;
+                option.selected = true;
+                select.appendChild(option);
+                optionsHost.innerHTML = '<div class="lf-profile-empty">No profiles available</div>';
+            } else {
+                select.value = preferredId;
+            }
+            updateExportProfilePicker();
+            filterExportProfileOptions();
+        }
+
+        function updateExportProfilePicker() {
+            const select = document.getElementById("export-profile");
+            const trigger = document.getElementById("export-profile-trigger");
+            const name = trigger?.querySelector(".lf-profile-trigger-name");
+            const meta = trigger?.querySelector(".lf-profile-trigger-meta");
+            if (!select || !trigger || !name || !meta) return;
+            const option = select.selectedOptions?.[0];
+            name.textContent = option?.textContent || "No profiles available";
+            name.title = name.textContent;
+            const profile = (typeof getProfiles === "function" ? getProfiles() : []).find(item => String(item.id) === String(select.value));
+            meta.textContent = !profile ? "Select an active or archived profile" : (profile.archived === true ? "Archived profile" : (String(profile.id) === String(state.activeProfileId) ? "Currently active profile" : "Active profile"));
+            document.querySelectorAll("#export-profile-options .lf-profile-option").forEach(item => {
+                item.setAttribute("aria-selected", item.dataset.profileId === String(select.value) ? "true" : "false");
+            });
+        }
+
+        function positionExportProfilePicker() {
+            const trigger = document.getElementById("export-profile-trigger");
+            const menu = document.getElementById("export-profile-menu");
+            if (!trigger || !menu || menu.classList.contains("hidden")) return;
+            const rect = trigger.getBoundingClientRect();
+            const vv = window.visualViewport;
+            const viewportWidth = Math.floor(vv?.width || document.documentElement.clientWidth || window.innerWidth);
+            const viewportHeight = Math.floor(vv?.height || document.documentElement.clientHeight || window.innerHeight);
+            const viewportTop = Math.max(0, Math.floor(vv?.offsetTop || 0));
+            const margin = 12;
+            const viewportBottom = viewportTop + viewportHeight;
+            const width = Math.max(0, Math.min(rect.width, viewportWidth - margin * 2));
+            menu.style.width = `${width}px`;
+            menu.style.left = `${Math.max(margin, Math.min(rect.left, viewportWidth - width - margin))}px`;
+            menu.style.right = "auto";
+            menu.style.height = "auto";
+            menu.style.maxHeight = `${Math.max(120, Math.min(520, viewportHeight - margin * 2))}px`;
+            menu.style.overflowY = "auto";
+            menu.style.overflowX = "hidden";
+            const desiredHeight = Math.min(menu.scrollHeight, Math.max(120, Math.min(520, viewportHeight - margin * 2)));
+            const roomBelow = Math.max(0, viewportBottom - rect.bottom - margin - 6);
+            const roomAbove = Math.max(0, rect.top - viewportTop - margin - 6);
+            const openBelow = roomBelow >= Math.min(desiredHeight, 180) || roomBelow >= roomAbove;
+            const availableHeight = Math.max(100, Math.min(desiredHeight, openBelow ? roomBelow : roomAbove));
+            menu.style.maxHeight = `${availableHeight}px`;
+            menu.style.top = `${openBelow ? Math.max(viewportTop + margin, rect.bottom + 6) : Math.max(viewportTop + margin, rect.top - availableHeight - 6)}px`;
+        }
+
+        function openExportProfilePicker() {
+            const trigger = document.getElementById("export-profile-trigger");
+            const menu = document.getElementById("export-profile-menu");
+            if (!trigger || !menu) return;
+            if (menu.parentElement !== document.body) document.body.appendChild(menu);
+            menu.classList.remove("hidden");
+            trigger.setAttribute("aria-expanded", "true");
+            const search = document.getElementById("export-profile-search");
+            if (search) { search.value = ""; filterExportProfileOptions(); }
+            positionExportProfilePicker();
+            if (search) search.focus({ preventScroll: true });
+        }
+
+        function closeExportProfilePicker() {
+            document.getElementById("export-profile-menu")?.classList.add("hidden");
+            document.getElementById("export-profile-trigger")?.setAttribute("aria-expanded", "false");
+        }
+
+        function toggleExportProfilePicker() {
+            const menu = document.getElementById("export-profile-menu");
+            if (menu?.classList.contains("hidden")) openExportProfilePicker();
+            else closeExportProfilePicker();
+        }
+
+        function filterExportProfileOptions() {
+            const query = (document.getElementById("export-profile-search")?.value || "").trim().toLowerCase();
+            const items = [...document.querySelectorAll("#export-profile-options .lf-profile-option")];
+            items.forEach(item => { item.classList.toggle("hidden", !item.dataset.search.includes(query)); });
+            document.querySelectorAll("#export-profile-options .lf-profile-group").forEach(group => {
+                const next = group.nextElementSibling;
+                let hasVisible = false;
+                let node = next;
+                while (node && !node.classList.contains("lf-profile-group")) {
+                    if (node.classList.contains("lf-profile-option") && !node.classList.contains("hidden")) hasVisible = true;
+                    node = node.nextElementSibling;
+                }
+                group.classList.toggle("hidden", !hasVisible);
+            });
+            document.getElementById("export-profile-empty")?.classList.toggle("hidden", items.some(item => !item.classList.contains("hidden")));
+        }
+
+        document.getElementById("export-profile-trigger")?.addEventListener("click", toggleExportProfilePicker);
+        document.getElementById("export-profile-search")?.addEventListener("input", filterExportProfileOptions);
+        document.getElementById("export-profile-search")?.addEventListener("keydown", event => {
+            if (event.key === "Escape") { event.preventDefault(); closeExportProfilePicker(); document.getElementById("export-profile-trigger")?.focus(); }
+            if (event.key === "ArrowDown") { event.preventDefault(); document.querySelector("#export-profile-options .lf-profile-option:not(.hidden)")?.focus(); }
+        });
+        document.getElementById("export-profile-menu")?.addEventListener("keydown", event => {
+            if (event.key === "Escape") { event.preventDefault(); closeExportProfilePicker(); document.getElementById("export-profile-trigger")?.focus(); }
+        });
+        document.addEventListener("pointerdown", event => {
+            const picker = document.getElementById("export-profile-picker");
+            const menu = document.getElementById("export-profile-menu");
+            if (picker && !picker.contains(event.target) && !menu?.contains(event.target)) closeExportProfilePicker();
+        });
+        window.addEventListener("resize", positionExportProfilePicker, { passive: true });
+        window.addEventListener("scroll", positionExportProfilePicker, { passive: true, capture: true });
+        window.visualViewport?.addEventListener("resize", positionExportProfilePicker, { passive: true });
+        window.visualViewport?.addEventListener("scroll", positionExportProfilePicker, { passive: true });
+
         function openExportModal() {
             const modal = document.getElementById("export-modal");
             if (!modal) return;
 
+            populateExportProfileOptions();
             const allRadio = document.querySelector('input[name="exportType"][value="all"]');
             if (allRadio) allRadio.checked = true;
 
@@ -7715,13 +8015,26 @@ async function adoptCloudProfiles(
         function startExport() {
             const selected = document.querySelector('input[name="exportType"]:checked');
             const format = document.getElementById("export-format")?.value || "csv";
+            const profileSelect = document.getElementById("export-profile");
+            const profileId = profileSelect?.value || "";
+            const profiles = typeof getProfiles === "function" ? getProfiles() : [];
+            const profile = profiles.find(item => String(item.id) === String(profileId));
 
+            if (!profile) {
+                showModal("error", "Select a Profile", "Choose an active or archived profile to export.");
+                return;
+            }
             if (!selected) {
                 showModal("error", "Export Failed", "Please choose what you want to export.");
                 return;
             }
 
-            let data = [...state.transactions];
+            // Use live state for the currently active profile so recent edits are included;
+            // archived and inactive profiles are read directly from their own local data blob.
+            const profileData = profile.id === state.activeProfileId
+                ? { transactions: state.transactions }
+                : (typeof loadProfileData === "function" ? loadProfileData(profile.id) : {});
+            let data = Array.isArray(profileData?.transactions) ? [...profileData.transactions] : [];
             let rangeLabel = "All Transactions";
 
             if (selected.value === "range") {
@@ -7732,31 +8045,39 @@ async function adoptCloudProfiles(
                     showModal("error", "Missing Dates", "Please select both a From date and a To date.");
                     return;
                 }
-
                 if (from > to) {
                     showModal("error", "Invalid Date Range", "The From date cannot be after the To date.");
                     return;
                 }
 
-                data = data.filter(tx => tx.date >= from && tx.date <= to);
+                data = data.filter(tx => String(tx.date || "") >= from && String(tx.date || "") <= to);
                 rangeLabel = `${from} to ${to}`;
-
                 if (data.length === 0) {
-                    showModal("error", "Nothing to Export", `There are no transactions between ${from} and ${to}.`);
+                    showModal("error", "Nothing to Export", `There are no transactions for ${profile.name || "the selected profile"} between ${from} and ${to}.`);
                     return;
                 }
             }
 
-            closeExportModal();
+            if (data.length === 0) {
+                showModal("error", "Nothing to Export", `There are no transactions to export for ${profile.name || "the selected profile"}.`);
+                return;
+            }
 
+            const safeProfileName = String(profile.name || "Profile")
+                .normalize("NFKD")
+                .replace(/[^a-zA-Z0-9_-]+/g, "_")
+                .replace(/^_+|_+$/g, "") || "Profile";
             const filenameSuffix = selected.value === "range"
                 ? `_${document.getElementById("export-from").value}_${document.getElementById("export-to").value}`
                 : "";
+            const baseName = `LedgerFlow_${safeProfileName}_Transactions${filenameSuffix}`;
+            const reportLabel = `${profile.name || "Selected Profile"} · ${rangeLabel}`;
 
+            closeExportModal();
             if (format === "csv") {
-                exportCSV(data, `LedgerFlow_Transactions${filenameSuffix}`);
+                exportCSV(data, baseName);
             } else {
-                exportPDF(data, rangeLabel);
+                exportPDF(data, reportLabel);
             }
         }
 
@@ -9598,7 +9919,7 @@ function archiveProfile(
             };
         }
 
-        
+
         function updateSingleProfileBackupButton() {
             const select = document.getElementById('single-profile-backup-select');
             const button = document.getElementById('export-single-profile-backup-btn');
@@ -9615,63 +9936,67 @@ function archiveProfile(
         function refreshSingleProfileBackupOptions() {
             const select = document.getElementById('single-profile-backup-select');
             const menu = document.getElementById('single-profile-backup-menu-options');
+            const search = document.getElementById('single-profile-backup-search');
             if (!select || !menu) return;
             const previousValue = select.value;
+            const query = String(search?.value || '').trim().toLowerCase();
             const profiles = getProfiles();
             const activeProfiles = profiles.filter(profile => profile.archived !== true);
             const archivedProfiles = profiles.filter(profile => profile.archived === true);
             menu.replaceChildren();
 
-            const addHeading = (label, count) => {
-                if (!count) return;
+            const addHeading = (label, entries) => {
+                const matches = entries.filter(profile => {
+                    const fullLabel = `${profile.name || 'Untitled Profile'} ${profile.id === state.activeProfileId ? 'Current' : ''} ${profile.archived === true ? 'Archived' : 'Active'}`.toLowerCase();
+                    return fullLabel.includes(query);
+                });
+                if (!matches.length) return;
                 const heading = document.createElement('div');
-                heading.className = 'px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-300 bg-slate-900/70 whitespace-nowrap';
-                heading.textContent = `${label} (${count})`;
+                heading.className = 'lf-profile-group';
+                heading.textContent = `${label} (${entries.length})`;
                 menu.appendChild(heading);
-            };
-            const addOption = (profile) => {
-                const option = document.createElement('button');
-                option.type = 'button';
-                option.role = 'option';
-                option.setAttribute('aria-selected', String(profile.id === select.value));
-                option.className = 'block w-full px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-slate-700 focus:bg-slate-700 focus:outline-none';
-                if (profile.id === select.value) option.classList.add('bg-slate-700');
-                const suffix = `${profile.id === state.activeProfileId ? ' · Current' : ''}${profile.archived === true ? ' · Archived' : ''}`;
-                const fullLabel = `${profile.name || 'Untitled Profile'}${suffix}`;
-                option.title = fullLabel;
-                const label = document.createElement('span');
-                label.className = 'lf-profile-option-marquee';
-                label.textContent = fullLabel;
-                option.appendChild(label);
-                option.onclick = (event) => {
-                    // The floating menu is portaled to <body>. Stop bubbling so the
-                    // outside-click handler cannot dismiss the picker/modal after
-                    // refreshSingleProfileBackupOptions replaces this option node.
-                    event.preventDefault();
-                    event.stopPropagation();
-                    select.value = profile.id;
-                    updateSingleProfileBackupButton();
-                    closeSingleProfileBackupMenu();
-                    refreshSingleProfileBackupOptions();
-                };
-                menu.appendChild(option);
+                matches.forEach(profile => {
+                    const option = document.createElement('button');
+                    option.type = 'button';
+                    option.setAttribute('role', 'option');
+                    option.setAttribute('aria-selected', String(String(profile.id) === String(select.value)));
+                    option.dataset.profileId = String(profile.id);
+                    option.dataset.search = `${profile.name || 'Untitled Profile'} ${profile.id === state.activeProfileId ? 'Current' : ''} ${profile.archived === true ? 'Archived' : 'Active'}`.toLowerCase();
+                    option.className = 'lf-profile-option';
+                    const suffix = `${profile.id === state.activeProfileId && profile.archived !== true ? ' · Current' : ''}${profile.archived === true ? ' · Archived' : ''}`;
+                    const fullLabel = `${profile.name || 'Untitled Profile'}${suffix}`;
+                    option.title = fullLabel;
+                    const labelSpan = document.createElement('span');
+                    labelSpan.className = 'lf-profile-option-marquee';
+                    labelSpan.textContent = fullLabel;
+                    option.appendChild(labelSpan);
+                    option.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        select.value = String(profile.id);
+                        updateSingleProfileBackupButton();
+                        refreshSingleProfileBackupOptions();
+                        closeSingleProfileBackupMenu();
+                    });
+                    menu.appendChild(option);
+                });
             };
 
-            if (!profiles.length) {
+            addHeading('Active profiles', activeProfiles);
+            addHeading('Archived profiles', archivedProfiles);
+            if (!menu.children.length) {
                 const empty = document.createElement('div');
-                empty.className = 'px-3 py-2 text-sm text-slate-300 whitespace-nowrap';
-                empty.textContent = 'No profiles available';
+                empty.className = 'px-3 py-4 text-sm text-slate-300 text-center';
+                empty.textContent = profiles.length ? 'No matching profiles' : 'No profiles available';
                 menu.appendChild(empty);
-            } else {
-                addHeading('Active profiles', activeProfiles.length);
-                activeProfiles.forEach(addOption);
-                addHeading('Archived profiles', archivedProfiles.length);
-                archivedProfiles.forEach(addOption);
             }
-            if (profiles.some(profile => profile.id === previousValue)) select.value = previousValue;
-            else if (profiles.some(profile => profile.id === state.activeProfileId)) select.value = state.activeProfileId;
-            else select.value = '';
+            if (profiles.some(profile => String(profile.id) === String(previousValue))) select.value = previousValue;
+            else if (profiles.some(profile => String(profile.id) === String(state.activeProfileId) && profile.archived !== true)) select.value = String(state.activeProfileId);
+            else select.value = String(profiles[0]?.id || '');
             updateSingleProfileBackupButton();
+            menu.querySelectorAll('button[data-profile-id]').forEach(option => {
+                option.setAttribute('aria-selected', String(option.dataset.profileId === String(select.value)));
+            });
         }
 
         function positionSingleProfileBackupMenu() {
@@ -9739,7 +10064,11 @@ function archiveProfile(
                 if (menu.parentElement !== document.body) document.body.appendChild(menu);
                 menu.classList.remove('hidden');
                 trigger.setAttribute('aria-expanded', 'true');
+                const search = document.getElementById('single-profile-backup-search');
+                if (search) search.value = '';
+                refreshSingleProfileBackupOptions();
                 positionSingleProfileBackupMenu();
+                if (search) search.focus({ preventScroll: true });
             } else closeSingleProfileBackupMenu();
         }
 
@@ -9801,6 +10130,21 @@ function archiveProfile(
         });
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape') closeSingleProfileBackupMenu();
+        });
+        document.getElementById('single-profile-backup-search')?.addEventListener('input', () => {
+            refreshSingleProfileBackupOptions();
+            positionSingleProfileBackupMenu();
+        });
+        document.getElementById('single-profile-backup-search')?.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                document.querySelector('#single-profile-backup-menu-options button[data-profile-id]')?.focus();
+            }
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeSingleProfileBackupMenu();
+                document.getElementById('single-profile-backup-trigger')?.focus();
+            }
         });
 
         async function exportSingleProfileBackup() {
@@ -10899,7 +11243,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.15.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.20';
+        const LEDGERFLOW_APP_VERSION = '2.3.21';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -11910,7 +12254,7 @@ function archiveProfile(
 
 </script>
 
-        <script src="./js/auto-cloud.js?v=28"></script>
+        <script src="./js/auto-cloud.js?v=29"></script>
 
     <!-- Service Worker Registration -->
     <script>
@@ -11984,7 +12328,7 @@ function archiveProfile(
  window.refreshLedgerFlowPeriodSelects=()=>ids.forEach(id=>{const select=document.getElementById(id);if(select&&select._lfRefreshCustomSelect)select._lfRefreshCustomSelect()});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
  window.addEventListener('load',run,{once:true});
- const observer=new MutationObserver(run);observer.observe(document.documentElement,{childList:true,subtree:true});
+ // Avoid observing the entire document: refresh() rebuilds menu nodes and would retrigger this observer indefinitely.
 })();
 </script>
 </body>
