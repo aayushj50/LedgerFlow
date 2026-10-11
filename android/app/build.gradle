@@ -7,7 +7,7 @@ android {
         applicationId "com.ledgerflow.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode (System.getenv("GITHUB_RUN_NUMBER")?.toInteger() ?: 48)
+        versionCode (System.getenv("GITHUB_RUN_NUMBER")?.toInteger() ?: 50)
         versionName (System.getenv("APP_VERSION") ?: "2.3.27")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

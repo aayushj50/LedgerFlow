@@ -6,12 +6,13 @@
   "releaseNotes": {
     "newFeatures": [],
     "improvements": [
-      "Export Full Backup and Export Single Profile Backup remain vertically stacked on mobile, with each label on one line.",
-      "Export Data defaults to PDF whenever the dialog opens."
+      "Export Data uses a dark custom format dropdown without the white native dropdown patch.",
+      "Export Full Backup and Export Single Profile Backup labels remain on one line.",
+      "Both backup export buttons remain vertically stacked on mobile."
     ],
     "bugFixes": [
-      "Replaced the native Export Data format dropdown with a dark custom picker to remove the white patch.",
-      "Prevented backup export button labels from wrapping on mobile."
+      "Fixed inconsistent app version metadata so the displayed version, release metadata, and update manifest use 2.3.27.",
+      "Kept PDF as the default Export Data format."
     ]
   }
 }
