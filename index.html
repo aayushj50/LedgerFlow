@@ -57,8 +57,8 @@
     </script>
     <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
  <link rel="dns-prefetch" href="//cdn.tailwindcss.com">
- <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
- <link rel="preconnect" href="https://accounts.google.com" crossorigin>
+ <link rel="dns-prefetch" href="//cdn.jsdelivr.net">
+ <link rel="dns-prefetch" href="//accounts.google.com">
  <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -72,7 +72,7 @@
             },
         }
     </script>
-       <script defer src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
+       <!-- Chart.js is loaded on demand when Reports is opened. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -2611,6 +2611,27 @@ html, body {
     #export-format-menu [data-export-format]:focus { background-color: #334155; }
     #export-format-menu [aria-selected="true"] { background-color: #064e3b; }
 </style>
+<style id="ledgerflow-lighthouse-accessibility-performance-fixes">
+        /* Keep muted labels readable in the light theme (WCAG AA for normal text). */
+        html:not(.dark) .text-slate-400,
+        html:not(.dark) .placeholder-slate-400::placeholder { color: #64748b !important; }
+        html:not(.dark) .text-slate-500 { color: #475569 !important; }
+        html:not(.dark) .text-gray-400,
+        html:not(.dark) .text-gray-500 { color: #475569 !important; }
+        html:not(.dark) .text-emerald-600 { color: #047857 !important; }
+        html:not(.dark) .text-rose-500,
+        html:not(.dark) .text-rose-600 { color: #be123c !important; }
+        html:not(.dark) .text-amber-500,
+        html:not(.dark) .text-amber-600 { color: #b45309 !important; }
+        /* Keep animated ambient decoration static on small screens to reduce paint work. */
+        @media (max-width: 767px) {
+            body::before, body::after { animation: none !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            body::before, body::after { animation: none !important; }
+        }
+    </style>
+
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
 
@@ -3099,25 +3120,25 @@ html, body {
                             <table class="lf-tbl w-full text-left border-collapse">
                                 <thead>
                                     <tr class="border-b border-slate-100 dark:border-slate-700 bg-slate-50/30 dark:bg-slate-800/30">
-                                        <th class="lf-tbl-check py-4 px-3 w-10">
+                                        <th scope="col" class="lf-tbl-check py-4 px-3 w-10">
                                             <input type="checkbox" id="select-all-check" onclick="toggleSelectAll(this.checked)" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:bg-slate-900 dark:border-slate-600" aria-label="Select all transactions">
                                         </th>
-                                        <th data-sort="date" onclick="setSort('date')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
+                                        <th scope="col" data-sort="date" onclick="setSort('date')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
                                             <span class="inline-flex items-center gap-1.5">Date <span class="sort-arrow text-slate-400 transition-colors">↕</span></span>
                                         </th>
-                                        <th id="tx-status-header" data-sort="status" onclick="setSort('status')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
+                                        <th scope="col" id="tx-status-header" data-sort="status" onclick="setSort('status')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
                                             <span class="inline-flex items-center gap-1.5">Status <span class="sort-arrow text-slate-400 transition-colors">↕</span></span>
                                         </th>
-                                        <th data-sort="type" onclick="setSort('type')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
+                                        <th scope="col" data-sort="type" onclick="setSort('type')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
                                             <span class="inline-flex items-center gap-1.5">Type <span class="sort-arrow text-slate-400 transition-colors">↕</span></span>
                                         </th>
-                                        <th data-sort="description" onclick="setSort('description')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
+                                        <th scope="col" data-sort="description" onclick="setSort('description')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
                                             <span class="inline-flex items-center gap-1.5">Description <span class="sort-arrow text-slate-400 transition-colors">↕</span></span>
                                         </th>
-                                        <th data-sort="amount" onclick="setSort('amount')" class="lf-tbl-amount py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors text-center">
+                                        <th scope="col" data-sort="amount" onclick="setSort('amount')" class="lf-tbl-amount py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors text-center">
                                             <span class="inline-flex items-center justify-center gap-1.5 w-full lf-tbl-shift-left">Amount <span class="sort-arrow text-slate-400 transition-colors">↕</span></span>
                                         </th>
-                                        <th class="lf-tbl-action py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider text-center lf-tbl-shift-left">
+                                        <th scope="col" class="lf-tbl-action py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider text-center lf-tbl-shift-left">
                                             Action
                                         </th>
                                     </tr>
@@ -5156,6 +5177,25 @@ html, body {
 
         }
 
+        // Reports are the only screen that needs Chart.js. Deferring this dependency
+        // avoids downloading/parsing it on dashboard-only sessions while retaining a
+        // graceful text/KPI-only fallback if the CDN is unavailable.
+        let chartJsLoadPromise = null;
+        function ensureChartJs() {
+            if (typeof window.Chart !== 'undefined') return Promise.resolve(true);
+            if (chartJsLoadPromise) return chartJsLoadPromise;
+            chartJsLoadPromise = new Promise(resolve => {
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/chart.js';
+                script.crossOrigin = 'anonymous';
+                script.async = true;
+                script.onload = () => resolve(typeof window.Chart !== 'undefined');
+                script.onerror = () => resolve(false);
+                document.head.appendChild(script);
+            });
+            return chartJsLoadPromise;
+        }
+
         // Switch application panels with a directional mobile slide transition.
         let currentTab = 'dashboard';
         let tabTransitionInProgress = false;
@@ -5207,7 +5247,9 @@ html, body {
             }
 
             if (tabId === 'reports') {
-                requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
+                ensureChartJs().then(() => {
+                    requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
+                });
             }
         }
 
@@ -7321,7 +7363,7 @@ async function adoptCloudProfiles(
         function renderReportDetails(title, rows, headers) {
             const container=document.getElementById('report-detail-table'), titleEl=document.getElementById('report-detail-title'); if(titleEl)titleEl.textContent=title; if(!container)return;
             if(!rows.length){container.innerHTML='<div class="p-8 text-center text-xs text-slate-400">No report data is available for the selected period.</div>';return;}
-            container.innerHTML=`<table class="w-full text-left text-xs"><thead class="bg-slate-50 dark:bg-slate-900/70"><tr>${headers.map(h=>`<th class="px-4 py-3 font-bold uppercase tracking-wider text-slate-400">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="border-t border-slate-100 dark:border-slate-800">${r.map((c,i)=>{const currencyColumn=['Amount','Total','Average','Income','Expenses','Net'].includes(String(headers[i]||''));return `<td class="px-4 py-3 text-slate-600 dark:text-slate-300 ${currencyColumn?'whitespace-nowrap':''}">${currencyColumn?`<span class="report-amount">${c}</span>`:c}</td>`}).join('')}</tr>`).join('')}</tbody></table>`;
+            container.innerHTML=`<table class="w-full text-left text-xs"><thead class="bg-slate-50 dark:bg-slate-900/70"><tr>${headers.map(h=>`<th scope="col" class="px-4 py-3 font-bold uppercase tracking-wider text-slate-400">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="border-t border-slate-100 dark:border-slate-800">${r.map((c,i)=>{const currencyColumn=['Amount','Total','Average','Income','Expenses','Net'].includes(String(headers[i]||''));return `<td class="px-4 py-3 text-slate-600 dark:text-slate-300 ${currencyColumn?'whitespace-nowrap':''}">${currencyColumn?`<span class="report-amount">${c}</span>`:c}</td>`}).join('')}</tr>`).join('')}</tbody></table>`;
         }
         function renderReportOverview(data) {
             // The default Reports overview is yearly, so every chart and table uses
@@ -8859,7 +8901,7 @@ async function adoptCloudProfiles(
 
     <table>
         <thead>
-            <tr><th>Date</th><th>Type</th><th>Description</th><th style="text-align:right">Amount</th></tr>
+            <tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Description</th><th scope="col" style="text-align:right">Amount</th></tr>
         </thead>
         <tbody>${tableRows}</tbody>
     </table>
@@ -12639,7 +12681,7 @@ function archiveProfile(
             window.__importOriginalDraft=importDraft.map(x=>({...x}));
             const profiles=getActiveProfiles();
             const rows=importDraft.map((tx,i)=>`<tr class="border-t border-slate-100 dark:border-slate-800 align-top"><td class="p-2 text-center"><input type="checkbox" data-import-index="${i}" checked></td><td class="p-2"><input value="${escapeImport(tx.date)}" onchange="updateImportDraftField(${i},'date',this.value)" class="w-28 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"></td><td class="p-2"><input value="${escapeImport(tx.description)}" onchange="updateImportDraftField(${i},'description',this.value)" class="w-full min-w-40 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"></td><td class="p-2"><select onchange="updateImportDraftField(${i},'type',this.value)" class="rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"><option value="Receive" ${tx.type==='Receive'?'selected':''}>Receive</option><option value="Payment" ${tx.type!=='Receive'?'selected':''}>Payment</option></select></td><td class="p-2"><input type="number" step="0.01" min="0" value="${Number(tx.amount)||0}" onchange="updateImportDraftField(${i},'amount',this.value)" class="w-28 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs text-right"></td></tr>`).join('');
-            box.innerHTML=`<div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 dark:bg-slate-800 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between"><div><div class="font-bold text-sm text-slate-900 dark:text-white">Review and edit ${importDraft.length} detected transaction${importDraft.length===1?'':'s'}</div><div class="text-xs text-slate-500 mt-1">You can correct any field before importing. Corrections are saved locally and used to improve future import decisions for this device/profile.</div></div><select id="import-profile-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">${profiles.map(p=>`<option value="${p.id}" ${p.id===state.activeProfileId?'selected':''}>${escapeImport(p.name)}</option>`).join('')}</select></div><div class="max-h-72 overflow-auto"><table class="w-full min-w-[760px]"><thead class="sticky top-0 bg-white dark:bg-slate-900 text-xs text-slate-500"><tr><th class="p-2">✓</th><th class="p-2 text-left">Date</th><th class="p-2 text-left">Description</th><th class="p-2 text-left">Type</th><th class="p-2 text-right">Amount</th></tr></thead><tbody>${rows}</tbody></table></div><div class="p-3 border-t border-slate-200 dark:border-slate-700 flex justify-end"><button type="button" onclick="applyImportEditsAndLearn();commitImportedTransactions()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Import Selected</button></div></div>`;
+            box.innerHTML=`<div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 dark:bg-slate-800 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between"><div><div class="font-bold text-sm text-slate-900 dark:text-white">Review and edit ${importDraft.length} detected transaction${importDraft.length===1?'':'s'}</div><div class="text-xs text-slate-500 mt-1">You can correct any field before importing. Corrections are saved locally and used to improve future import decisions for this device/profile.</div></div><select id="import-profile-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">${profiles.map(p=>`<option value="${p.id}" ${p.id===state.activeProfileId?'selected':''}>${escapeImport(p.name)}</option>`).join('')}</select></div><div class="max-h-72 overflow-auto"><table class="w-full min-w-[760px]"><thead class="sticky top-0 bg-white dark:bg-slate-900 text-xs text-slate-500"><tr><th scope="col" class="p-2">✓</th><th scope="col" class="p-2 text-left">Date</th><th scope="col" class="p-2 text-left">Description</th><th scope="col" class="p-2 text-left">Type</th><th scope="col" class="p-2 text-right">Amount</th></tr></thead><tbody>${rows}</tbody></table></div><div class="p-3 border-t border-slate-200 dark:border-slate-700 flex justify-end"><button type="button" onclick="applyImportEditsAndLearn();commitImportedTransactions()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Import Selected</button></div></div>`;
             box.classList.remove('hidden');
         }
         const IMPORT_HISTORY_KEY = 'ledgerflow_import_history_v2';
@@ -12877,5 +12919,63 @@ function archiveProfile(
  // Avoid observing the entire document: refresh() rebuilds menu nodes and would retrigger this observer indefinitely.
 })();
 </script>
+<script id="ledgerflow-accessibility-name-guard">
+(function () {
+  const actionLabels = [
+    [/editTransaction/i, 'Edit transaction'],
+    [/deleteTransaction/i, 'Delete transaction'],
+    [/clearSearch/i, 'Clear search'],
+    [/close(?:Modal|Dialog|ImportHistory|ExportModal)/i, 'Close dialog'],
+    [/scrollToTop/i, 'Scroll to top'],
+    [/toggleDarkMode/i, 'Toggle dark mode'],
+    [/toggleProfileMenu|toggleMobileProfileMenu/i, 'Switch profile'],
+    [/openDatePicker/i, 'Open calendar'],
+    [/undoLast/i, 'Undo last action'],
+    [/hideUndoToast/i, 'Dismiss notification'],
+    [/openImportHistory/i, 'Open import history']
+  ];
+  function accessibleName(button) {
+    const title = button.getAttribute('title');
+    if (title && title.trim()) return title.trim();
+    const id = button.id || '';
+    if (id) return id.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const action = button.getAttribute('onclick') || '';
+    for (const [pattern, label] of actionLabels) if (pattern.test(action)) return label;
+    const section = button.closest('[role="dialog"], section, form, header, nav');
+    const heading = section && section.querySelector('h1,h2,h3,h4,[aria-label]');
+    if (heading) {
+      const context = (heading.getAttribute('aria-label') || heading.textContent || '').trim();
+      if (context) return 'Action in ' + context.slice(0, 70);
+    }
+    return 'Action button';
+  }
+  function repairButton(button) {
+    if (button.disabled) return;
+    const hasExplicitName = button.hasAttribute('aria-label') || button.hasAttribute('aria-labelledby');
+    const text = (button.innerText || button.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!hasExplicitName && !text) button.setAttribute('aria-label', accessibleName(button));
+  }
+  function repair(root) {
+    if (!root || !root.querySelectorAll) return;
+    if (root.matches && root.matches('button')) repairButton(root);
+    root.querySelectorAll('button').forEach(repairButton);
+    root.querySelectorAll('th:not([scope])').forEach(th => th.setAttribute('scope', 'col'));
+  }
+  function start() {
+    repair(document);
+    if (document.body && 'MutationObserver' in window) {
+      const observer = new MutationObserver(records => {
+        for (const record of records) record.addedNodes.forEach(node => {
+          if (node.nodeType === 1) repair(node);
+        });
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+})();
+</script>
+
 </body>
 </html>
