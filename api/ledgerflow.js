@@ -1238,6 +1238,8 @@ async function readProfile(
       'profileId',
       'profileName',
       'profileColor',
+      'profileOrder',
+      'isMainProfile',
       'archived',
       'archivedAt',
       'updatedAt',
@@ -1415,6 +1417,14 @@ async function upsertProfileSettings(
     [
       'profileColor',
       profileColor
+    ],
+    [
+      'profileOrder',
+      String(Number.isFinite(Number(incoming.profileOrder)) ? Math.max(0, Math.floor(Number(incoming.profileOrder))) : 0)
+    ],
+    [
+      'isMainProfile',
+      incoming.isMainProfile === true || String(incoming.isMainProfile).trim().toLowerCase() === 'true' ? 'true' : 'false'
     ],
     [
       'archived',

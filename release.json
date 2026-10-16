@@ -1,18 +1,16 @@
 {
-  "version": "2.3.27",
-  "versionCode": 50,
+  "version": "2.3.33",
+  "versionCode": 56,
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
-  "message": "LedgerFlow 2.3.27 fixes the white Export Data format dropdown patch and keeps mobile backup export button labels on one line.",
+  "message": "LedgerFlow 2.3.33 improves rendering responsiveness, reduces unnecessary animation work, and improves page metadata.",
   "releaseNotes": {
     "newFeatures": [],
     "improvements": [
-      "Export Data uses a dark custom format dropdown without the white native dropdown patch.",
-      "Export Full Backup and Export Single Profile Backup labels remain on one line.",
-      "Both backup export buttons remain vertically stacked on mobile."
-    ],
-    "bugFixes": [
-      "Fixed inconsistent app version metadata so the displayed version, release metadata, and update manifest use 2.3.27.",
-      "Kept PDF as the default Export Data format."
+      "Deferred Chart.js loading so it no longer blocks initial HTML parsing.",
+      "Reduced unnecessary transition and paint work on frequently used controls.",
+      "Added reduced-motion support for smoother, more accessible interactions.",
+      "Added a descriptive page meta description for search and link previews.",
+      "Bumped the service-worker cache version so updated assets are picked up."
     ]
   }
 }

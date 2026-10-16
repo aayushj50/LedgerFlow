@@ -76,3 +76,25 @@ The GitHub Actions Android build also runs this synchronization automatically be
 - Improved Android APK update validation and version-specific APK delivery.
 
 - Reports: replaced the Monthly Cash Flow report with a Yearly Cash Flow report, aggregating income, expenses, net cash flow and transaction counts by calendar year.
+
+
+## 2.3.29
+
+- Fixed mobile profile reordering with a dedicated touch drag handle.
+- Archived profiles can now be reordered as well as active profiles.
+- Profile order remains persisted through the existing Google Sheets profile metadata sync.
+- Bumped the service-worker cache to ensure updated assets load on mobile.
+
+## 2.3.31
+
+- Fixed profile drag animations by using one pointer-based drag path for mouse, touch, and stylus.
+- Added reliable top/bottom insertion based on the profile list bounds.
+- Preserved independent ordering for active and archived profiles and existing Google Sheets metadata sync.
+
+## 2.3.32
+
+- Replaced per-handle movement tracking with document-level pointer tracking so touch dragging continues when the pointer leaves the drag handle.
+- Disabled native HTML drag-and-drop to avoid conflicts with mobile pointer events.
+- Reorders by row geometry, including insertion before the first row and after the last row.
+- Added a clear lifted-profile state and FLIP animations for neighboring rows.
+- Preserved active/archived list separation and Google Sheets profile-order persistence.

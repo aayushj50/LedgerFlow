@@ -829,6 +829,10 @@ async function apiRequest(
             resolvedProfile?.color ??
             0,
 
+          profileOrder: Number.isFinite(Number(resolvedProfile?.profileOrder)) ? Number(resolvedProfile.profileOrder) : 0,
+
+          isMainProfile: resolvedProfile?.isMainProfile === true,
+
           archived:
             resolvedProfile?.archived ===
             true,
@@ -1032,7 +1036,7 @@ async function apiRequest(
     // A successful normal sync is cloud-authoritative for profiles that already
     // have a cloud tab. Only a brand-new/unprovisioned profile uploads its local
     // seed data; explicit backup export has a separate local-to-cloud overwrite.
-    let localWasDirty = !alreadyProvisioned;
+    let localWasDirty = !alreadyProvisioned || blob.cloudDirty === true;
 
     let recoveredMissingTab = false;
 
@@ -1204,10 +1208,14 @@ async function apiRequest(
           cloudSettings.profileColor !==
           ''
         ) {
-          profile.color =
-            Number(
-              cloudSettings.profileColor
-            );
+          profile.color = Number(cloudSettings.profileColor);
+        }
+
+        if (cloudSettings.profileOrder !== undefined && cloudSettings.profileOrder !== '') {
+          profile.profileOrder = Math.max(0, Number(cloudSettings.profileOrder) || 0);
+        }
+        if (cloudSettings.isMainProfile !== undefined) {
+          profile.isMainProfile = normalizeBooleanSetting(cloudSettings.isMainProfile, false);
         }
 
         if (
@@ -1239,6 +1247,10 @@ async function apiRequest(
               0
             );
         }
+      }
+
+      if (!localWasDirty) {
+        try { localStorage.setItem('lf_profiles', JSON.stringify(getProfiles().map(item => item.id === profile.id ? profile : item))); } catch (_) {}
       }
 
       const localPayload =

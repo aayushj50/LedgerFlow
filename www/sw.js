@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ledgerflow-cache-v34';
+const CACHE_NAME = 'ledgerflow-cache-v40';
 const ASSETS = [
   './',
   'index.html',

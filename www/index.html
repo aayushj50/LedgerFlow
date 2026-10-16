@@ -16,6 +16,7 @@
     </script>
     <meta name="mobile-web-app-capable" content="yes">
     <title>LedgerFlow - Personal Accounting</title>
+    <meta name="description" content="LedgerFlow is a private personal accounting and ledger app to track income, payments, balances, and financial reports across your profiles.">
     <link rel="icon" type="image/png" href="./icon-192.png">
     <link rel="shortcut icon" href="./icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
@@ -67,7 +68,8 @@
             },
         }
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -918,6 +920,15 @@
     }
     #tab-dashboard.lf-tab-active::after, #tab-reports.lf-tab-active::after, #tab-settings.lf-tab-active::after { transform: scaleX(1); }
 
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            scroll-behavior: auto !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+
     /* Logo: gentle float + pop on hover. */
     div.lf-logo { transition: scale 0.2s var(--ease-spring); }
     div.lf-logo img { animation: lfFloat 6s ease-in-out infinite; }
@@ -930,15 +941,14 @@
 
     /* Theme-toggle icon morphs between sun/moon on theme flip. */
     .theme-toggle-icon {
-        transition: all 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+        transition: transform 220ms ease, opacity 180ms ease, color 180ms ease;
     }
 
     /* ── Filter pills (All/Income/Expense) ── */
     button.lf-pill {
-        transition: transform 0.18s var(--ease-spring), box-shadow 0.18s ease, background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+        transition: transform 0.18s var(--ease-spring), background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
         position: relative;
         overflow: visible;
-        will-change: transform, box-shadow;
     }
     button.lf-pill:hover {
         transform: translateY(-1px) scale(1.025);
@@ -1934,6 +1944,10 @@
         .lf-profile-trigger-meta { color:#94a3b8; font-size:11px; line-height:1.25; }
         .lf-profile-chevron { flex:0 0 18px; width:18px; height:18px; color:#cbd5e1; transition:transform .18s ease; }
         .lf-profile-trigger[aria-expanded="true"] .lf-profile-chevron { transform:rotate(180deg); }
+        .lf-profile-dragging { opacity: 1 !important; background: rgba(16,185,129,.14) !important; outline: 2px solid rgba(16,185,129,.9); box-shadow: 0 14px 32px rgba(16,185,129,.28) !important; transform: scale(1.015); }
+        .lf-profile-reordering, .lf-profile-reordering * { user-select: none !important; -webkit-user-select: none !important; }
+        [data-profile-id] { transition: transform 220ms cubic-bezier(.2,.8,.2,1), box-shadow 180ms ease, opacity 180ms ease, border-color 180ms ease; }
+        @media (prefers-reduced-motion: reduce) { [data-profile-id] { transition-duration: 0ms !important; } }
         .lf-profile-menu { position:fixed; z-index:2147483647; top:0; left:0; right:auto; max-height:min(70dvh, 520px); display:none; flex-direction:column; overflow:hidden; overscroll-behavior:contain; border:1px solid rgba(100,116,139,.55); border-radius:14px; background:#0f172a; box-shadow:0 20px 48px rgba(0,0,0,.48), inset 0 1px rgba(255,255,255,.04); }
         .lf-profile-menu:not(.hidden) { display:flex; }
         .lf-profile-search-wrap { display:flex; align-items:center; gap:9px; padding:10px 11px; border-bottom:1px solid rgba(148,163,184,.17); background:#111c30; }
@@ -2402,7 +2416,32 @@ html, body {
     }
     #backup-export-options .backup-modal-action { box-sizing: border-box !important; height: 46px !important; min-height: 46px !important; max-height: 46px !important; width: 100% !important; }
     #backup-export-options .backup-export-actions { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; align-items: stretch !important; }
-    #backup-export-options .backup-export-actions > button { white-space: nowrap !important; font-size: clamp(11px, 1.2vw, 14px) !important; padding-left: 8px !important; padding-right: 8px !important; }
+    #backup-export-options .backup-export-actions > button { white-space: normal !important; overflow-wrap: anywhere !important; font-size: clamp(11px, 1.2vw, 14px) !important; padding-left: 8px !important; padding-right: 8px !important; }
+    .backup-mobile-label-break { display: none; }
+    @media screen and (max-width: 639px) {
+        #backup-export-options .backup-export-actions,
+        #backup-export-options .backup-export-actions.grid,
+        #backup-export-options .backup-export-actions.grid.grid-cols-2 {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) !important;
+            grid-auto-flow: row !important;
+            width: 100% !important;
+        }
+        #backup-export-options .backup-export-actions > button {
+            display: flex !important;
+            grid-column: 1 / -1 !important;
+            min-width: 0 !important;
+            min-height: 54px !important;
+            height: auto !important;
+            max-height: none !important;
+            white-space: normal !important;
+            overflow-wrap: normal !important;
+            font-size: 14px !important;
+            line-height: 1.25 !important;
+            padding: 10px 14px !important;
+        }
+        #backup-export-options .backup-export-actions .backup-mobile-label-break { display: none !important; }
+    }
     #backup-export-options #single-profile-backup-picker { position: relative !important; min-width: 0 !important; }
     #single-profile-backup-menu {
         position: fixed !important;
@@ -3341,6 +3380,7 @@ html, body {
                 
                 </div>
                 
+                <p class="text-[11px] text-slate-400 dark:text-slate-500 mb-2">Hold and drag a profile to change its order. Use “Set as Main” to choose the default personal profile.</p>
                 <div id="profile-manager-list" class="space-y-2"></div>
                 
                 <div
@@ -3931,7 +3971,9 @@ html, body {
                     ? profiles.map(profile => ({
                         ...profile,
                         archived: profile.archived === true,
-                        archivedAt: profile.archivedAt || null
+                        archivedAt: profile.archivedAt || null,
+                        profileOrder: Number.isFinite(Number(profile.profileOrder)) ? Number(profile.profileOrder) : Number.MAX_SAFE_INTEGER,
+                        isMainProfile: profile.isMainProfile === true
                     }))
                     : [];
             } catch (e) {
@@ -3940,11 +3982,247 @@ html, body {
         }
 
         function getActiveProfiles() {
-            return getProfiles().filter(profile => profile.archived !== true);
+            return getProfiles().filter(profile => profile.archived !== true).sort((a, b) => {
+                const ao = Number.isFinite(Number(a.profileOrder)) ? Number(a.profileOrder) : Number.MAX_SAFE_INTEGER;
+                const bo = Number.isFinite(Number(b.profileOrder)) ? Number(b.profileOrder) : Number.MAX_SAFE_INTEGER;
+                return ao - bo || String(a.name || '').localeCompare(String(b.name || ''));
+            });
         }
 
+        function getMainProfileId() {
+            const profiles = getProfiles().filter(profile => profile.archived !== true);
+            return profiles.find(profile => profile.isMainProfile === true)?.id || profiles[0]?.id || '';
+        }
+
+        async function persistProfileManagerMetadata() {
+            const profiles = getProfiles();
+            const orderedActive = profiles.filter(profile => profile.archived !== true)
+                .sort((a, b) => profileOrderValue(a) - profileOrderValue(b));
+            const orderedArchived = profiles.filter(profile => profile.archived === true)
+                .sort((a, b) => profileOrderValue(a) - profileOrderValue(b));
+            const orderedAll = [...orderedActive, ...orderedArchived];
+            const orderById = new Map(orderedAll.map((profile, index) => [profile.id, index]));
+            profiles.forEach(profile => {
+                if (orderById.has(profile.id)) profile.profileOrder = orderById.get(profile.id);
+                profile.isMainProfile = profile.id === getMainProfileId();
+                profile.updatedAt = Date.now();
+                const blob = loadProfileData(profile.id);
+                blob.cloudDirty = true;
+                saveProfileData(profile.id, blob);
+            });
+            saveProfiles(profiles);
+            renderProfileManager();
+            // Only explicit profile-manager edits write metadata to Sheets. Normal startup sync remains read-first.
+            if (typeof window.startupSync === 'function') {
+                try { await window.startupSync(); }
+                catch (error) { console.warn('Profile metadata sync will retry later:', error); }
+            }
+        }
+
+        async function setMainProfile(profileId) {
+            const profiles = getProfiles();
+            if (!profiles.some(profile => profile.id === profileId && profile.archived !== true)) return;
+            profiles.forEach(profile => { profile.isMainProfile = profile.id === profileId; });
+            saveProfiles(profiles);
+            await persistProfileManagerMetadata();
+        }
+
+        let profileDragId = null;
+        let profilePointerTargetId = null;
+        let profilePointerDragging = false;
+        function profileOrderValue(profile) {
+            const value = Number(profile.profileOrder);
+            return Number.isFinite(value) ? value : Number.MAX_SAFE_INTEGER;
+        }
+        function handleProfileDragStart(event, profileId) {
+            profileDragId = profileId;
+            event.dataTransfer?.setData('text/plain', profileId);
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+        }
+        function handleProfileDragOver(event) {
+            event.preventDefault();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        }
+
+        async function handleProfileDrop(event, targetId) {
+            event.preventDefault();
+            const sourceId = profileDragId || event.dataTransfer?.getData('text/plain');
+            profileDragId = null;
+            if (!sourceId || sourceId === targetId) return;
+
+            const profiles = getProfiles();
+            const source = profiles.find(profile => profile.id === sourceId);
+            const target = profiles.find(profile => profile.id === targetId);
+            if (!source || !target || (source.archived === true) !== (target.archived === true)) return;
+
+            const sourceRow = document.querySelector(`[data-profile-id="${CSS.escape(sourceId)}"]`);
+            const orderedIds = sourceRow?.parentElement
+                ? Array.from(sourceRow.parentElement.querySelectorAll(':scope > [data-profile-id]'), row => row.dataset.profileId)
+                : [];
+            const group = profiles.filter(profile => (profile.archived === true) === (source.archived === true));
+            const orderMap = new Map(orderedIds.map((id, index) => [id, index]));
+            group.sort((a, b) => (orderMap.get(a.id) ?? profileOrderValue(a)) - (orderMap.get(b.id) ?? profileOrderValue(b)));
+            const otherGroup = profiles
+                .filter(profile => (profile.archived === true) !== (source.archived === true))
+                .sort((a, b) => profileOrderValue(a) - profileOrderValue(b));
+            const ordered = source.archived === true ? [...otherGroup, ...group] : [...group, ...otherGroup];
+            ordered.forEach((profile, index) => { profile.profileOrder = index; profile.updatedAt = Date.now(); });
+            saveProfiles(profiles);
+            await persistProfileManagerMetadata();
+        }
+
+        function animateProfileListMutation(container, mutate) {
+            if (!container) { mutate(); return; }
+            const before = new Map(Array.from(container.querySelectorAll('[data-profile-id]'), row => [row, row.getBoundingClientRect()]));
+            mutate();
+            for (const [row, previous] of before) {
+                if (!row.isConnected) continue;
+                const next = row.getBoundingClientRect();
+                const dx = previous.left - next.left;
+                const dy = previous.top - next.top;
+                if (!dx && !dy) continue;
+                row.style.transition = 'none';
+                row.style.transform = `translate(${dx}px, ${dy}px)`;
+                row.getBoundingClientRect();
+                row.style.transition = 'transform 220ms cubic-bezier(.2,.8,.2,1), box-shadow 180ms ease, opacity 180ms ease';
+                row.style.transform = '';
+                row.addEventListener('transitionend', () => { row.style.transition = ''; }, { once: true });
+            }
+        }
+
+        let profilePointerHandle = null;
+        let profilePointerId = null;
+        let profilePointerStartOrder = [];
+        let profilePointerContainer = null;
+        let profilePointerMoved = false;
+
+        function beginProfilePointerDrag(event, profileId, handle) {
+            if (event.button !== 0 || profilePointerDragging) return;
+            event.preventDefault();
+            const row = handle.closest('[data-profile-id]');
+            if (!row || !row.parentElement) return;
+
+            profileDragId = profileId;
+            profilePointerId = event.pointerId;
+            profilePointerTargetId = profileId;
+            profilePointerDragging = true;
+            profilePointerHandle = handle;
+            profilePointerContainer = row.parentElement;
+            profilePointerStartOrder = Array.from(
+                profilePointerContainer.querySelectorAll(':scope > [data-profile-id]'),
+                item => item.dataset.profileId
+            );
+            profilePointerMoved = false;
+
+            try { handle.setPointerCapture(event.pointerId); } catch (_) {}
+            row.classList.add('lf-profile-dragging');
+            row.style.zIndex = '10';
+            row.style.position = 'relative';
+            row.style.pointerEvents = 'none';
+            row.style.boxShadow = '0 14px 32px rgba(16,185,129,.28)';
+            row.style.borderColor = 'rgba(16,185,129,.95)';
+            handle.classList.add('cursor-grabbing');
+            document.body.classList.add('lf-profile-reordering');
+        }
+
+        function moveProfilePointerDrag(event) {
+            if (!profilePointerDragging || event.pointerId !== profilePointerId) return;
+            event.preventDefault();
+
+            const sourceRow = document.querySelector(`[data-profile-id="${CSS.escape(profileDragId || '')}"]`);
+            const container = profilePointerContainer;
+            if (!sourceRow || !container || !container.isConnected) return;
+
+            const profiles = getProfiles();
+            const source = profiles.find(profile => profile.id === profileDragId);
+            if (!source) return;
+
+            // Use geometry instead of elementFromPoint: it remains reliable when the
+            // pointer is outside the first/last row and when mobile captures the pointer.
+            const siblings = Array.from(
+                container.querySelectorAll(':scope > [data-profile-id]')
+            ).filter(row => row !== sourceRow);
+            let insertBefore = null;
+            for (const candidate of siblings) {
+                const rect = candidate.getBoundingClientRect();
+                if (event.clientY < rect.top + rect.height / 2) {
+                    insertBefore = candidate;
+                    break;
+                }
+            }
+
+            const currentNext = sourceRow.nextElementSibling;
+            if ((insertBefore && currentNext === insertBefore) || (!insertBefore && currentNext === null)) return;
+
+            animateProfileListMutation(container, () => {
+                container.insertBefore(sourceRow, insertBefore);
+            });
+            profilePointerMoved = true;
+            profilePointerTargetId = sourceRow.nextElementSibling?.dataset.profileId || '__last__';
+        }
+
+        async function endProfilePointerDrag(event) {
+            if (!profilePointerDragging || (event.pointerId !== undefined && event.pointerId !== profilePointerId)) return;
+            event.preventDefault();
+
+            const sourceId = profileDragId;
+            const sourceRow = sourceId
+                ? document.querySelector(`[data-profile-id="${CSS.escape(sourceId)}"]`)
+                : null;
+            const container = profilePointerContainer;
+            const endOrder = container
+                ? Array.from(container.querySelectorAll(':scope > [data-profile-id]'), row => row.dataset.profileId)
+                : [];
+            const wasMoved = profilePointerStartOrder.length === endOrder.length &&
+                profilePointerStartOrder.some((id, index) => id !== endOrder[index]);
+            const handle = profilePointerHandle;
+
+            profilePointerDragging = false;
+            profilePointerId = null;
+            profilePointerTargetId = null;
+            profilePointerHandle = null;
+            profilePointerContainer = null;
+            profilePointerStartOrder = [];
+            profilePointerMoved = false;
+            profileDragId = null;
+            document.body.classList.remove('lf-profile-reordering');
+
+            if (sourceRow) {
+                sourceRow.classList.remove('lf-profile-dragging');
+                sourceRow.style.zIndex = '';
+                sourceRow.style.position = '';
+                sourceRow.style.pointerEvents = '';
+                sourceRow.style.transform = '';
+                sourceRow.style.boxShadow = '';
+                sourceRow.style.borderColor = '';
+            }
+            if (handle) handle.classList.remove('cursor-grabbing');
+            document.querySelectorAll('[data-profile-id]').forEach(row => { row.style.zIndex = ''; });
+            if (!wasMoved || !sourceRow) return;
+
+            const profiles = getProfiles();
+            const archived = profiles.find(profile => profile.id === sourceId)?.archived === true;
+            const orderedIds = endOrder;
+            const group = profiles.filter(profile => (profile.archived === true) === archived);
+            const orderMap = new Map(orderedIds.map((id, index) => [id, index]));
+            group.sort((a, b) => (orderMap.get(a.id) ?? profileOrderValue(a)) - (orderMap.get(b.id) ?? profileOrderValue(b)));
+            const otherGroup = profiles
+                .filter(profile => (profile.archived === true) !== archived)
+                .sort((a, b) => profileOrderValue(a) - profileOrderValue(b));
+            const ordered = archived ? [...otherGroup, ...group] : [...group, ...otherGroup];
+            const now = Date.now();
+            ordered.forEach((profile, index) => { profile.profileOrder = index; profile.updatedAt = now; });
+            saveProfiles(ordered);
+            await persistProfileManagerMetadata();
+        }
+
+        document.addEventListener('pointermove', moveProfilePointerDrag, { passive: false });
+        document.addEventListener('pointerup', endProfilePointerDrag, { passive: false });
+        document.addEventListener('pointercancel', endProfilePointerDrag, { passive: false });
+
         function getArchivedProfiles() {
-            return getProfiles().filter(profile => profile.archived === true);
+            return getProfiles().filter(profile => profile.archived === true)
+                .sort((a, b) => profileOrderValue(a) - profileOrderValue(b));
         }
 
         function isProfileArchived(profileId) {
@@ -7980,8 +8258,9 @@ async function adoptCloudProfiles(
                         select.value = id;
                         select.dispatchEvent(new Event("change", { bubbles: true }));
                         updateExportProfilePicker();
-                        // Keep the picker open after choosing a profile so users can
-                        // review/change the selection before exporting.
+                        // Close only the profile menu after a choice; keep Export Data open.
+                        closeExportProfilePicker();
+                        trigger.focus({ preventScroll: true });
                     });
                     optionsHost.appendChild(item);
                 });
@@ -8764,8 +9043,14 @@ async function adoptCloudProfiles(
             archiveList.innerHTML = '';
             }
             
-            const activeProfiles =
-            getActiveProfiles();
+            let activeProfiles = getActiveProfiles();
+            if (activeProfiles.length && !activeProfiles.some(profile => profile.isMainProfile === true)) {
+                const profiles = getProfiles();
+                const firstId = activeProfiles[0].id;
+                profiles.forEach(profile => { profile.isMainProfile = profile.id === firstId; });
+                saveProfiles(profiles);
+                activeProfiles = getActiveProfiles();
+            }
             
             const archivedProfiles =
             getArchivedProfiles();
@@ -8832,6 +9117,8 @@ async function adoptCloudProfiles(
                 const row =
                     document.createElement('div');
 
+                row.dataset.profileId = profile.id;
+                row.draggable = false;
                 row.className =
                     "flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl border transition-colors " +
                     (
@@ -8849,6 +9136,19 @@ async function adoptCloudProfiles(
 
                 left.className =
                     "flex items-center gap-3 min-w-0 flex-1";
+
+                const dragHandle = document.createElement('button');
+                dragHandle.type = 'button';
+                dragHandle.className = 'flex-shrink-0 w-8 h-10 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-grab active:cursor-grabbing select-none';
+                dragHandle.style.touchAction = 'none';
+                dragHandle.draggable = false;
+                dragHandle.setAttribute('aria-label', 'Hold and drag to reorder profile');
+                dragHandle.title = 'Hold and drag to reorder';
+                dragHandle.textContent = '⠿';
+                dragHandle.style.fontSize = '24px';
+                dragHandle.style.lineHeight = '1';
+                dragHandle.addEventListener('pointerdown', event => beginProfilePointerDrag(event, profile.id, dragHandle));
+                left.appendChild(dragHandle);
 
                 const avatar =
                     document.createElement('span');
@@ -8902,6 +9202,13 @@ async function adoptCloudProfiles(
                     nameRow.appendChild(
                         activeBadge
                     );
+                }
+
+                if (!archived && profile.id === getMainProfileId()) {
+                    const mainBadge = document.createElement('span');
+                    mainBadge.className = "text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 rounded-full";
+                    mainBadge.textContent = 'Main';
+                    nameRow.appendChild(mainBadge);
                 }
 
                 if (archived) {
@@ -9047,6 +9354,14 @@ async function adoptCloudProfiles(
                                 )
                             )
                         );
+                    }
+
+                    if (profile.id !== getMainProfileId()) {
+                        actions.appendChild(makeProfileActionBtn(
+                            'Set as Main',
+                            'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40',
+                            () => setMainProfile(profile.id)
+                        ));
                     }
 
                     actions.appendChild(
@@ -10333,6 +10648,15 @@ function archiveProfile(
                 showModal('error', 'Select a Profile', 'Choose an active or archived profile to export.');
                 return;
             }
+            let cloudSyncError = null;
+            try {
+                if (typeof window.overwriteProfileFromLocal === 'function') {
+                    await window.overwriteProfileFromLocal(profile);
+                }
+            } catch (error) {
+                cloudSyncError = error;
+                console.error('Single-profile backup cloud overwrite failed:', error);
+            }
             try {
                 const backup = {
                     app: 'LedgerFlow',
@@ -10352,7 +10676,11 @@ function archiveProfile(
                 const filename = `LedgerFlow_Profile_${safeName}_${new Date().toISOString().split('T')[0]}.json`;
                 const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
                 await saveExportBlob(blob, filename, 'application/json');
-                showModal('success', 'Profile Backup Exported', `Saved ${filename}. This backup contains only "${profile.name || 'Profile'}".`);
+                if (cloudSyncError) {
+                    showModal('error', 'Profile Backup Saved — Cloud Sync Failed', `Saved ${filename}, but Google Sheets was not updated: ${cloudSyncError.message || 'Unknown sync error'}. Your downloaded backup is safe; retry after fixing the cloud connection.`);
+                } else {
+                    showModal('success', 'Profile Backup Exported and Synced', `Saved ${filename} and verified that "${profile.name || 'Profile'}" was overwritten in Google Sheets.`);
+                }
             } catch (error) {
                 console.error('Single-profile backup export failed:', error);
                 showModal('error', 'Profile Backup Failed', error?.message || 'Unable to save the profile backup.');
@@ -10425,12 +10753,28 @@ function archiveProfile(
         }
 
         async function exportBackup() {
+            // Capture the local snapshot first so the user's backup remains safe
+            // even if Google Sheets is unavailable or rejects an overwrite.
+            const backup = buildBackupPayload();
+            let cloudSyncError = null;
             try {
-                const backup = buildBackupPayload();
+                if (typeof window.overwriteProfilesFromLocal === 'function') {
+                    await window.overwriteProfilesFromLocal();
+                }
+            } catch (error) {
+                cloudSyncError = error;
+                console.error('Full backup cloud overwrite failed:', error);
+            }
+
+            try {
                 const filename = 'LedgerFlow_Backup_' + new Date().toISOString().split('T')[0] + '.json';
                 const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
                 await saveExportBlob(blob, filename, 'application/json');
-                showModal('success', 'Backup Exported', `Saved ${filename} to your Downloads folder.`);
+                if (cloudSyncError) {
+                    showModal('error', 'Backup Saved — Cloud Sync Failed', `Saved ${filename}, but Google Sheets was not fully updated: ${cloudSyncError.message || 'Unknown sync error'}. Your downloaded backup is safe; retry after fixing the cloud connection.`);
+                } else {
+                    showModal('success', 'Backup Exported and Synced', `Saved ${filename}. All ${backup.profiles.length} profile(s) were overwritten in Google Sheets and verified.`);
+                }
             } catch (error) {
                 console.error('Backup export failed:', error);
                 showModal('error', 'Backup Export Failed', error?.message || 'Unable to save the backup file.');
@@ -11421,7 +11765,7 @@ function archiveProfile(
 
         const LEDGERFLOW_APK_URL = 'https://ledgerflow-pink.vercel.app/LedgerFlow-2.3.15.apk';
         const LEDGERFLOW_RELEASE_API = 'https://api.github.com/repos/aayushj50/LedgerFlow/releases/latest';
-        const LEDGERFLOW_APP_VERSION = '2.3.27';
+        const LEDGERFLOW_APP_VERSION = '2.3.33';
 
         function compareVersions(a, b) {
             const normalize = (value) => String(value || '')
@@ -12440,7 +12784,7 @@ function archiveProfile(
 
 </script>
 
-        <script src="./js/auto-cloud.js?v=30"></script>
+        <script src="./js/auto-cloud.js?v=31"></script>
 
     <!-- Service Worker Registration -->
     <script>
