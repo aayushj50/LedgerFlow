@@ -55,7 +55,11 @@
         }
       })();
     </script>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
+ <link rel="dns-prefetch" href="//cdn.tailwindcss.com">
+ <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+ <link rel="preconnect" href="https://accounts.google.com" crossorigin>
+ <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -68,8 +72,7 @@
             },
         }
     </script>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <script defer src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
+       <script defer src="https://cdn.jsdelivr.net/npm/chart.js" crossorigin="anonymous"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -2835,7 +2838,7 @@ html, body {
                         <select
                             id="filter-month"
                             onchange="renderApp()"
-                            class="lf-select bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-base font-semibold focus:outline-none appearance-none cursor-pointer px-3 py-1.5 mr-3">
+                            class="lf-select bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-base font-semibold focus:outline-none appearance-none cursor-pointer px-3 py-1.5 mr-3" aria-label="Filter transactions by month">
                             <option value="all" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-white">All Months</option>
                             <option value="0" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-white">January</option>
                             <option value="1" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-white">February</option>
@@ -2853,7 +2856,7 @@ html, body {
                         <select
                             id="filter-year"
                             onchange="handleYearChange(this.value)"
-                            class="lf-select bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-base font-semibold focus:outline-none appearance-none cursor-pointer px-3 py-1.5">
+                            class="lf-select bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-base font-semibold focus:outline-none appearance-none cursor-pointer px-3 py-1.5" aria-label="Filter transactions by year">
                         </select>
                     </div>
 
@@ -2876,7 +2879,7 @@ html, body {
                                 id="filter-from-date"
                                 max=""
                                 onchange="renderApp()"
-                                class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5">
+                                class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5" aria-label="Filter transactions from date">
                         </div>
                         <div class="flex items-center gap-1.5">
                             <label class="text-xs text-slate-600 dark:text-slate-300 font-semibold whitespace-nowrap">To:</label>
@@ -2885,7 +2888,7 @@ html, body {
                                 id="filter-to-date"
                                 max=""
                                 onchange="renderApp()"
-                                class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5">
+                                class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5" aria-label="Filter transactions to date">
                         </div>
                     </div>
                 </div>
@@ -2958,7 +2961,7 @@ html, body {
                             <div>
                                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Date</label>
                                 <div id="tx-date-wrapper" class="relative bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden transition-all focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-emerald-500">
-                                    <input type="date" id="tx-date" max="" required class="w-full bg-transparent appearance-none border-0 pl-4 pr-28 py-3 text-slate-700 dark:text-slate-200 outline-none transition-all">
+                                    <input type="date" id="tx-date" max="" required class="w-full bg-transparent appearance-none border-0 pl-4 pr-28 py-3 text-slate-700 dark:text-slate-200 outline-none transition-all" aria-label="Transaction date">
                                     <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                                         <button type="button" onclick="nudgeDate(1)" title="Next day" class="lf-icon-btn w-7 h-7 flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md text-slate-600 dark:text-slate-300 text-sm leading-none transition-all">↑</button>
                                         <button type="button" onclick="nudgeDate(-1)" title="Previous day" class="lf-icon-btn w-7 h-7 flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md text-slate-600 dark:text-slate-300 text-sm leading-none transition-all">↓</button>
@@ -2983,13 +2986,13 @@ html, body {
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Description / Payee</label>
-                                <input type="text" id="tx-description" placeholder="e.g., Office Rent, Salary Received" required class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
+                                <input type="text" id="tx-description" placeholder="e.g., Office Rent, Salary Received" required class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" aria-label="Transaction description">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Amount</label>
                                 <div id="tx-amount-wrapper" class="relative bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden transition-all focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-emerald-500">
                                     <span class="absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400 font-bold">₹</span>
-                                    <input type="number" step="0.01" min="0.01" id="tx-amount" placeholder="0.00" required class="w-full bg-transparent border-0 pl-10 pr-4 py-3 text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:outline-none font-semibold transition-all">
+                                    <input type="number" step="0.01" min="0.01" id="tx-amount" placeholder="0.00" required class="w-full bg-transparent border-0 pl-10 pr-4 py-3 text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:outline-none font-semibold transition-all" aria-label="Transaction amount">
                                 </div>
                             </div>
                             <button id="import-transactions-btn" type="button" onclick="openTransactionImport()" class="w-full border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white/55 dark:bg-slate-900/35 backdrop-blur-xl hover:bg-slate-50/80 dark:hover:bg-slate-800/70 text-emerald-700 dark:text-emerald-300 font-bold py-3 px-4 rounded-xl transition-all duration-300 flex justify-center items-center gap-2 shadow-sm hover:shadow-lg">
@@ -3031,7 +3034,7 @@ html, body {
                         <div id="reconcile-controls" class="space-y-3">
                             <div>
                                 <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Last Checked On</label>
-                                <input type="date" id="reconcile-date" max="" onchange="updateReconcileDate(this.value)" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                                <input type="date" id="reconcile-date" max="" onchange="updateReconcileDate(this.value)" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all" aria-label="Bank reconciliation date">
                             </div>
                             <div class="bg-slate-50 dark:bg-slate-900 p-3 rounded-xl border border-slate-100 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 space-y-1">
                                 <div>&#127919; <span class="font-bold">Next cycle to check:</span></div>
@@ -3053,8 +3056,8 @@ html, body {
                                 <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4.5 h-4.5"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.637 10.637Z"></path></svg>
                                 </span>
-                                <input type="text" id="search-tx" oninput="handleSearchInput()" placeholder="Search by date, description, or amount..." class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl pl-10 pr-10 py-2 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
-                                <button id="search-clear-btn" onclick="clearSearch()" class="lf-icon-btn hidden absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
+                                <input type="text" id="search-tx" oninput="handleSearchInput()" placeholder="Search by date, description, or amount..." class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl pl-10 pr-10 py-2 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" aria-label="Search transactions by date, description, or amount">
+                                <button id="search-clear-btn" onclick="clearSearch()" class="lf-icon-btn hidden absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors" aria-label="Clear transaction search">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                                     </svg>
@@ -3097,7 +3100,7 @@ html, body {
                                 <thead>
                                     <tr class="border-b border-slate-100 dark:border-slate-700 bg-slate-50/30 dark:bg-slate-800/30">
                                         <th class="lf-tbl-check py-4 px-3 w-10">
-                                            <input type="checkbox" id="select-all-check" onclick="toggleSelectAll(this.checked)" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:bg-slate-900 dark:border-slate-600">
+                                            <input type="checkbox" id="select-all-check" onclick="toggleSelectAll(this.checked)" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:bg-slate-900 dark:border-slate-600" aria-label="Select all transactions">
                                         </th>
                                         <th data-sort="date" onclick="setSort('date')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
                                             <span class="inline-flex items-center gap-1.5">Date <span class="sort-arrow text-slate-400 transition-colors">↕</span></span>
@@ -3174,7 +3177,7 @@ html, body {
                         <select
                             id="report-filter-month"
                             onchange="handleReportMonthChange(this.value)"
-                            class="lf-select bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-base font-semibold focus:outline-none appearance-none cursor-pointer px-3 py-1.5 mr-3">
+                            class="lf-select bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-base font-semibold focus:outline-none appearance-none cursor-pointer px-3 py-1.5 mr-3" aria-label="Filter reports by month">
                             <option value="all" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-white">All Months</option>
                             <option value="0" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-white">January</option>
                             <option value="1" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-white">February</option>
@@ -3192,7 +3195,7 @@ html, body {
                         <select
                             id="report-filter-year"
                             onchange="handleReportYearChange(this.value)"
-                            class="lf-select bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-base font-semibold focus:outline-none appearance-none cursor-pointer px-3 py-1.5">
+                            class="lf-select bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-base font-semibold focus:outline-none appearance-none cursor-pointer px-3 py-1.5" aria-label="Filter reports by year">
                         </select>
                     </div>
 
@@ -3214,7 +3217,7 @@ html, body {
                                 type="date"
                                 id="report-filter-from-date"
                                 onchange="handleReportFromDateChange(this.value)"
-                                class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5">
+                                class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5" aria-label="Filter reports from date">
                         </div>
                         <div class="flex items-center gap-1.5">
                             <label class="text-xs text-slate-600 dark:text-slate-300 font-semibold whitespace-nowrap">To:</label>
@@ -3222,7 +3225,7 @@ html, body {
                                 type="date"
                                 id="report-filter-to-date"
                                 onchange="handleReportToDateChange(this.value)"
-                                class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5">
+                                class="lf-input bg-white/10 dark:bg-white/10 border border-slate-500/60 dark:border-slate-500/60 rounded-lg text-slate-800 dark:text-white text-sm font-medium focus:outline-none cursor-pointer px-3 py-1.5" aria-label="Filter reports to date">
                         </div>
                     </div>
                 </div>
@@ -3411,7 +3414,7 @@ html, body {
                 </div>
 
                 <form onsubmit="createProfile(event)" class="mt-6 flex flex-col sm:flex-row gap-3">
-                    <input type="text" id="new-profile-name" placeholder="New profile name (e.g. Business, Travel, Family)" maxlength="40" required class="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
+                    <input type="text" id="new-profile-name" placeholder="New profile name (e.g. Business, Travel, Family)" maxlength="40" required class="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" aria-label="New profile name">
 
                     <button type="submit" class="lf-cta bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-5 rounded-xl transition-all text-sm flex items-center justify-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-4 h-4">
@@ -3500,8 +3503,8 @@ html, body {
                             <button type="button" id="backup-import-continue" onclick="continueBackupImport()" class="lf-cta backup-warning-action rounded-lg px-4 py-2 text-sm font-bold text-white">Choose Backup File</button>
                         </div>
                     </div>
-                    <input type="file" id="import-profile-backup-input" accept="application/json,.json" class="hidden" onchange="importBackup(event, 'profile')">
-                    <input type="file" id="import-full-backup-input" accept="application/json,.json" class="hidden" onchange="importBackup(event, 'full')">
+                    <input type="file" id="import-profile-backup-input" accept="application/json,.json" class="hidden" onchange="importBackup(event, 'profile')" aria-label="Choose a profile backup file to import">
+                    <input type="file" id="import-full-backup-input" accept="application/json,.json" class="hidden" onchange="importBackup(event, 'full')" aria-label="Choose a full LedgerFlow backup file to import">
                     </div>
                 </section>
                 </div>
@@ -3662,7 +3665,7 @@ html, body {
 
             <div>
                 <label for="export-format-trigger" class="block text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">File format</label>
-                <select id="export-format" class="sr-only" tabindex="-1" aria-hidden="true">
+                <select id="export-format" class="sr-only" tabindex="-1" aria-hidden="true" aria-label="Export file format">
                     <option value="csv">CSV</option>
                     <option value="pdf" selected>PDF</option>
                 </select>
