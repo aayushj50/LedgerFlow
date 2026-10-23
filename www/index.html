@@ -2312,6 +2312,9 @@ html, body {
 #panel-reports .overflow-x-auto{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 #panel-reports .report-amount,#panel-reports [data-report-amount]{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;font-variant-numeric:tabular-nums}
 @media(max-width:639px){
+ /* Keep month/year selectors hidden when Date Range mode is active. */
+ #month-year-filter.hidden,#report-month-year-filter.hidden{display:none!important}
+ #month-year-filter:not(.hidden),#report-month-year-filter:not(.hidden){display:flex!important}
  #month-year-filter,#report-month-year-filter{display:flex!important;flex:1 1 100%;width:100%;max-width:100%;min-width:0!important;flex-wrap:nowrap!important;align-items:center;padding-left:0!important;padding-right:0!important;gap:.625rem!important}
  #month-year-filter .lf-custom-select-host,#report-month-year-filter .lf-custom-select-host{flex:1 1 0!important;width:calc(50% - .3125rem)!important;max-width:calc(50% - .3125rem)!important}
  #month-year-filter .lf-custom-select-trigger,#report-month-year-filter .lf-custom-select-trigger{width:100%;max-width:100%;min-height:42px;padding:.5rem .625rem;font-size:1rem;gap:.35rem}
