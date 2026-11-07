@@ -3,9 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>LedgerFlow Terms</title>
-  <style>body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.7;color:#1e293b}h1{color:#059669}</style>
-<style>
+  <title>LedgerFlow Terms of Service</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('lf_theme');
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+        document.documentElement.style.backgroundColor = dark ? '#0b1220' : '#eef7f5';
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.7;color:#1e293b}
+    h1{color:#059669}
+    h2{color:#059669;margin-top:1.5rem}
+    h3{color:#059669;margin-top:1rem}
+    code{background:#f1f5f9;padding:0.125rem 0.375rem;border-radius:4px;font-size:0.9em}
+    .dark code{background:#1e293b}
+    ul{margin:0.5rem 0 0.5rem 1.25rem}
+    li{margin:0.25rem 0}
+    a{color:#059669;text-decoration:none}
+    a:hover{text-decoration:underline}
+    .muted{color:#64748b;font-size:0.9rem}
+    html.dark body{color:#e2e8f0}
+    html.dark .muted{color:#94a3b8}
+    /* Logo animation - matches main app */
+    div.lf-logo { transition: scale 0.2s ease; }
+    div.lf-logo img { animation: lfFloat 6s ease-in-out infinite; }
+    @media (hover: hover) and (pointer: fine) { div.lf-logo:hover { scale: 1.05; } }
+    @keyframes lfFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+    @media (prefers-reduced-motion: reduce) { div.lf-logo img { animation: none; } }
+  </style>
+  <style>
 /* LedgerFlow: global no-glow policy */
 button,
 button:hover,
@@ -26,13 +57,59 @@ button:active,
   text-shadow: none !important;
   filter: none !important;
 }
-</style></head>
+</style>
+<!-- Vercel Speed Insights -->
+<script>
+  window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
+</script>
+<script defer src="/_vercel/speed-insights/script.js"></script>
+</head>
 <body>
-  <h1>LedgerFlow Terms of Service</h1>
-  <p>LedgerFlow is a personal accounting application. Users are responsible for the accuracy of their accounting records and for maintaining access to their Google account.</p>
-  <h2>Google account</h2>
-  <p>Use of Google Drive and Sheets features requires authorization through Google. LedgerFlow cannot recover a Google account or bypass Google's access controls.</p>
+  <header class="flex items-center gap-2 mb-8">
+    <div class="lf-logo w-8 h-8 rounded-xl overflow-hidden flex-shrink-0">
+      <img src="icon-192.png" alt="LedgerFlow" class="w-full h-full object-cover">
+    </div>
+    <span class="text-base font-bold tracking-tight text-slate-900 dark:text-white">LedgerFlow</span>
+  </header>
+  <div class="text-center mb-12">
+    <h1 class="text-4xl font-bold text-emerald-600 dark:text-emerald-400 mb-2">Terms of Service</h1>
+    <p class="muted">Last updated: November 1, 2026</p>
+  </div>
+
+  <h2>Service description</h2>
+  <p>LedgerFlow is a personal accounting application for tracking income, payments, balances, and financial reports. It runs as a Progressive Web App (PWA) and as an Android app via Capacitor.</p>
+
+  <h2>Your Google account</h2>
+  <p>LedgerFlow uses Google Sign-In for authentication and Google Drive/Sheets (via the <code>drive.file</code> scope) to store your ledger data in your own Google account. You are responsible for:</p>
+  <ul>
+    <li>Maintaining access to your Google account</li>
+    <li>The accuracy of your accounting records</li>
+    <li>Managing your Google Drive storage quota</li>
+  </ul>
+  <p>LedgerFlow cannot recover a Google account or bypass Google's access controls.</p>
+
+  <h2>Data ownership</h2>
+  <p>All ledger data (transactions, profiles, categories, tags, budgets, recurring rules, goals, notes, attachments, settings) belongs to you and is stored in your Google Drive. LedgerFlow does not claim ownership of your data.</p>
+
+  <h2>Privacy</h2>
+  <p>Your data is not sold, shared, or used for advertising. No transaction content is sent to analytics or any third-party service. See our <a href="/privacy.html">Privacy Policy</a> for details.</p>
+
   <h2>Availability</h2>
-  <p>The service may depend on Google APIs, browser capabilities, network availability, and Vercel infrastructure.</p>
+  <p>The service depends on Google APIs, browser capabilities, network availability, and Vercel infrastructure. LedgerFlow makes no guarantees of uninterrupted availability.</p>
+
+  <h2>No professional advice</h2>
+  <p>LedgerFlow does not provide financial, tax, legal, or accounting advice. It is a tool for personal record-keeping. Consult qualified professionals for financial decisions.</p>
+
+  <h2>Backup responsibility</h2>
+  <p>While LedgerFlow syncs data to Google Sheets automatically, you are responsible for maintaining your own backups. Export your data regularly using the built-in export features.</p>
+
+  <h2>Disclaimers</h2>
+  <p>The service is provided "as is" without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, and non-infringement.</p>
+
+  <h2>Changes to terms</h2>
+  <p>These terms may be updated. The "Last updated" date above reflects the most recent change. Continued use after changes constitutes acceptance.</p>
+
+  <h2>Contact</h2>
+  <p>Questions or concerns: <a href="mailto:privacy@ledgerflow.app">privacy@ledgerflow.app</a></p>
 </body>
 </html>

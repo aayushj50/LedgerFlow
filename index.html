@@ -2652,7 +2652,13 @@ html, body {
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Welcome to LedgerFlow</h1>
                 <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Sign in with Google. LedgerFlow will automatically create your private Google Sheet and keep your data synchronized across your devices.</p>
             </div>
-            <button id="google-sign-in-btn" type="button" onclick="startGoogleSignIn()" class="mt-7 flex w-full items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700">
+            <div class="mt-5 flex items-start gap-2.5">
+                <input type="checkbox" id="auth-terms-checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 accent-emerald-600 dark:border-slate-600" required>
+                <label for="auth-terms-checkbox" class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    I agree to the <a href="/terms.html" class="underline hover:no-underline">Terms of Service</a> and <a href="/privacy.html" class="underline hover:no-underline">Privacy Policy</a>.
+                </label>
+            </div>
+            <button id="google-sign-in-btn" type="button" onclick="startGoogleSignIn()" class="mt-5 flex w-full items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed">
                 <svg viewBox="0 0 24 24" class="h-5 w-5" aria-hidden="true"><path fill="#4285F4" d="M21.35 12.23c0-.74-.07-1.45-.21-2.13H12v4.03h5.24a4.48 4.48 0 0 1-1.94 2.94v2.44h3.14c1.84-1.69 2.91-4.18 2.91-7.28Z"/><path fill="#34A853" d="M12 21.68c2.63 0 4.84-.87 6.45-2.36l-3.14-2.44c-.87.58-1.98.92-3.31.92-2.54 0-4.7-1.72-5.47-4.03H3.28v2.52A9.75 9.75 0 0 0 12 21.68Z"/><path fill="#FBBC05" d="M6.53 13.77A5.86 5.86 0 0 1 6.22 12c0-.61.11-1.21.31-1.77V7.71H3.28A9.75 9.75 0 0 0 2.25 12c0 1.57.38 3.05 1.03 4.29l3.25-2.52Z"/><path fill="#EA4335" d="M12 6.2c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.83 3.3 14.63 2.32 12 2.32a9.75 9.75 0 0 0-8.72 5.39l3.25 2.52 3.25-2.52C7.3 7.92 9.46 6.2 12 6.2Z"/></svg>
                 <span>Continue with Google</span>
             </button>
@@ -3667,9 +3673,13 @@ html, body {
 
     <!-- Footer Status -->
     <footer class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 py-6 mt-8 transition-colors duration-300 text-xs text-slate-400 w-full">
-        <div class="w-full px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="w-full px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4 text-center md:text-left">
             <div>LedgerFlow - Your personal Ledger</div>
-            <div class="flex space-x-6 text-slate-400">Sync across all your devices easily</div>
+            <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-6 text-slate-400 justify-center md:justify-end">
+                <a href="/privacy.html" class="hover:underline">Privacy Policy</a>
+                <a href="/terms.html" class="hover:underline">Terms of Service</a>
+                <span>Sync across all your devices easily</span>
+            </div>
         </div>
     </footer>
 

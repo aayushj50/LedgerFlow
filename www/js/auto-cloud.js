@@ -295,6 +295,13 @@ async function refreshAccountFromServer() {
   }
 
   async function startGoogleSignIn() {
+    const checkbox = document.getElementById('auth-terms-checkbox');
+    if (checkbox && !checkbox.checked) {
+      const statusEl = document.getElementById('auth-gate-status');
+      if (statusEl) statusEl.textContent = 'Please accept the Terms of Service and Privacy Policy to continue.';
+      checkbox.focus();
+      return false;
+    }
     const connected = await establishGoogleSession({ interactive: true });
     if (connected) { await startupSync(); return true; }
     return false;
