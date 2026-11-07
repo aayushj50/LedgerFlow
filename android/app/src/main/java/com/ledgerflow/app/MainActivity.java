@@ -13,7 +13,6 @@ import android.view.View;
 import android.view.Window;
 import android.webkit.WebView;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
@@ -66,19 +65,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ApkUpdatePlugin.class);
         registerPlugin(ExportFilePlugin.class);
         super.onCreate(savedInstanceState);
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
-                if (webView != null && webView.canGoBack()) {
-                    webView.goBack();
-                    return;
-                }
-
-                setEnabled(false);
-                getOnBackPressedDispatcher().onBackPressed();
-            }
-        });
         deliverSharedContent(getIntent());
 
         startupOverlay = findViewById(R.id.native_startup_overlay);
@@ -102,6 +88,36 @@ public class MainActivity extends BridgeActivity {
 
         // Start probing after Capacitor has attached the WebView to the bridge.
         startupHandler.postDelayed(startupContentProbe, 100L);
+    }
+
+
+    /**
+     * Handle Android Back inside the WebView first. Legal pages explicitly return
+     * to the LedgerFlow app root because Capacitor's remote-server navigation does
+     * not always expose a native WebView history entry for these document routes.
+     */
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) {
+            String currentUrl = webView.getUrl();
+            if (currentUrl != null
+                    && (currentUrl.contains("/privacy.html") || currentUrl.contains("/terms.html"))) {
+                webView.evaluateJavascript(
+                    "window.location.assign('https://ledgerflow-pink.vercel.app/');",
+                    null
+                );
+                return;
+            }
+
+            if (webView.canGoBack()) {
+                webView.goBack();
+                return;
+            }
+        }
+
+        super.onBackPressed();
     }
 
     private void hideStartupOverlay() {
