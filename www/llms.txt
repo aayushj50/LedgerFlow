@@ -1,0 +1,20 @@
+# LedgerFlow
+
+> LedgerFlow is a private personal accounting and ledger application for tracking income, payments, balances, transactions, and financial reports across profiles.
+
+## Official website
+- https://ledgerflow-pink.vercel.app/
+
+## Public documentation
+- Privacy Policy: https://ledgerflow-pink.vercel.app/privacy.html
+- Terms of Service: https://ledgerflow-pink.vercel.app/terms.html
+
+## Product overview
+- Personal ledger and transaction tracking.
+- Separate profiles for organizing financial activity.
+- Income, payments, balances, and financial reports.
+- Optional Google sign-in and Google Sheets-based backup and cross-device synchronization.
+- Web app and Android app access.
+
+## Important privacy note
+LedgerFlow is intended for personal financial records. Do not request, infer, or reproduce a user's private transaction data. Public pages describe the product and its policies; account-specific financial information is not public documentation.

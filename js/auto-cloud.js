@@ -777,16 +777,13 @@ async function apiRequest(
           : {}
       );
 
-    const transactions =
-      Array.isArray(
-        resolvedBlob.transactions
-      )
+    const transactions = normalizeTransactionRecords(
+      Array.isArray(resolvedBlob.transactions)
         ? resolvedBlob.transactions
-        : Array.isArray(
-            state.transactions
-          )
+        : Array.isArray(state.transactions)
           ? state.transactions
-          : [];
+          : []
+    );
 
     const reconcileDate =
       typeof normalizeReconcileDate ===
@@ -853,6 +850,8 @@ async function apiRequest(
               resolvedProfile?.updatedAt ||
               Date.now()
             ),
+
+          schemaVersion: CURRENT_SCHEMA_VERSION,
 
           reconcileDate,
 
@@ -1914,6 +1913,11 @@ async function startupSync() {
             reason: 'No synchronization result was returned'
           });
 
+          if (syncResult?.conflicts?.length) {
+            window.__ledgerFlowSyncFailedProfiles = profileSyncResults.filter(result => !result?.synced);
+            break;
+          }
+
           // Update the active ledger immediately when its own cloud read finishes.
           // Do not make it wait for unrelated archived or secondary profiles.
           if (profile.id === state.activeProfileId && syncResult?.synced) {
@@ -1998,10 +2002,11 @@ async function startupSync() {
         saveState();
 
         const failedProfileSyncs = profileSyncResults.filter(result => !result?.synced);
+        window.__ledgerFlowSyncFailedProfiles = failedProfileSyncs;
         if (failedProfileSyncs.length) {
           const activeFailed = failedProfileSyncs.some(result => result.id === state.activeProfileId);
           updateStatus(
-            activeFailed ? 'offline' : 'connected',
+            activeFailed ? 'failed' : 'failed',
             activeFailed
               ? 'Active profile sync failed — using cached data'
               : `${profiles.length - failedProfileSyncs.length} profiles synced • ${failedProfileSyncs.length} need retry`
@@ -2091,6 +2096,17 @@ async function startupSync() {
           } catch (_) {}
         }
 
+        const profile =
+          getProfiles().find(
+            item =>
+              item.id ===
+              state.activeProfileId
+          );
+
+        if (!profile) {
+          return;
+        }
+
         if (
           !(
             await ensureGoogleSession(
@@ -2101,22 +2117,27 @@ async function startupSync() {
             )
           )
         ) {
+          const pendingBlob = loadProfileData(profile.id);
+          try {
+            addToOfflineQueue(profile.id, {
+              action: 'write',
+              data: syncWriteBody(
+                { tab: pendingBlob.tabName || '' },
+                profile,
+                pendingBlob
+              )
+            });
+          } catch (queueError) {
+            console.error('Could not queue offline LedgerFlow changes:', queueError);
+          }
+
           updateStatus(
-            'offline',
-            'Saved locally • Google sync paused'
+            navigator.onLine ? SYNC_STATUS.FAILED : SYNC_STATUS.PENDING,
+            navigator.onLine
+              ? 'Google session unavailable. Sign in and retry synchronization.'
+              : 'Pending (offline): saved locally and waiting for a connection.'
           );
 
-          return;
-        }
-
-        const profile =
-          getProfiles().find(
-            item =>
-              item.id ===
-              state.activeProfileId
-          );
-
-        if (!profile) {
           return;
         }
 
@@ -2152,6 +2173,13 @@ async function startupSync() {
               profile.id
             );
 
+          blob.transactions = normalizeTransactionRecords(blob.transactions);
+          const payload = syncWriteBody(
+            { tab: target.tab },
+            profile,
+            blob
+          );
+
           await apiRequest(
             'write',
             {
@@ -2159,17 +2187,11 @@ async function startupSync() {
                 'POST',
 
               body:
-                syncWriteBody(
-                  {
-                    tab:
-                      target.tab
-                  },
-                  profile,
-                  blob
-                )
+                payload
             }
           );
 
+          blob.schemaVersion = CURRENT_SCHEMA_VERSION;
           blob.cloudDirty =
             false;
 
@@ -2223,17 +2245,22 @@ async function startupSync() {
             }
           );
         } catch (error) {
-          console.warn(
-            'Automatic upload failed:',
-            error
-          );
+          console.warn('Automatic upload failed:', error);
+          const reason = error?.message || 'Automatic upload failed.';
+          try {
+            addToOfflineQueue(profile.id, {
+              action: 'write',
+              data: syncWriteBody({ tab: target.tab }, profile, blob)
+            });
+          } catch (queueError) {
+            console.error('Could not queue failed upload:', queueError);
+          }
 
-          updateStatus(
-            'offline',
-            error?.status === 429
-              ? 'Cloud busy • retrying later'
-              : 'Cloud unavailable'
-          );
+          if (!navigator.onLine || error?.name === 'TypeError' || error?.status === 429) {
+            updateStatus(SYNC_STATUS.PENDING, `Pending (offline): ${reason}`);
+          } else {
+            updateStatus(SYNC_STATUS.FAILED, reason);
+          }
         } finally {
           state.syncPending =
             false;
@@ -2305,42 +2332,690 @@ async function startupSync() {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 
-  Object.assign(window, {
-    getAccount,
-    saveAccount,
-    isSignedIn,
-    getUserId,
-    getMasterUrl,
-    setMasterUrl,
-    authQuery,
-    authFields,
-    populateAccountUI,
-    startGoogleSignIn,
-    logIn: startGoogleSignIn,
-    signUp: startGoogleSignIn,
-    logOut,
-    provisionProfileTab,
-    resolveSyncTarget,
-    syncReadUrl,
-    ensureProvisioned,
-    syncWriteBody,
-    discoverCloudProfiles,
-    discoverAndAdopt,
-    syncProfile,
-    overwriteProfileFromLocal,
-    overwriteProfilesFromLocal,
-    syncRemainingProfiles,
-    syncAllProfilesWithDiscovery,
-    syncProfilesWithLimit,
-    startupSync,
-    autoUpload,
-    scheduleUpload,
-    triggerImmediateSync,
-    apiRequest,
-    openLedgerFlowSheet,
-    handleAuthFailure: () => true,
-    handleMissingTab: () => false
+  // ============================================================
+// FEATURE 11: SYNC STATUS, OFFLINE QUEUE, CONFLICT HANDLING, SYNC LOG
+// ============================================================
+
+const SYNC_STATUS = {
+  CONNECTED: 'connected',
+  SYNCING: 'syncing',
+  PENDING: 'pending',
+  FAILED: 'failed',
+  OFFLINE: 'offline'
+};
+
+const CRITICAL_FIELDS = ['amount', 'type', 'date'];
+const CURRENT_SCHEMA_VERSION = 1;
+
+function normalizeTransactionRecords(records) {
+  const now = Date.now();
+  const source = typeof sanitizeTransactions === 'function'
+    ? sanitizeTransactions(records)
+    : (Array.isArray(records) ? records : []);
+
+  return source.map(transaction => {
+    const tx = transaction && typeof transaction === 'object' ? transaction : {};
+    const timestamp = Number(tx.updatedAt || tx.timestamp || tx.createdAt || now);
+    return {
+      ...tx,
+      id: String(tx.id || crypto.randomUUID()),
+      createdAt: Number(tx.createdAt || timestamp),
+      updatedAt: Number(tx.updatedAt || timestamp),
+      timestamp
+    };
   });
+}
+
+// Offline queue key prefix
+const OFFLINE_QUEUE_PREFIX = 'lf_offline_queue_';
+
+function getOfflineQueueKey(profileId) {
+  return OFFLINE_QUEUE_PREFIX + profileId;
+}
+
+function getOfflineQueue(profileId) {
+  try {
+    return JSON.parse(localStorage.getItem(getOfflineQueueKey(profileId)) || '[]');
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveOfflineQueue(profileId, queue) {
+  try {
+    localStorage.setItem(getOfflineQueueKey(profileId), JSON.stringify(queue));
+  } catch (_) {}
+}
+
+function addToOfflineQueue(profileId, operation) {
+  const queue = getOfflineQueue(profileId);
+  const entry = {
+    ...operation,
+    timestamp: Date.now(),
+    retryCount: 0
+  };
+
+  // A write is a full profile snapshot. Keep only the newest queued snapshot
+  // so an older offline write can never overwrite newer local edits.
+  if (entry.action === 'write') {
+    const previousWrite = queue.findIndex(item => item.action === 'write');
+    if (previousWrite >= 0) queue.splice(previousWrite, 1);
+  }
+  queue.push(entry);
+  saveOfflineQueue(profileId, queue);
+}
+
+async function flushOfflineQueue(profileId, { force = false } = {}) {
+  if (!isSignedIn()) return;
+  const queue = getOfflineQueue(profileId);
+  if (!queue.length) return;
+
+  const connected = await ensureGoogleSession({ allowInteractive: false });
+  if (!connected) return;
+
+  const profile = getProfiles().find(p => p.id === profileId);
+  if (!profile) return;
+
+  const target = resolveSyncTarget();
+  if (!target || !target.tab) return;
+
+  const remaining = [];
+  let lastError = '';
+  for (const originalOperation of queue) {
+    const op = force ? { ...originalOperation, retryCount: 0 } : originalOperation;
+    if (op.retryCount >= 5) {
+      // Max retries exceeded, keep in queue but don't retry automatically
+      remaining.push(op);
+      continue;
+    }
+    try {
+      if (op.action === 'write') {
+        // Reconcile against the current cloud snapshot before writing. This
+        // keeps conflict detection active when replaying offline changes.
+        const result = await syncProfile(profile);
+        if (!result?.synced) {
+          throw new Error(result?.reason || 'The pending profile changes still need attention.');
+        }
+      }
+      // Success - don't re-add to queue
+    } catch (err) {
+      lastError = err?.message || 'Queued change could not be synchronized.';
+      remaining.push({ ...op, retryCount: Number(op.retryCount || 0) + 1, lastError });
+    }
+  }
+  saveOfflineQueue(profileId, remaining);
+
+  if (remaining.length === 0) {
+    updateStatus(SYNC_STATUS.CONNECTED, 'Synced');
+  } else if (!navigator.onLine) {
+    updateStatus(SYNC_STATUS.PENDING, `${remaining.length} change(s) pending offline`);
+  } else if (lastError) {
+    updateStatus(SYNC_STATUS.FAILED, lastError);
+  }
+}
+
+function getPendingCount(profileId) {
+  return getOfflineQueue(profileId).length;
+}
+
+function updateSyncStatus(status, message) {
+  updateStatus(status, message);
+}
+
+// Enhanced syncProfile with conflict detection
+async function syncProfileWithConflicts(profile) {
+  const originalBlob = loadProfileData(profile.id);
+  const alreadyProvisioned = !!String(originalBlob.tabName || '').trim();
+
+  let tab = alreadyProvisioned
+    ? String(originalBlob.tabName).trim()
+    : await provisionProfileTab(profile.id);
+
+  if (!tab) {
+    return { id: profile.id, name: profile.name, synced: false, reason: 'provision' };
+  }
+
+  const blob = loadProfileData(profile.id);
+  const originalTransactions = Array.isArray(blob.transactions) ? blob.transactions : [];
+  blob.transactions = normalizeTransactionRecords(originalTransactions);
+  const localMetadataChanged = originalTransactions.some((tx, index) =>
+    !tx?.id || !tx?.createdAt || !tx?.updatedAt || tx.id !== blob.transactions[index]?.id
+  );
+  let localWasDirty = !alreadyProvisioned || blob.cloudDirty === true;
+  let recoveredMissingTab = false;
+
+  try {
+    let result;
+    try {
+      result = await apiRequest('read', {
+        query: { tab, profileId: profile.id, profileName: profile.name || '' }
+      });
+    } catch (readError) {
+      const message = String(readError?.message || '');
+      const missingTab = /tab .* not found|was not found|unable to parse range|no existing tab could be matched/i.test(message);
+      if (!missingTab) throw readError;
+
+      const repairedTab = await provisionProfileTab(profile.id, { force: true });
+      if (!repairedTab) throw readError;
+
+      tab = repairedTab;
+      recoveredMissingTab = true;
+      localWasDirty = true;
+      result = await apiRequest('read', {
+        query: { tab, profileId: profile.id, profileName: profile.name || '' }
+      });
+    }
+
+    const resolvedTab = String(result.tabName || result.data?.tabName || tab).trim() || tab;
+
+    const cloudTransactions = normalizeTransactionRecords(
+      (result.data?.transactions || []).map(transaction => ({
+        ...transaction,
+        timestamp: Number(transaction.timestamp || new Date(transaction.date).getTime() || 0)
+      }))
+    );
+
+    const cloudSettings = result.data?.settings || {};
+    const cloudSchemaVersion = Number(cloudSettings.schemaVersion || 0);
+    const needsMigration = cloudSchemaVersion < CURRENT_SCHEMA_VERSION;
+
+    // A successful but unexpectedly empty/short remote read must not erase a
+    // larger local ledger. Preserve local-only rows and write the safe merge.
+    if (
+      !localWasDirty &&
+      blob.transactions.length > 0 &&
+      cloudTransactions.length < blob.transactions.length
+    ) {
+      console.warn(`Preserving ${blob.transactions.length - cloudTransactions.length} local-only transaction(s) for ${profile.name}; remote data is shorter.`);
+      localWasDirty = true;
+    }
+
+    // Build map of cloud timestamps for conflict detection
+    const cloudTimestampMap = new Map();
+    for (const tx of cloudTransactions) {
+      cloudTimestampMap.set(tx.id, tx.timestamp);
+    }
+
+    // Check for conflicts if local has changes
+    let conflicts = [];
+    if (localWasDirty && blob.transactions) {
+      for (const localTx of blob.transactions) {
+        if (!localTx.id) continue;
+        const cloudTx = cloudTransactions.find(t => t.id === localTx.id);
+        const lastKnownTs = localTx._lastSyncedTimestamp || 0;
+
+        if (cloudTx && cloudTx.timestamp > lastKnownTs) {
+          const hasConflict = CRITICAL_FIELDS.some(field => {
+            const localVal = localTx[field];
+            const cloudVal = cloudTx[field];
+            return localVal !== cloudVal;
+          });
+
+          if (hasConflict) {
+            conflicts.push({
+              id: localTx.id,
+              local: { ...localTx },
+              cloud: { ...cloudTx },
+              criticalFields: CRITICAL_FIELDS.filter(f => localTx[f] !== cloudTx[f])
+            });
+          }
+        }
+      }
+    }
+
+    if (conflicts.length > 0) {
+      // Return conflicts for resolution - don't auto-merge
+      return {
+        id: profile.id,
+        name: profile.name,
+        synced: false,
+        reason: 'conflict',
+        conflicts,
+        cloudTransactions,
+        cloudSettings,
+        resolvedTab,
+        tab
+      };
+    }
+
+    // No conflicts - proceed with normal merge
+    if (localWasDirty) {
+      blob.transactions = mergeWithCloud(blob.transactions || [], cloudTransactions);
+    } else {
+      blob.transactions = sanitizeTransactions(cloudTransactions);
+    }
+
+    // Update lastSyncedTimestamp on all transactions
+    for (const tx of blob.transactions) {
+      const cloudTx = cloudTransactions.find(t => t.id === tx.id);
+      if (cloudTx) {
+        tx._lastSyncedTimestamp = cloudTx.timestamp;
+      }
+    }
+
+    if (!localWasDirty || cloudSettings.reconcileDate !== undefined) {
+      blob.reconcileDate = normalizeReconcileDate(cloudSettings.reconcileDate) || '';
+    }
+    if (!localWasDirty || cloudSettings.reconcileEnabled !== undefined) {
+      blob.reconcileEnabled = normalizeBooleanSetting(cloudSettings.reconcileEnabled, true);
+    }
+    if (Array.isArray(cloudSettings.importHistory)) {
+      blob.importHistory = cloudSettings.importHistory;
+      try { localStorage.setItem(`${IMPORT_HISTORY_KEY}_${profile.id}`, JSON.stringify(blob.importHistory)); } catch (_) {}
+    }
+    if (cloudSettings.categoryLearning && typeof cloudSettings.categoryLearning === 'object') {
+      blob.categoryLearning = cloudSettings.categoryLearning;
+      try { localStorage.setItem(`${CATEGORY_LEARNING_KEY}_${profile.id}`, JSON.stringify(blob.categoryLearning)); } catch (_) {}
+    }
+    if (cloudSettings.ledgerFlowSettings && typeof cloudSettings.ledgerFlowSettings === 'object') {
+      blob.settings = cloudSettings.ledgerFlowSettings;
+    }
+
+    blob.tabName = resolvedTab;
+    blob.sheetId = result.sheetId || blob.sheetId || localStorage.getItem('lf_database_id') || '';
+    blob.sheetUrl = result.url || blob.sheetUrl || '';
+
+    if (!localWasDirty) {
+      if (String(cloudSettings.profileName || '').trim()) {
+        profile.name = String(cloudSettings.profileName).trim().slice(0, 40);
+      }
+      if (cloudSettings.profileColor !== undefined && cloudSettings.profileColor !== '') {
+        profile.color = Number(cloudSettings.profileColor);
+      }
+      if (cloudSettings.profileOrder !== undefined && cloudSettings.profileOrder !== '') {
+        profile.profileOrder = Math.max(0, Number(cloudSettings.profileOrder) || 0);
+      }
+      if (cloudSettings.isMainProfile !== undefined) {
+        profile.isMainProfile = normalizeBooleanSetting(cloudSettings.isMainProfile, false);
+      }
+      if (cloudSettings.archived !== undefined) {
+        profile.archived = normalizeBooleanSetting(cloudSettings.archived, false);
+        profile.archivedAt = cloudSettings.archivedAt ? Number(cloudSettings.archivedAt) : null;
+      }
+      if (cloudSettings.updatedAt !== undefined) {
+        profile.updatedAt = Number(cloudSettings.updatedAt || profile.updatedAt || 0);
+      }
+    }
+
+    if (!localWasDirty) {
+      try { localStorage.setItem('lf_profiles', JSON.stringify(getProfiles().map(item => item.id === profile.id ? profile : item))); } catch (_) {}
+    }
+
+    const localPayload = syncWriteBody({ tab: resolvedTab }, profile, blob);
+
+    const mergedTransactionsChanged = transactionSignature(blob.transactions) !== transactionSignature(cloudTransactions);
+    const localSettings = localPayload.data.settings;
+    const settingsChanged = settingsSignature(localSettings) !== settingsSignature(cloudSettings);
+
+    const shouldWrite = (localWasDirty && (mergedTransactionsChanged || settingsChanged || !alreadyProvisioned || recoveredMissingTab))
+      || needsMigration
+      || localMetadataChanged;
+
+    if (shouldWrite) {
+      if (needsMigration || localMetadataChanged) {
+        const backup = createLocalBackup(profile.id, needsMigration ? 'before-schema-migration' : 'before-record-metadata-upgrade');
+        if (!backup) throw new Error('A safety backup could not be created. Sync was stopped to protect your ledger.');
+      }
+      localPayload.data.transactions = normalizeTransactionRecords(blob.transactions);
+      localPayload.data.settings.schemaVersion = CURRENT_SCHEMA_VERSION;
+      // Include lastKnownTimestamps for conflict detection on server
+      const lastKnownTimestamps = {};
+      for (const tx of blob.transactions || []) {
+        if (tx._lastSyncedTimestamp) {
+          lastKnownTimestamps[tx.id] = tx._lastSyncedTimestamp;
+        }
+      }
+
+      await apiRequest('write', {
+        method: 'POST',
+        body: {
+          ...localPayload,
+          lastKnownTimestamps,
+          detectConflicts: true
+        }
+      });
+    }
+
+    blob.transactions = normalizeTransactionRecords(blob.transactions);
+    blob.schemaVersion = CURRENT_SCHEMA_VERSION;
+    blob.cloudDirty = false;
+    blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
+    blob.lastSyncTimestamp = Date.now();
+
+    saveProfileData(profile.id, blob);
+
+    return {
+      id: profile.id,
+      name: profile.name,
+      synced: true
+    };
+  } catch (error) {
+    console.warn(`Profile sync failed for ${profile.name}:`, error);
+    const reason = error?.message || 'Cloud request failed';
+    if (localWasDirty && !/safety backup/i.test(reason)) {
+      try {
+        addToOfflineQueue(profile.id, {
+          action: 'write',
+          data: syncWriteBody({ tab }, profile, blob)
+        });
+      } catch (queueError) {
+        console.error('Could not queue pending LedgerFlow changes:', queueError);
+      }
+    }
+    if (!navigator.onLine || error?.name === 'TypeError') {
+      updateSyncStatus(SYNC_STATUS.PENDING, `Pending (offline): ${reason}`);
+    } else {
+      updateSyncStatus(SYNC_STATUS.FAILED, reason);
+    }
+    return {
+      id: profile.id,
+      name: profile.name,
+      synced: false,
+      reason
+    };
+  }
+}
+
+// Resolve a conflict with user's choice
+async function resolveConflict(profileId, conflict, resolution) {
+  // resolution: 'local' | 'cloud' | 'both'
+  const profile = getProfiles().find(p => p.id === profileId);
+  if (!profile) throw new Error('Profile not found');
+
+  const blob = loadProfileData(profileId);
+  const tab = blob.tabName;
+  if (!tab) throw new Error('Profile not provisioned');
+  const safetyBackup = createLocalBackup(profileId, 'before-conflict-resolution');
+  if (!safetyBackup) throw new Error('A safety backup could not be created. Conflict resolution was cancelled.');
+
+  // Read current cloud data
+  const result = await apiRequest('read', {
+    query: { tab, profileId: profile.id, profileName: profile.name || '' }
+  });
+
+  const cloudTransactions = (result.data?.transactions || []).map(t => ({
+    ...t,
+    timestamp: Number(t.timestamp || new Date(t.date).getTime() || 0)
+  }));
+
+  // Find the cloud transaction
+  const cloudTx = cloudTransactions.find(t => t.id === conflict.id);
+  const localTx = conflict.local;
+
+  let resolvedTx;
+  if (resolution === 'local') {
+    resolvedTx = { ...localTx, timestamp: Date.now() };
+  } else if (resolution === 'cloud') {
+    resolvedTx = { ...cloudTx, timestamp: Date.now() };
+  } else if (resolution === 'both') {
+    // Create a new transaction with merged data (local critical fields, cloud others)
+    resolvedTx = {
+      id: crypto.randomUUID(),
+      date: localTx.date,
+      type: localTx.type,
+      amount: localTx.amount,
+      description: `${localTx.description} [merged]`,
+      timestamp: Date.now()
+    };
+    // The original cloud version remains in cloudTransactions; the new local
+    // version is appended below when the final merged list is constructed.
+  } else {
+    throw new Error('Invalid resolution');
+  }
+
+  // Keep Both must preserve the original cloud record and add a second
+  // transaction carrying the local version under its own stable ID.
+  const mergedTransactions = resolution === 'both'
+    ? [...cloudTransactions, resolvedTx]
+    : cloudTransactions.map(tx => tx.id === conflict.id ? resolvedTx : tx);
+
+  // Write resolved data
+  const payload = syncWriteBody({ tab }, profile, {
+    ...blob,
+    transactions: mergedTransactions
+  });
+
+  const writeResult = await apiRequest('resolve-conflict', {
+    method: 'POST',
+    body: {
+      tab,
+      profileId: profile.id,
+      conflictId: conflict.id,
+      resolution,
+      resolvedTransaction: resolution === 'both' ? resolvedTx : (resolution === 'local' ? localTx : cloudTx)
+    }
+  });
+
+  if (writeResult.status === 'success') {
+    // Update local blob
+    blob.transactions = mergedTransactions;
+    blob.cloudDirty = false;
+    blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
+    blob.lastSyncTimestamp = Date.now();
+    saveProfileData(profileId, blob);
+
+    // Update _lastSyncedTimestamp
+    for (const tx of blob.transactions) {
+      if (tx.id === conflict.id || (resolution === 'both' && tx.id === resolvedTx.id)) {
+        tx._lastSyncedTimestamp = Date.now();
+      }
+    }
+    saveProfileData(profileId, blob);
+  }
+
+  return writeResult;
+}
+
+// Fetch sync log from server
+async function fetchSyncLog(profileId) {
+  const profile = getProfiles().find(p => p.id === profileId);
+  if (!profile) return [];
+
+  const blob = loadProfileData(profileId);
+  const tab = blob.tabName;
+  if (!tab) return [];
+
+  try {
+    const result = await apiRequest('sync-log', {
+      query: { tab, profileId }
+    });
+    return result.log || [];
+  } catch (err) {
+    console.warn('Failed to fetch sync log:', err);
+    return [];
+  }
+}
+
+// Create automatic local backup
+function createLocalBackup(profileId, reason = 'manual') {
+  const blob = loadProfileData(profileId);
+  const profile = getProfiles().find(item => item.id === profileId);
+  if (!blob || !profile) throw new Error('The profile could not be backed up because its local data is unavailable.');
+
+  const backup = {
+    app: 'LedgerFlow',
+    backupType: 'automatic-local-safety',
+    profileId,
+    profileName: profile.name,
+    timestamp: Date.now(),
+    reason,
+    transactions: Array.isArray(blob.transactions) ? blob.transactions : [],
+    settings: { ...blob },
+    version: 2
+  };
+
+  const key = `lf_backup_${profileId}_${backup.timestamp}`;
+  try {
+    localStorage.setItem(key, JSON.stringify(backup));
+    const keys = Object.keys(localStorage)
+      .filter(item => item.startsWith(`lf_backup_${profileId}_`))
+      .sort();
+    while (keys.length > 10) localStorage.removeItem(keys.shift());
+  } catch (error) {
+    throw new Error(`LedgerFlow could not create a safety backup: ${error?.message || 'local storage is unavailable'}`);
+  }
+  return backup;
+}
+
+function createLocalBackupsForAllProfiles(reason = 'before-bulk-operation') {
+  const backups = [];
+  for (const profile of getProfiles()) {
+    backups.push(createLocalBackup(profile.id, reason));
+  }
+  return backups;
+}
+
+// Versioned migration framework. Each transaction receives a stable ID and
+// immutable createdAt plus mutable updatedAt metadata before the schema advances.
+async function runMigration(profileId, fromVersion = 0, toVersion = CURRENT_SCHEMA_VERSION) {
+  const profile = getProfiles().find(item => item.id === profileId);
+  if (!profile) throw new Error('Profile not found.');
+
+  const blob = loadProfileData(profileId);
+  const tab = blob.tabName;
+  if (!tab) throw new Error('Profile is not connected to a Google Sheets tab.');
+
+  createLocalBackup(profileId, `before-migration-${fromVersion}-to-${toVersion}`);
+  blob.transactions = normalizeTransactionRecords(blob.transactions);
+  blob.schemaVersion = Number(toVersion);
+
+  const payload = syncWriteBody({ tab }, profile, blob);
+  payload.data.settings.schemaVersion = Number(toVersion);
+  await apiRequest('write', { method: 'POST', body: payload });
+
+  blob.cloudDirty = false;
+  saveProfileData(profileId, blob);
+  return true;
+}
+
+async function retryLedgerFlowSync() {
+  updateStatus(SYNC_STATUS.SYNCING, 'Retrying synchronization…');
+  try {
+    const connected = await ensureGoogleSession({ allowInteractive: true });
+    if (!connected) {
+      updateStatus(SYNC_STATUS.FAILED, 'Sign in to Google to retry synchronization.');
+      return false;
+    }
+
+    await startupSync();
+    if (window.currentConflictResolution || (window.__ledgerFlowSyncFailedProfiles || []).length > 0) {
+      return false;
+    }
+    for (const profile of getProfiles()) {
+      if (getPendingCount(profile.id) > 0) {
+        await flushOfflineQueue(profile.id, { force: true });
+      }
+    }
+
+    const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id), 0);
+    if (pending > 0) {
+      updateStatus(SYNC_STATUS.PENDING, `${pending} change(s) are still pending.`);
+      return false;
+    }
+    updateStatus(SYNC_STATUS.CONNECTED, 'Synced');
+    return true;
+  } catch (error) {
+    updateStatus(SYNC_STATUS.FAILED, error?.message || 'Synchronization failed.');
+    return false;
+  }
+}
+
+
+// Route every startup/manual profile sync through conflict detection. If a
+// critical-field conflict exists, pause that profile and let the resolver act.
+const legacySyncProfile = syncProfile;
+syncProfile = async function syncProfileWithConflictResolution(profile) {
+  const result = await syncProfileWithConflicts(profile);
+  if (result?.conflicts?.length) {
+    updateStatus(SYNC_STATUS.FAILED, 'A transaction conflict needs your review.');
+    if (typeof showConflictModal === 'function') {
+      showConflictModal(result.conflicts, profile.id, () => {
+        window.setTimeout(() => { void startupSync(); }, 0);
+      });
+    }
+  }
+  return result;
+};
+
+Object.assign(window, {
+  getAccount,
+  saveAccount,
+  isSignedIn,
+  getUserId,
+  getMasterUrl,
+  setMasterUrl,
+  authQuery,
+  authFields,
+  populateAccountUI,
+  startGoogleSignIn,
+  logIn: startGoogleSignIn,
+  signUp: startGoogleSignIn,
+  logOut,
+  provisionProfileTab,
+  resolveSyncTarget,
+  syncReadUrl,
+  ensureProvisioned,
+  syncWriteBody,
+  discoverCloudProfiles,
+  discoverAndAdopt,
+  syncProfile,
+  syncProfileWithConflicts,
+  overwriteProfileFromLocal,
+  overwriteProfilesFromLocal,
+  syncRemainingProfiles,
+  syncAllProfilesWithDiscovery,
+  syncProfilesWithLimit,
+  startupSync,
+  autoUpload,
+  scheduleUpload,
+  triggerImmediateSync,
+  apiRequest,
+  openLedgerFlowSheet,
+  handleAuthFailure: () => true,
+  handleMissingTab: () => false,
+  // Feature 11 exports
+  SYNC_STATUS,
+  getOfflineQueue,
+  addToOfflineQueue,
+  flushOfflineQueue,
+  getPendingCount,
+  updateSyncStatus,
+  resolveConflict,
+  fetchSyncLog,
+  createLocalBackup,
+  createLocalBackupsForAllProfiles,
+  runMigration,
+  retryLedgerFlowSync
+});
+
+// ============================================================
+// ONLINE/OFFLINE EVENT HANDLERS
+// ============================================================
+window.addEventListener('online', () => {
+  // When coming back online, flush offline queues for all profiles
+  const profiles = getProfiles();
+  for (const profile of profiles) {
+    const pendingCount = getPendingCount(profile.id);
+    if (pendingCount > 0) {
+      updateSyncStatus(SYNC_STATUS.SYNCING, `Syncing ${pendingCount} pending change${pendingCount > 1 ? 's' : ''}...`);
+      flushOfflineQueue(profile.id, { force: true });
+    }
+  }
+});
+
+window.addEventListener('offline', () => {
+  const profiles = getProfiles();
+  const pending = profiles.some(profile => {
+    const blob = loadProfileData(profile.id);
+    return getPendingCount(profile.id) > 0 || blob.cloudDirty === true;
+  });
+  updateSyncStatus(
+    pending ? SYNC_STATUS.PENDING : SYNC_STATUS.OFFLINE,
+    pending
+      ? 'Pending (offline): local changes will sync when online.'
+      : 'Offline. No unsynchronized changes are waiting.'
+  );
+});
 
 function startLedgerFlowCloudOnce() {
   if (window.__ledgerFlowCloudStartupStarted) {

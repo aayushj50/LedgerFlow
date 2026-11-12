@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 
 const GOOGLE_SHEETS_API = 'https://sheets.googleapis.com/v4';
 const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
@@ -1245,7 +1245,9 @@ async function readProfile(
       'updatedAt',
       'importHistory',
       'categoryLearning',
-      'ledgerFlowSettings'
+      'ledgerFlowSettings',
+      'schemaVersion',
+      'syncLog'
     ]);
 
   for (
@@ -1457,6 +1459,14 @@ async function upsertProfileSettings(
     [
       'ledgerFlowSettings',
       JSON.stringify(incoming.ledgerFlowSettings && typeof incoming.ledgerFlowSettings === 'object' ? incoming.ledgerFlowSettings : {})
+    ],
+    [
+      'schemaVersion',
+      String(incoming.schemaVersion ?? 1)
+    ],
+    [
+      'syncLog',
+      JSON.stringify(Array.isArray(incoming.syncLog) ? incoming.syncLog.slice(-100) : [])
     ]
   ];
 
@@ -1487,12 +1497,124 @@ async function upsertProfileSettings(
   );
 }
 
+// ============================================================
+// SYNC LOG HELPERS (Feature 11)
+// ============================================================
+
+async function appendSyncLog(
+  token,
+  database,
+  tabName,
+  event,
+  details = {},
+  durationMs = 0
+) {
+  const range = 'ProfileSettings!A1:C';
+  const rows = await readValues(token, database.id, range);
+  const kept = rows.length ? [rows[0]] : [['Profile', 'Key', 'Value']];
+
+  for (const row of rows.slice(1)) {
+    const profile = String(row[0] || '');
+    if (profile === tabName && String(row[1] || '') === 'syncLog') {
+      continue; // skip existing syncLog, we'll append new one
+    }
+    kept.push([row[0] || '', row[1] || '', row[2] ?? '']);
+  }
+
+  let existingLog = [];
+  for (const row of rows.slice(1)) {
+    if (String(row[0] || '') === tabName && String(row[1] || '') === 'syncLog') {
+      try {
+        existingLog = JSON.parse(String(row[2] || '[]'));
+      } catch (_) {
+        existingLog = [];
+      }
+      break;
+    }
+  }
+
+  const newEntry = {
+    timestamp: Date.now(),
+    event,
+    profileId: String(details.profileId || ''),
+    details,
+    durationMs
+  };
+
+  const updatedLog = [newEntry, ...existingLog].slice(0, 100);
+
+  kept.push([
+    tabName,
+    'syncLog',
+    JSON.stringify(updatedLog)
+  ]);
+
+  await clearValues(token, database.id, range);
+  await writeValues(token, database.id, range, kept);
+}
+
+async function readSyncLog(token, database, tabName) {
+  const rows = await readValues(token, database.id, 'ProfileSettings!A1:C');
+  for (const row of rows.slice(1)) {
+    if (String(row[0] || '') === tabName && String(row[1] || '') === 'syncLog') {
+      try {
+        return JSON.parse(String(row[2] || '[]'));
+      } catch (_) {
+        return [];
+      }
+    }
+  }
+  return [];
+}
+
+// ============================================================
+// MIGRATION FRAMEWORK (Feature 11)
+// ============================================================
+
+async function migrateProfileSchema(
+  token,
+  database,
+  tabName,
+  fromVersion,
+  toVersion
+) {
+  // Placeholder for future migrations
+  // Each version increment should have a corresponding migration step
+  // Returns true if migration was performed
+  return false;
+}
+
+async function ensureSchemaVersion(
+  token,
+  database,
+  tabName
+) {
+  const rows = await readValues(token, database.id, 'ProfileSettings!A1:C');
+  for (const row of rows.slice(1)) {
+    if (String(row[0] || '') === tabName && String(row[1] || '') === 'schemaVersion') {
+      const version = parseInt(String(row[2] || '1'), 10);
+      if (version < 1) {
+        // Run migrations from version to current (1)
+        await migrateProfileSchema(token, database, tabName, version, 1);
+      }
+      return version;
+    }
+  }
+  // No schemaVersion found, set to 1
+  await upsertProfileSettings(token, database, tabName, {
+    ...{},
+    schemaVersion: 1
+  });
+  return 1;
+}
+
 async function writeProfile(
   token,
   database,
   tabName,
   data,
-  profileId = ''
+  profileId = '',
+  options = {}
 ) {
   const resolvedTab =
     normalizeTabName(
@@ -1534,6 +1656,63 @@ async function writeProfile(
     database.id,
     resolvedTab
   );
+
+  // ============================================================
+  // CONFLICT DETECTION (Feature 11)
+  // Read existing cloud transactions and compare with incoming
+  // for critical fields: Amount, Type, Date
+  // ============================================================
+  const { lastKnownTimestamps = {}, detectConflicts = false } = options;
+  let conflicts = [];
+
+  if (detectConflicts && Array.isArray(data?.transactions) && data.transactions.length > 0) {
+    try {
+      const cloudData = await readProfile(token, database, resolvedTab, profileId, '');
+      const cloudTxMap = new Map();
+      for (const tx of cloudData.transactions || []) {
+        cloudTxMap.set(tx.id, tx);
+      }
+
+      for (const localTx of data.transactions) {
+        if (!localTx.id) continue;
+        const cloudTx = cloudTxMap.get(localTx.id);
+        const lastKnownTs = lastKnownTimestamps[localTx.id] || 0;
+
+        // Only check for conflicts if cloud has newer data than what client knew about
+        if (cloudTx && cloudTx.timestamp > lastKnownTs) {
+          const criticalFields = ['amount', 'type', 'date'];
+          const hasConflict = criticalFields.some(field => {
+            const localVal = localTx[field];
+            const cloudVal = cloudTx[field];
+            return localVal !== cloudVal;
+          });
+
+          if (hasConflict) {
+            conflicts.push({
+              id: localTx.id,
+              local: { amount: localTx.amount, type: localTx.type, date: localTx.date, description: localTx.description, timestamp: localTx.timestamp },
+              cloud: { amount: cloudTx.amount, type: cloudTx.type, date: cloudTx.date, description: cloudTx.description, timestamp: cloudTx.timestamp },
+              criticalFields: criticalFields.filter(f => localTx[f] !== cloudTx[f])
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Conflict detection failed:', err);
+      // Continue without conflict detection if read fails
+    }
+  }
+
+  if (conflicts.length > 0) {
+    // Return conflicts instead of writing - client will resolve
+    return {
+      status: 'conflict',
+      conflicts,
+      tabName: resolvedTab,
+      sheetId: String(resolvedSheet.properties.sheetId),
+      url: `${database.url}#gid=${resolvedSheet.properties.sheetId}`
+    };
+  }
 
   const rows = [
     [
@@ -2130,14 +2309,39 @@ async function handle(request) {
       ) ||
       '';
 
+    // Feature 11: Conflict detection options
+    const lastKnownTimestamps = body.lastKnownTimestamps || {};
+    const detectConflicts = body.detectConflicts === true;
+
+    const syncStartedAt = Date.now();
     const result =
       await writeProfile(
         token,
         database,
         tab,
         body.data || {},
-        profileId
+        profileId,
+        { lastKnownTimestamps, detectConflicts }
       );
+
+    // Sync history is best-effort: a logging failure must never turn a
+    // successful ledger write into a failed sync or trigger data rollback.
+    try {
+      await appendSyncLog(
+        token,
+        database,
+        tab,
+        result?.status === 'success' ? 'sync_completed' : 'sync_failed',
+        {
+          profileId,
+          recordsSynced: Array.isArray(body.data?.transactions) ? body.data.transactions.length : 0,
+          error: result?.status === 'success' ? '' : String(result?.message || 'Cloud write failed')
+        },
+        Date.now() - syncStartedAt
+      );
+    } catch (logError) {
+      console.warn('LedgerFlow sync log could not be updated:', logError?.message || logError);
+    }
 
     return finish(
       json({
@@ -2160,6 +2364,79 @@ async function handle(request) {
       request,
       session
     );
+  }
+
+  if (action === 'sync-log') {
+    const tab = body.tab || url.searchParams.get('tab') || '';
+    const profileId = body.profileId || url.searchParams.get('profileId') || '';
+    if (!tab) return finish(json({ status: 'error', message: 'Tab name required.' }, 400), request, session);
+    const log = await readSyncLog(token, database, tab);
+    return finish(json({ status: 'success', log }), request, session);
+  }
+
+  if (action === 'resolve-conflict') {
+    const tab = body.tab || url.searchParams.get('tab') || '';
+    const profileId = body.profileId || url.searchParams.get('profileId') || '';
+    const resolution = body.resolution; // 'local' | 'cloud' | 'both'
+    const conflictId = body.conflictId;
+    if (!tab || !conflictId || !resolution) {
+      return finish(json({ status: 'error', message: 'Tab, conflictId, and resolution required.' }, 400), request, session);
+    }
+    if (!['local', 'cloud', 'both'].includes(resolution)) {
+      return finish(json({ status: 'error', message: 'Invalid conflict resolution choice.' }, 400), request, session);
+    }
+
+    // Read the current cloud data
+    const cloudData = await readProfile(token, database, tab, profileId, '');
+    const cloudTxMap = new Map();
+    for (const tx of cloudData.transactions || []) {
+      cloudTxMap.set(tx.id, tx);
+    }
+
+    // Find the conflict in the pending write (we need to re-read the local data from the request)
+    // The client should send the full transaction data with the resolution
+    const resolvedTx = body.resolvedTransaction;
+    if (!resolvedTx || !resolvedTx.id) {
+      return finish(json({ status: 'error', message: 'Resolved transaction data required.' }, 400), request, session);
+    }
+
+    // Keep Both retains the existing cloud record and adds the local version
+    // as a separate transaction. Keep Mine/Theirs replaces the conflicted row.
+    const mergedTransactions = resolution === 'both'
+      ? [
+          ...cloudData.transactions,
+          {
+            ...resolvedTx,
+            id: resolvedTx.id === conflictId ? randomUUID() : resolvedTx.id,
+            timestamp: Date.now(),
+            updatedAt: Date.now()
+          }
+        ]
+      : cloudData.transactions.map(tx => {
+          if (tx.id === conflictId) {
+            return { ...resolvedTx, timestamp: Date.now(), updatedAt: Date.now() };
+          }
+          return tx;
+        });
+
+    // Write the merged data
+    const result = await writeProfile(
+      token,
+      database,
+      tab,
+      { transactions: mergedTransactions, settings: cloudData.settings },
+      profileId
+    );
+
+    if (result.status === 'success') {
+      await appendSyncLog(token, database, tab, 'conflict_resolved', {
+        profileId,
+        conflictId,
+        resolution
+      });
+    }
+
+    return finish(json(result), request, session);
   }
 
   if (action === 'rename') {

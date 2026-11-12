@@ -798,6 +798,9 @@
                     }
                 }
             });
+            if (tabId === 'settings') {
+                renderRecentlyDeletedSection();
+            }
             if (tabId === 'reports') {
                 // Wait until the now-visible Reports panel has completed layout
                 // before creating the chart. This is important on desktop, where
@@ -1178,6 +1181,12 @@
             } else if (status === 'syncing') {
                 badge.className = "cursor-pointer flex items-center space-x-1.5 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/40 px-3 py-1.5 rounded-lg text-xs font-semibold";
                 dot.className = "w-2 h-2 rounded-full bg-amber-500 animate-spin";
+            } else if (status === 'pending') {
+                badge.className = "cursor-pointer flex items-center space-x-1.5 bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-800/40 px-3 py-1.5 rounded-lg text-xs font-semibold";
+                dot.className = "w-2 h-2 rounded-full bg-sky-500";
+            } else if (status === 'failed') {
+                badge.className = "cursor-pointer flex items-center space-x-1.5 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40 px-3 py-1.5 rounded-lg text-xs font-semibold";
+                dot.className = "w-2 h-2 rounded-full bg-rose-500";
             } else if (status === 'offline') {
                 badge.className = "cursor-pointer flex items-center space-x-1.5 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40 px-3 py-1.5 rounded-lg text-xs font-semibold";
                 dot.className = "w-2 h-2 rounded-full bg-rose-500";
@@ -2819,6 +2828,170 @@
             clearTimeout(undoToastTimer);
         }
 
+        // ==========================================================
+        // FEATURE 10: RECENTLY DELETED — 30-day recovery area
+        // ==========================================================
+        const RECENTLY_DELETED_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+        const RECENTLY_DELETED_KEY = 'lf_recently_deleted';
+
+        function getRecentlyDeleted() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(RECENTLY_DELETED_KEY) || '[]');
+                const now = Date.now();
+                // Prune expired entries on read
+                const active = raw.filter(item => now - (item.deletedAt || 0) < RECENTLY_DELETED_TTL_MS);
+                if (active.length !== raw.length) {
+                    localStorage.setItem(RECENTLY_DELETED_KEY, JSON.stringify(active));
+                }
+                return active;
+            } catch (_) { return []; }
+        }
+
+        function saveRecentlyDeleted(items) {
+            try {
+                localStorage.setItem(RECENTLY_DELETED_KEY, JSON.stringify(items));
+            } catch (_) {}
+        }
+
+        function addToRecentlyDeleted(item) {
+            const list = getRecentlyDeleted();
+            const entry = {
+                ...item,
+                deletedAt: Date.now()
+            };
+            list.push(entry);
+            // Keep only the 50 most recent entries
+            if (list.length > 50) list.splice(0, list.length - 50);
+            saveRecentlyDeleted(list);
+            renderRecentlyDeletedSection();
+        }
+
+        function restoreRecentlyDeleted(id) {
+            const list = getRecentlyDeleted();
+            const index = list.findIndex(item => item.id === id);
+            if (index < 0) return false;
+            const item = list[index];
+            list.splice(index, 1);
+            saveRecentlyDeleted(list);
+
+            if (item.type === 'transaction') {
+                pushUndo('Restored deleted transaction');
+                state.transactions.push({
+                    id: item.id || crypto.randomUUID(),
+                    date: item.date,
+                    type: item.txType || 'Payment',
+                    description: item.description,
+                    amount: item.amount,
+                    timestamp: Date.now()
+                });
+                saveState();
+                if (state.autoSync && resolveSyncTarget()) { renderApp(); scheduleUpload(); } else { renderApp(); }
+                showModal('success', 'Transaction Restored', 'The transaction has been restored to your current ledger.');
+            } else if (item.type === 'profile') {
+                const profiles = getProfiles();
+                const existing = profiles.find(p => p.id === item.id || p.name.toLowerCase() === item.name.toLowerCase());
+                const restoredId = existing ? crypto.randomUUID() : item.id;
+                const profileObj = {
+                    id: restoredId,
+                    name: (item.name || 'Restored Profile').slice(0, 40),
+                    color: typeof item.color === 'number' ? item.color : 0,
+                    createdAt: Date.now()
+                };
+                saveProfileData(restoredId, {
+                    transactions: Array.isArray(item.transactions) ? item.transactions : [],
+                    reconcileDate: item.reconcileDate || '',
+                    reconcileEnabled: normalizeBooleanSetting(item.reconcileEnabled, true),
+                    sheetId: '',
+                    sheetUrl: '',
+                    tabName: '',
+                    autoSync: true,
+                    lastSyncTime: null,
+                    lastSyncTimestamp: 0
+                });
+                profiles.push(profileObj);
+                saveProfiles(profiles);
+                clearDeletedProfile(profileObj.name);
+                renderProfileManager();
+                renderProfileSwitcher();
+                showModal('success', 'Profile Restored', `"${profileObj.name}" was successfully restored from Recently Deleted.`);
+            }
+
+            renderRecentlyDeletedSection();
+            return true;
+        }
+
+        function permanentlyDeleteRecentlyDeleted(id, label) {
+            showModal('confirm', 'Permanently Delete', `Permanently delete "${label || 'item'}"? This cannot be undone.`, 'Delete Forever', () => {
+                const list = getRecentlyDeleted();
+                const index = list.findIndex(item => item.id === id);
+                if (index < 0) return;
+                list.splice(index, 1);
+                saveRecentlyDeleted(list);
+                renderRecentlyDeletedSection();
+                showModal('success', 'Deleted Permanently', 'The item was permanently removed.');
+            });
+        }
+
+        function clearExpiredRecentlyDeleted() {
+            const list = getRecentlyDeleted();
+            const now = Date.now();
+            const active = list.filter(item => now - (item.deletedAt || 0) < RECENTLY_DELETED_TTL_MS);
+            saveRecentlyDeleted(active);
+            renderRecentlyDeletedSection();
+        }
+
+        function renderRecentlyDeletedSection() {
+            const section = document.getElementById('recently-deleted-section');
+            const list = document.getElementById('recently-deleted-list');
+            if (!section || !list) return;
+
+            const items = getRecentlyDeleted();
+            if (!items.length) {
+                section.classList.add('hidden');
+                list.innerHTML = '';
+                return;
+            }
+
+            section.classList.remove('hidden');
+
+            const formatDate = (dateStr) => {
+                if (!dateStr) return '—';
+                const d = new Date(dateStr + 'T00:00:00');
+                return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+            };
+
+            const formatMoney = (amount) => {
+                return '₹' + Number(amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            };
+
+            const daysLeft = (deletedAt) => {
+                const remaining = RECENTLY_DELETED_TTL_MS - (Date.now() - deletedAt);
+                return Math.max(0, Math.ceil(remaining / (24 * 60 * 60 * 1000)));
+            };
+
+            list.innerHTML = items.map(item => {
+                const isTx = item.type === 'transaction';
+                const label = isTx
+                    ? `${item.type === 'Receive' ? 'Income' : 'Expense'} · ${formatDate(item.date)} · ${formatMoney(item.amount)} · ${escapeHTML(item.description || '')}`
+                    : `Profile · ${escapeHTML(item.name || '')}`;
+
+                const meta = item.kind === 'profile'
+                    ? `${(item.transactionCount || 0)} transaction(s)`
+                    : `${item.transactionCount || 0} transaction(s)`;
+
+                return `<div class="flex items-center justify-between gap-3 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800">
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-slate-900 dark:text-white truncate">${label}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400">${meta} · ${daysLeft(item.deletedAt)} day(s) left</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="restoreRecentlyDeleted('${item.id}')" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900/60 transition-colors">Restore</button>
+                        <button onclick="permanentlyDeleteRecentlyDeleted('${item.id}', '${escapeHTML(item.description || item.name || '')}')" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60 transition-colors">Delete</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
         // Ctrl/Cmd+Z undoes the last action (skips while typing in a field).
         window.addEventListener('keydown', (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -2871,8 +3044,20 @@
             const count = state.selectedTx.length;
             showModal('confirm', 'Delete Selected', 'Delete ' + count + ' selected transaction' + (count === 1 ? '' : 's') + '?', 'Yes, Delete', () => {
                 pushUndo(count + ' transaction' + (count === 1 ? '' : 's') + ' deleted');
+                const deletedTxs = state.transactions.filter(tx => state.selectedTx.includes(tx.id));
                 state.transactions = state.transactions.filter(tx => !state.selectedTx.includes(tx.id));
                 state.selectedTx = [];
+                // Feature 10: Move to recently deleted for 30-day recovery
+                deletedTxs.forEach(tx => addToRecentlyDeleted({
+                    id: tx.id,
+                    type: 'transaction',
+                    kind: 'transaction',
+                    date: tx.date,
+                    txType: tx.type,
+                    description: tx.description,
+                    amount: tx.amount,
+                    transactionCount: 1
+                }));
                 saveState();
                 if (state.autoSync && resolveSyncTarget()) { renderApp(); scheduleUpload(); } else { renderApp(); }
             });
@@ -2921,7 +3106,21 @@
         function deleteTransaction(id) {
             showModal('confirm', 'Confirm Deletion', 'Are you sure you want to delete this transaction?', 'Yes, Delete', () => {
                 pushUndo('Transaction deleted');
+                const deletedTx = state.transactions.find(tx => tx.id === id);
                 state.transactions = state.transactions.filter(tx => tx.id !== id);
+                // Feature 10: Move to recently deleted for 30-day recovery
+                if (deletedTx) {
+                    addToRecentlyDeleted({
+                        id: deletedTx.id,
+                        type: 'transaction',
+                        kind: 'transaction',
+                        date: deletedTx.date,
+                        txType: deletedTx.type,
+                        description: deletedTx.description,
+                        amount: deletedTx.amount,
+                        transactionCount: 1
+                    });
+                }
                 saveState();
                 if (state.autoSync && resolveSyncTarget()) { renderApp(); scheduleUpload(); } else { renderApp(); }
             });
@@ -3967,20 +4166,37 @@
                         markProfileDeleted(
                             profile.name
                         );
-        
+
+                        // Feature 10: Move to recently deleted for 30-day recovery
+                        const deletedTxCount = Array.isArray(blob.transactions) ? blob.transactions.length : 0;
+                        addToRecentlyDeleted({
+                            id: profile.id,
+                            type: 'profile',
+                            kind: 'profile',
+                            name: profile.name,
+                            color: profile.color,
+                            transactionCount: deletedTxCount,
+                            transactions: Array.isArray(blob.transactions) ? blob.transactions : [],
+                            reconcileDate: blob.reconcileDate || '',
+                            reconcileEnabled: blob.reconcileEnabled !== false,
+                            sheetId: blob.sheetId || '',
+                            sheetUrl: blob.sheetUrl || '',
+                            tabName: blob.tabName || ''
+                        });
+
                         const remaining =
                             getProfiles().filter(
                                 item =>
                                     item.id !==
                                     profile.id
                             );
-        
+
                         localStorage.removeItem(
                             profileStorageKey(
                                 profile.id
                             )
                         );
-        
+
                         saveProfiles(
                             remaining
                         );
@@ -4015,7 +4231,7 @@
                         showModal(
                             'success',
                             'Profile Deleted',
-                            `"${profile.name}" and its Google Sheets profile data were permanently deleted.`
+                            `"${profile.name}" was moved to Recently Deleted. You can restore it from Settings within 30 days.`
                         );
                     } catch (error) {
                         console.error(
@@ -4170,7 +4386,41 @@
                 .catch(error => showModal('error', 'Backup Export Failed', error && error.message ? error.message : 'Unable to save the backup file.'));
         }
 
-        function importBackup(event) {
+        // Added restore preview and automatic safety backups
+        function showRestorePreviewModal(backup, callback) {
+            const modal = document.getElementById('restore-preview-modal');
+            const content = document.getElementById('restore-preview-content');
+            const confirmBtn = document.getElementById('confirm-restore-btn');
+            if (!modal || !content || !confirmBtn) return;
+
+            const profileCount = backup.profiles.length;
+            const totalTransactions = backup.profiles.reduce((sum, p) => sum + (Array.isArray(p.data?.transactions) ? p.data.transactions.length : 0), 0);
+
+            const currentTxCount = state.transactions.length;
+            const diff = totalTransactions - currentTxCount;
+
+            content.innerHTML = `
+                <p class="mb-4">This will replace your current data with the following backup:</p>
+                <ul class="space-y-2 list-disc pl-4">
+                    <li><strong>Profiles:</strong> ${profileCount}</li>
+                    <li><strong>Transactions:</strong> ${totalTransactions} (${diff >= 0 ? '+' : ''}${diff} from current)</li>
+                </ul>
+                <p class="mt-4 text-rose-600 dark:text-rose-400 font-bold">This cannot be undone. An automatic safety backup will be created first.</p>
+            `;
+
+            confirmBtn.onclick = () => {
+                closeRestorePreviewModal();
+                callback();
+            };
+            modal.classList.remove('hidden');
+        }
+
+        function closeRestorePreviewModal() {
+            document.getElementById('restore-preview-modal')?.classList.add('hidden');
+        }
+
+        // Updated importBackup to use the preview and safety backup
+        function importBackup(event, type) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
@@ -4179,33 +4429,29 @@
                 try { backup = JSON.parse(reader.result); }
                 catch (e) { showModal('error', 'Invalid Backup', 'The selected file is not valid JSON.'); resetImportInput(); return; }
 
+                // ... (existing logic for validation)
                 const isSingleProfileBackup = backup && backup.app === 'LedgerFlow' && backup.backupType === 'profile' && backup.profile && typeof backup.profile === 'object' && backup.profile.data && typeof backup.profile.data === 'object';
                 const isFullBackup = backup && backup.app === 'LedgerFlow' && Array.isArray(backup.profiles) && backup.profiles.length > 0;
-                if (!isSingleProfileBackup && !isFullBackup) {
-                    showModal('error', 'Invalid Backup', 'This file is not a valid LedgerFlow full backup or single-profile backup.');
-                    resetImportInput();
-                    return;
-                }
 
                 if (isSingleProfileBackup) {
-                    showModal('confirm', 'Restore Single Profile?', `This will add "${backup.profile.name || 'Profile'}" as a new profile. It will not replace or modify your existing profiles, transactions, or ledger. Continue?`, 'Add Profile', () => {
-                        try {
-                            addRestoredProfile(backup.profile);
-                        } catch (error) {
-                            console.error('Single-profile restore failed:', error);
-                            showModal('error', 'Profile Restore Failed', error?.message || 'Unable to restore this profile.');
-                        }
+                    showModal('confirm', 'Restore Single Profile?', `This will add "${backup.profile.name || 'Profile'}" as a new profile. Continue?`, 'Add Profile', () => {
+                        try { addRestoredProfile(backup.profile); } catch (error) { showModal('error', 'Profile Restore Failed', error?.message || 'Unable to restore.'); }
                     });
                     resetImportInput();
                     return;
                 }
 
-                showModal('confirm', 'Restore Full Backup?', 'This will REPLACE all current profiles and data on this device with the backup. Continue?', 'Restore', () => {
-                    // Restore the shared Master URL (if the backup carried one).
+                if (!isFullBackup) {
+                    showModal('error', 'Invalid Backup', 'Not a valid LedgerFlow full backup.');
+                    resetImportInput();
+                    return;
+                }
+
+                showRestorePreviewModal(backup, () => {
+                    // Feature 10: Create automatic local backup
+                    createLocalBackupsForAllProfiles('before-full-restore');
+
                     if (typeof backup.masterUrl === 'string') setMasterUrl(backup.masterUrl);
-                    // Adopt the backup's namespace code ONLY when this device
-                    // isn't signed in — a signed-in account keeps its own
-                    // workspace uid so restored profiles reconnect there.
                     if (!isSignedIn() && typeof backup.uid === 'string' && /^[A-Za-z0-9]{8}$/.test(backup.uid)) {
                         localStorage.setItem('lf_uid', backup.uid.toUpperCase());
                     }
@@ -4217,17 +4463,13 @@
                         createdAt: p.createdAt || Date.now()
                     }));
 
-                    // Wipe old profile blobs, then write the restored ones with fresh ids
                     getProfiles().forEach(p => localStorage.removeItem(profileStorageKey(p.id)));
                     newProfiles.forEach((p, i) => {
                         const src = backup.profiles[i].data || {};
                         saveProfileData(p.id, {
                             transactions: Array.isArray(src.transactions) ? src.transactions : [],
                             reconcileDate: src.reconcileDate || '',
-                            reconcileEnabled: normalizeBooleanSetting(
-                               src.reconcileEnabled,
-                               true
-                            ),
+                            reconcileEnabled: normalizeBooleanSetting(src.reconcileEnabled, true),
                             sheetId: src.sheetId || '',
                             sheetUrl: src.sheetUrl || '',
                             tabName: src.tabName || '',
@@ -4246,8 +4488,8 @@
                     renderApp();
                     switchTab('dashboard');
                     showModal('success', 'Backup Restored', 'All profiles and data were restored from the backup.');
+                    resetImportInput();
                 });
-                resetImportInput();
             };
             reader.readAsText(file);
         }
@@ -4306,6 +4548,327 @@
             if (modal) modal.classList.add('hidden');
             window.modalConfirmAction = null;
         }
+
+        // ============================================================
+        // FEATURE 11: CONFLICT RESOLUTION MODAL
+        // ============================================================
+        function showConflictModal(conflicts, profileId, onResolve) {
+            const modal = document.getElementById('conflict-modal');
+            const content = document.getElementById('conflict-modal-content');
+            if (!modal || !content) return;
+
+            if (!conflicts || !conflicts.length) {
+                closeConflictModal();
+                return;
+            }
+
+            const conflict = conflicts[0];
+            const localTx = conflict.local;
+            const cloudTx = conflict.cloud;
+            const criticalFields = conflict.criticalFields;
+
+            const formatDate = (dateStr) => {
+                if (!dateStr) return '—';
+                const d = new Date(dateStr + 'T00:00:00');
+                return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+            };
+
+            const formatAmount = (amt) => {
+                return '₹' + Number(amt || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            };
+
+            const fieldLabels = {
+                amount: 'Amount',
+                type: 'Type',
+                date: 'Date',
+                description: 'Description'
+            };
+
+            content.innerHTML = `
+                <div class="lf-mobile-detail-header">
+                    <div>
+                        <p class="lf-mobile-detail-kicker">Conflict Detected</p>
+                        <h3>${conflicts.length} conflict${conflicts.length > 1 ? 's' : ''} need resolution</h3>
+                    </div>
+                    <button type="button" class="lf-mobile-detail-close" aria-label="Close" onclick="closeConflictModal()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="lf-mobile-detail-grid">
+                    <div class="lf-mobile-detail-item">
+                        <span>Transaction ID</span>
+                        <strong>${localTx.id.slice(0, 8)}...</strong>
+                    </div>
+                    <div class="lf-mobile-detail-item">
+                        <span>Remaining conflicts</span>
+                        <strong>${conflicts.length}</strong>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    ${criticalFields.map(field => `
+                        <div class="lf-conflict-field rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">${fieldLabels[field] || field}</div>
+                            <div class="grid grid-cols-3 gap-3">
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase">Local (Yours)</div>
+                                    <div class="mt-1 font-semibold text-slate-900 dark:text-white">
+                                        ${field === 'amount' ? formatAmount(localTx[field]) :
+                                          field === 'type' ? localTx[field] :
+                                          field === 'date' ? formatDate(localTx[field]) :
+                                          localTx[field] || '—'}
+                                    </div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L18 12M12 6l0 12"/></svg>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase">Cloud (Theirs)</div>
+                                    <div class="mt-1 font-semibold text-slate-900 dark:text-white">
+                                        ${field === 'amount' ? formatAmount(cloudTx[field]) :
+                                          field === 'type' ? cloudTx[field] :
+                                          field === 'date' ? formatDate(cloudTx[field]) :
+                                          cloudTx[field] || '—'}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+
+                    ${conflict.criticalFields.includes('description') ? '' : `
+                        <div class="lf-conflict-field rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Description (non-critical)</div>
+                            <div class="grid grid-cols-3 gap-3">
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase">Local</div>
+                                    <div class="mt-1 font-semibold text-slate-900 dark:text-white truncate">${localTx.description || '—'}</div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L18 12M12 6l0 12"/></svg>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase">Cloud</div>
+                                    <div class="mt-1 font-semibold text-slate-900 dark:text-white truncate">${cloudTx.description || '—'}</div>
+                                </div>
+                            </div>
+                        </div>
+                    `}
+                </div>
+
+                <div class="lf-mobile-detail-actions">
+                    <button type="button" onclick="resolveConflictChoice('local')" class="lf-cta bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex-1">
+                        Keep Mine
+                    </button>
+                    <button type="button" onclick="resolveConflictChoice('cloud')" class="lf-cta bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex-1">
+                        Keep Theirs
+                    </button>
+                    <button type="button" onclick="resolveConflictChoice('both')" class="lf-cta bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex-1">
+                        Keep Both
+                    </button>
+                </div>
+            `;
+
+            window.currentConflictResolution = {
+                conflicts,
+                profileId,
+                currentIndex: 0,
+                onResolve
+            };
+
+            modal.classList.remove('hidden');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('lf-mobile-modal-open');
+        }
+
+        window.closeConflictModal = function closeConflictModal() {
+            const modal = document.getElementById('conflict-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('lf-mobile-modal-open');
+            window.currentConflictResolution = null;
+        };
+
+        window.resolveConflictChoice = async function resolveConflictChoice(choice) {
+            const state = window.currentConflictResolution;
+            if (!state) return;
+
+            const { conflicts, profileId, currentIndex, onResolve } = state;
+            const conflict = conflicts[currentIndex];
+
+            try {
+                // Call the auto-cloud.js resolveConflict function
+                const result = await resolveConflict(profileId, conflict, choice);
+
+                if (result.status === 'success') {
+                    // Move to next conflict or finish
+                    if (currentIndex + 1 < conflicts.length) {
+                        state.currentIndex++;
+                        showConflictModal(conflicts.slice(currentIndex + 1), profileId, onResolve);
+                    } else {
+                        closeConflictModal();
+                        if (onResolve) onResolve(true);
+                        showModal('success', 'Conflicts Resolved', 'All conflicts have been resolved and synced.');
+                    }
+                } else {
+                    showModal('error', 'Resolution Failed', result.message || 'Could not resolve conflict.');
+                }
+            } catch (err) {
+                console.error('Conflict resolution error:', err);
+                showModal('error', 'Resolution Failed', err.message || 'Could not resolve conflict.');
+            }
+        };
+
+        // ============================================================
+        // FEATURE 11: SYNC LOG VIEWER
+        // ============================================================
+        async function showSyncLogModal(profileId) {
+            const modal = document.getElementById('sync-log-modal');
+            const content = document.getElementById('sync-log-modal-content');
+            if (!modal || !content) return;
+
+            content.innerHTML = `
+                <div class="lf-mobile-detail-header">
+                    <div>
+                        <p class="lf-mobile-detail-kicker">Sync History</p>
+                        <h3>Recent sync activity</h3>
+                    </div>
+                    <button type="button" class="lf-mobile-detail-close" aria-label="Close" onclick="closeSyncLogModal()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="lf-mobile-detail-grid">
+                    <div class="lf-mobile-detail-item lf-sync-log-loading" style="grid-column: 1 / -1;">
+                        <div class="flex items-center justify-center gap-2 text-slate-500">
+                            <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle class="opacity-25" cx="12" cy="12" r="10" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                            <span>Loading sync log...</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            modal.classList.remove('hidden');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('lf-mobile-modal-open');
+
+            try {
+                const log = await fetchSyncLog(profileId);
+                renderSyncLog(log, content);
+            } catch (err) {
+                console.error('Failed to load sync log:', err);
+                content.innerHTML += `
+                    <div class="lf-mobile-detail-grid">
+                        <div class="lf-mobile-detail-item lf-sync-log-error" style="grid-column: 1 / -1;">
+                            <div class="text-center text-rose-600 dark:text-rose-400 p-4">
+                                Failed to load sync log: ${err.message}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderSyncLog(log, content) {
+            if (!log || !log.length) {
+                content.innerHTML = `
+                    <div class="lf-mobile-detail-header">
+                        <div>
+                            <p class="lf-mobile-detail-kicker">Sync History</p>
+                            <h3>Recent sync activity</h3>
+                        </div>
+                        <button type="button" class="lf-mobile-detail-close" aria-label="Close" onclick="closeSyncLogModal()">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="lf-mobile-detail-grid">
+                        <div class="lf-mobile-detail-item" style="grid-column: 1 / -1; text-align: center; padding: 2rem;">
+                            <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/>
+                            </svg>
+                            <p class="mt-3 text-slate-500 dark:text-slate-400">No sync history yet</p>
+                            <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Sync activity will appear here after your first synchronization.</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const eventIcons = {
+                sync_started: { icon: 'sync', color: 'text-sky-600 dark:text-sky-400', label: 'Sync Started' },
+                sync_completed: { icon: 'check', color: 'text-emerald-600 dark:text-emerald-400', label: 'Sync Completed' },
+                sync_failed: { icon: 'error', color: 'text-rose-600 dark:text-rose-400', label: 'Sync Failed' },
+                conflict_resolved: { icon: 'merge', color: 'text-amber-600 dark:text-amber-400', label: 'Conflict Resolved' },
+                offline_queue_flushed: { icon: 'upload', color: 'text-violet-600 dark:text-violet-400', label: 'Offline Queue Flushed' }
+            };
+
+            const eventIconSVGs = {
+                sync: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>',
+                check: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>',
+                error: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>',
+                merge: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 10-18 0 9 9 0 0018 0Z"/></svg>',
+                upload: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12M12 16.5V3"/></svg>'
+            };
+
+            content.innerHTML = `
+                <div class="lf-mobile-detail-header">
+                    <div>
+                        <p class="lf-mobile-detail-kicker">Sync History</p>
+                        <h3>${log.length} recent event${log.length !== 1 ? 's' : ''}</h3>
+                    </div>
+                    <button type="button" class="lf-mobile-detail-close" aria-label="Close" onclick="closeSyncLogModal()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="lf-sync-log-list space-y-2 max-h-[60vh] overflow-y-auto">
+                    ${log.map(entry => {
+                        const eventInfo = eventIcons[entry.event] || { icon: 'sync', color: 'text-slate-600 dark:text-slate-400', label: entry.event };
+                        const time = new Date(entry.timestamp).toLocaleString('en-IN', {
+                            day: '2-digit', month: 'short', year: 'numeric',
+                            hour: '2-digit', minute: '2-digit', second: '2-digit'
+                        });
+                        const details = entry.details || {};
+                        let detailText = '';
+                        if (details.recordsSynced) detailText += `${details.recordsSynced} records synced. `;
+                        if (details.conflicts) detailText += `${details.conflicts} conflict${details.conflicts !== 1 ? 's' : ''} resolved. `;
+                        if (details.error) detailText += `Error: ${details.error}. `;
+                        if (entry.durationMs) detailText += `(${entry.durationMs}ms)`;
+
+                        return `
+                            <div class="lf-sync-log-entry flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                <div class="${eventInfo.color} flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center bg-opacity-10">
+                                    ${eventIconSVGs[eventInfo.icon] || eventIconSVGs.sync}
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-semibold text-slate-900 dark:text-white text-sm">${eventInfo.label}</span>
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${time}</span>
+                                    </div>
+                                    ${detailText ? `<p class="mt-1 text-xs text-slate-500 dark:text-slate-400 truncate">${detailText}</p>` : ''}
+                                    ${details.profileId ? `<p class="mt-1 text-[10px] text-slate-400 dark:text-slate-500 font-mono">${details.profileId.slice(0, 8)}...</p>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        window.closeSyncLogModal = function closeSyncLogModal() {
+            const modal = document.getElementById('sync-log-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('lf-mobile-modal-open');
+        };
 
         // Initialize App
         // Replay the spring value-pop only when an element's rendered text

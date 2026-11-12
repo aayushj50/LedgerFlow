@@ -18,6 +18,19 @@
     <meta name="mobile-web-app-capable" content="yes">
     <title>LedgerFlow - Personal Accounting</title>
     <meta name="description" content="LedgerFlow is a private personal accounting and ledger app to track income, payments, balances, and financial reports across your profiles.">
+    <link rel="canonical" href="https://ledgerflow-pink.vercel.app/">
+    <meta name="robots" content="index,follow,max-image-preview:large">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="LedgerFlow">
+    <meta property="og:title" content="LedgerFlow - Personal Accounting">
+    <meta property="og:description" content="A private personal accounting and ledger app to track income, payments, balances, and financial reports across your profiles.">
+    <meta property="og:url" content="https://ledgerflow-pink.vercel.app/">
+    <meta property="og:image" content="https://ledgerflow-pink.vercel.app/icon-512.png">
+    <meta property="og:image:alt" content="LedgerFlow app icon">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="LedgerFlow - Personal Accounting">
+    <meta name="twitter:description" content="A private personal accounting and ledger app to track income, payments, balances, and financial reports across your profiles.">
+    <meta name="twitter:image" content="https://ledgerflow-pink.vercel.app/icon-512.png">
     <link rel="icon" type="image/png" href="./icon-192.png">
     <link rel="shortcut icon" href="./icon-192.png">
     <link rel="apple-touch-icon" href="icon-192.png">
@@ -108,6 +121,24 @@
         opacity: 0;
         padding-top: 0 !important;
         padding-bottom: 0 !important;
+        }
+
+        #recently-deleted-content {
+            overflow: hidden;
+            max-height: 5000px;
+            opacity: 1;
+            transition:
+                max-height 0.75s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.35s ease,
+                padding-top 0.75s cubic-bezier(0.4, 0, 0.2, 1),
+                padding-bottom 0.75s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #recently-deleted-content.recently-deleted-collapsed {
+            max-height: 0 !important;
+            opacity: 0;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
         }
 
         #profile-manager-toggle {
@@ -3585,6 +3616,38 @@ html, body {
                 </div>
             </div>
 
+            <!-- Sync History -->
+            <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Sync History</h3>
+                        <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">View recent synchronization activity, conflicts resolved, and offline queue flushes.</p>
+                        <p id="sync-status-reason" class="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400" aria-live="polite">Waiting for synchronization status…</p>
+                    </div>
+                </div>
+                <div class="mt-4 flex flex-col sm:flex-row gap-2">
+                    <button onclick="showSyncLogModal(state.activeProfileId)" class="lf-cta flex-1 bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">View Sync Log</button>
+                    <button onclick="retryLedgerFlowSync()" class="lf-cta flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Retry Sync</button>
+                </div>
+            </div>
+
+            <!-- Recently Deleted: always-visible Settings dropdown directly below Sync History. -->
+            <section id="recently-deleted-section" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-rose-100 dark:border-rose-900 transition-colors duration-300 overflow-hidden">
+                <button type="button" id="recently-deleted-toggle" onclick="toggleRecentlyDeleted()" class="w-full p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors" aria-expanded="false" aria-controls="recently-deleted-content">
+                    <span class="min-w-0">
+                        <span class="flex items-center gap-3 flex-wrap">
+                            <span class="text-lg font-bold text-slate-900 dark:text-white">Recently Deleted</span>
+                            <span id="recently-deleted-count" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300">0 items</span>
+                        </span>
+                        <span class="block mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Items deleted within the last 30 days can be restored or permanently removed.</span>
+                    </span>
+                    <svg id="recently-deleted-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-400 dark:text-slate-500 flex-shrink-0 transition-transform duration-300"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7" /></svg>
+                </button>
+                <div id="recently-deleted-content" class="px-6 pb-6 recently-deleted-collapsed">
+                    <div id="recently-deleted-list" class="space-y-2"></div>
+                </div>
+            </section>
+
             <!-- Android download is intentionally the final Settings section and is only shown on the website. -->
             <div id="android-app-download-card" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 sm:p-6 transition-colors duration-300">
                 <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -3824,6 +3887,22 @@ html, body {
             </div>
         </div>
     </div>  
+
+</div>
+
+    <!-- Conflict Resolution Modal (Feature 11) -->
+    <div id="conflict-modal" onclick="if (event.target === this) closeConflictModal()" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in cursor-pointer overflow-y-auto" style="z-index: 2147483648">
+        <div onclick="event.stopPropagation()" class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] p-6 border border-slate-100 dark:border-slate-700 transform scale-95 transition-all duration-300 cursor-default flex flex-col" role="dialog" aria-modal="true" aria-labelledby="conflict-modal-title">
+            <div id="conflict-modal-content"></div>
+        </div>
+    </div>
+
+    <!-- Sync Log Modal (Feature 11) -->
+    <div id="sync-log-modal" onclick="if (event.target === this) closeSyncLogModal()" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in cursor-pointer overflow-y-auto" style="z-index: 2147483648">
+        <div onclick="event.stopPropagation()" class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] p-6 border border-slate-100 dark:border-slate-700 transform scale-95 transition-all duration-300 cursor-default flex flex-col" role="dialog" aria-modal="true" aria-labelledby="sync-log-modal-title">
+            <div id="sync-log-modal-content"></div>
+        </div>
+    </div>
 
     <!-- Undo toast — appears after destructive actions; restore via Undo -->
     <div id="undo-toast" class="hidden fixed bottom-6 left-0 right-0 z-[999] flex justify-center pointer-events-none">
@@ -5717,17 +5796,36 @@ html, body {
             } else if (status === 'syncing') {
                 badge.className = "cursor-pointer flex items-center space-x-1.5 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/40 px-3 py-1.5 rounded-lg text-xs font-semibold";
                 dot.className = "w-2 h-2 rounded-full bg-amber-500 animate-spin";
-            } else if (status === 'offline') {
+            } else if (status === 'pending') {
+                badge.className = "cursor-pointer flex items-center space-x-1.5 bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-800/40 px-3 py-1.5 rounded-lg text-xs font-semibold";
+                dot.className = "w-2 h-2 rounded-full bg-sky-500";
+            } else if (status === 'failed') {
                 badge.className = "cursor-pointer flex items-center space-x-1.5 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40 px-3 py-1.5 rounded-lg text-xs font-semibold";
-                dot.className = "w-2 h-2 rounded-full bg-rose-500";
+                dot.className = "w-2 h-2 rounded-full bg-rose-500 animate-pulse";
+            } else if (status === 'offline') {
+                badge.className = "cursor-pointer flex items-center space-x-1.5 bg-slate-50 dark:bg-slate-950/30 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-800/40 px-3 py-1.5 rounded-lg text-xs font-semibold";
+                dot.className = "w-2 h-2 rounded-full bg-slate-500";
             }
-            text.innerText = textString;
+            const displayStatus = status === 'connected'
+                ? 'Synced'
+                : status === 'syncing'
+                    ? 'Syncing'
+                    : status === 'pending'
+                        ? 'Pending (offline)'
+                        : status === 'failed'
+                            ? 'Failed'
+                            : 'Offline';
+            text.innerText = displayStatus;
+            badge.title = textString || displayStatus;
+            badge.setAttribute('aria-label', `Sync status: ${displayStatus}. ${textString || ''}`);
+            const statusReason = document.getElementById('sync-status-reason');
+            if (statusReason) statusReason.textContent = textString || displayStatus;
 
             // Keep the mobile menu's sync row in step with the header badge.
             const mDot = document.getElementById('mobile-sync-dot');
             const mText = document.getElementById('mobile-sync-text');
             if (mDot) mDot.className = dot.className;
-            if (mText) mText.innerText = textString;
+            if (mText) mText.innerText = displayStatus;
         }
 
         // Offline-First Merging Logic
@@ -7209,6 +7307,327 @@ async function adoptCloudProfiles(
             document.body.classList.remove('lf-mobile-modal-open');
         };
 
+        // ============================================================
+        // FEATURE 11: CONFLICT RESOLUTION MODAL
+        // ============================================================
+        function showConflictModal(conflicts, profileId, onResolve) {
+            const modal = document.getElementById('conflict-modal');
+            const content = document.getElementById('conflict-modal-content');
+            if (!modal || !content) return;
+
+            if (!conflicts || !conflicts.length) {
+                closeConflictModal();
+                return;
+            }
+
+            const conflict = conflicts[0];
+            const localTx = conflict.local;
+            const cloudTx = conflict.cloud;
+            const criticalFields = conflict.criticalFields;
+
+            const formatDate = (dateStr) => {
+                if (!dateStr) return '—';
+                const d = new Date(dateStr + 'T00:00:00');
+                return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+            };
+
+            const formatAmount = (amt) => {
+                return '₹' + Number(amt || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            };
+
+            const fieldLabels = {
+                amount: 'Amount',
+                type: 'Type',
+                date: 'Date',
+                description: 'Description'
+            };
+
+            content.innerHTML = `
+                <div class="lf-mobile-detail-header">
+                    <div>
+                        <p class="lf-mobile-detail-kicker">Conflict Detected</p>
+                        <h3>${conflicts.length} conflict${conflicts.length > 1 ? 's' : ''} need resolution</h3>
+                    </div>
+                    <button type="button" class="lf-mobile-detail-close" aria-label="Close" onclick="closeConflictModal()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="lf-mobile-detail-grid">
+                    <div class="lf-mobile-detail-item">
+                        <span>Transaction ID</span>
+                        <strong>${localTx.id.slice(0, 8)}...</strong>
+                    </div>
+                    <div class="lf-mobile-detail-item">
+                        <span>Remaining conflicts</span>
+                        <strong>${conflicts.length}</strong>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    ${criticalFields.map(field => `
+                        <div class="lf-conflict-field rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">${fieldLabels[field] || field}</div>
+                            <div class="grid grid-cols-3 gap-3">
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase">Local (Yours)</div>
+                                    <div class="mt-1 font-semibold text-slate-900 dark:text-white">
+                                        ${field === 'amount' ? formatAmount(localTx[field]) :
+                                          field === 'type' ? localTx[field] :
+                                          field === 'date' ? formatDate(localTx[field]) :
+                                          localTx[field] || '—'}
+                                    </div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L18 12M12 6l0 12"/></svg>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase">Cloud (Theirs)</div>
+                                    <div class="mt-1 font-semibold text-slate-900 dark:text-white">
+                                        ${field === 'amount' ? formatAmount(cloudTx[field]) :
+                                          field === 'type' ? cloudTx[field] :
+                                          field === 'date' ? formatDate(cloudTx[field]) :
+                                          cloudTx[field] || '—'}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+
+                    ${conflict.criticalFields.includes('description') ? '' : `
+                        <div class="lf-conflict-field rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Description (non-critical)</div>
+                            <div class="grid grid-cols-3 gap-3">
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase">Local</div>
+                                    <div class="mt-1 font-semibold text-slate-900 dark:text-white truncate">${localTx.description || '—'}</div>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L18 12M12 6l0 12"/></svg>
+                                </div>
+                                <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                    <div class="text-[10px] font-bold text-slate-400 uppercase">Cloud</div>
+                                    <div class="mt-1 font-semibold text-slate-900 dark:text-white truncate">${cloudTx.description || '—'}</div>
+                                </div>
+                            </div>
+                        </div>
+                    `}
+                </div>
+
+                <div class="lf-mobile-detail-actions">
+                    <button type="button" onclick="resolveConflictChoice('local')" class="lf-cta bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex-1">
+                        Keep Mine
+                    </button>
+                    <button type="button" onclick="resolveConflictChoice('cloud')" class="lf-cta bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex-1">
+                        Keep Theirs
+                    </button>
+                    <button type="button" onclick="resolveConflictChoice('both')" class="lf-cta bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex-1">
+                        Keep Both
+                    </button>
+                </div>
+            `;
+
+            window.currentConflictResolution = {
+                conflicts,
+                profileId,
+                currentIndex: 0,
+                onResolve
+            };
+
+            modal.classList.remove('hidden');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('lf-mobile-modal-open');
+        }
+
+        window.closeConflictModal = function closeConflictModal() {
+            const modal = document.getElementById('conflict-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('lf-mobile-modal-open');
+            window.currentConflictResolution = null;
+        };
+
+        window.resolveConflictChoice = async function resolveConflictChoice(choice) {
+            const state = window.currentConflictResolution;
+            if (!state) return;
+
+            const { conflicts, profileId, currentIndex, onResolve } = state;
+            const conflict = conflicts[currentIndex];
+
+            try {
+                // Call the auto-cloud.js resolveConflict function
+                const result = await resolveConflict(profileId, conflict, choice);
+
+                if (result.status === 'success') {
+                    // Move to next conflict or finish
+                    if (currentIndex + 1 < conflicts.length) {
+                        state.currentIndex++;
+                        showConflictModal(conflicts.slice(currentIndex + 1), profileId, onResolve);
+                    } else {
+                        closeConflictModal();
+                        if (onResolve) onResolve(true);
+                        showModal('success', 'Conflicts Resolved', 'All conflicts have been resolved and synced.');
+                    }
+                } else {
+                    showModal('error', 'Resolution Failed', result.message || 'Could not resolve conflict.');
+                }
+            } catch (err) {
+                console.error('Conflict resolution error:', err);
+                showModal('error', 'Resolution Failed', err.message || 'Could not resolve conflict.');
+            }
+        };
+
+        // ============================================================
+        // FEATURE 11: SYNC LOG VIEWER
+        // ============================================================
+        async function showSyncLogModal(profileId) {
+            const modal = document.getElementById('sync-log-modal');
+            const content = document.getElementById('sync-log-modal-content');
+            if (!modal || !content) return;
+
+            content.innerHTML = `
+                <div class="lf-mobile-detail-header">
+                    <div>
+                        <p class="lf-mobile-detail-kicker">Sync History</p>
+                        <h3 class="text-sm font-semibold" style="font-size: 18px !important; line-height: 1.35;">Recent sync activity</h3>
+                    </div>
+                    <button type="button" class="lf-mobile-detail-close" aria-label="Close" onclick="closeSyncLogModal()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="lf-mobile-detail-grid">
+                    <div class="lf-mobile-detail-item lf-sync-log-loading" style="grid-column: 1 / -1;">
+                        <div class="flex items-center justify-center gap-2 text-slate-500">
+                            <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle class="opacity-25" cx="12" cy="12" r="10" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                            <span>Loading sync log...</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            modal.classList.remove('hidden');
+            modal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('lf-mobile-modal-open');
+
+            try {
+                const log = await fetchSyncLog(profileId);
+                renderSyncLog(log, content);
+            } catch (err) {
+                console.error('Failed to load sync log:', err);
+                content.innerHTML += `
+                    <div class="lf-mobile-detail-grid">
+                        <div class="lf-mobile-detail-item lf-sync-log-error" style="grid-column: 1 / -1;">
+                            <div class="text-center text-rose-600 dark:text-rose-400 p-4">
+                                Failed to load sync log: ${err.message}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderSyncLog(log, content) {
+            if (!log || !log.length) {
+                content.innerHTML = `
+                    <div class="lf-mobile-detail-header">
+                        <div>
+                            <p class="lf-mobile-detail-kicker">Sync History</p>
+                            <h3 class="text-sm font-semibold" style="font-size: 18px !important; line-height: 1.35;">Recent sync activity</h3>
+                        </div>
+                        <button type="button" class="lf-mobile-detail-close" aria-label="Close" onclick="closeSyncLogModal()">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="lf-mobile-detail-grid">
+                        <div class="lf-mobile-detail-item mt-3" style="grid-column: 1 / -1; text-align: center; padding: 2rem;">
+                            <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/>
+                            </svg>
+                            <p class="mt-3 text-slate-500 dark:text-slate-400">No sync history yet</p>
+                            <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Sync activity will appear here after your first synchronization.</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const eventIcons = {
+                sync_started: { icon: 'sync', color: 'text-sky-600 dark:text-sky-400', label: 'Sync Started' },
+                sync_completed: { icon: 'check', color: 'text-emerald-600 dark:text-emerald-400', label: 'Sync Completed' },
+                sync_failed: { icon: 'error', color: 'text-rose-600 dark:text-rose-400', label: 'Sync Failed' },
+                conflict_resolved: { icon: 'merge', color: 'text-amber-600 dark:text-amber-400', label: 'Conflict Resolved' },
+                offline_queue_flushed: { icon: 'upload', color: 'text-violet-600 dark:text-violet-400', label: 'Offline Queue Flushed' }
+            };
+
+            const eventIconSVGs = {
+                sync: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>',
+                check: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>',
+                error: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>',
+                merge: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 10-18 0 9 9 0 0018 0Z"/></svg>',
+                upload: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12M12 16.5V3"/></svg>'
+            };
+
+            content.innerHTML = `
+                <div class="lf-mobile-detail-header">
+                    <div>
+                        <p class="lf-mobile-detail-kicker">Sync History</p>
+                        <h3>${log.length} recent event${log.length !== 1 ? 's' : ''}</h3>
+                    </div>
+                    <button type="button" class="lf-mobile-detail-close" aria-label="Close" onclick="closeSyncLogModal()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="lf-sync-log-list space-y-2 max-h-[60vh] overflow-y-auto">
+                    ${log.map(entry => {
+                        const eventInfo = eventIcons[entry.event] || { icon: 'sync', color: 'text-slate-600 dark:text-slate-400', label: entry.event };
+                        const time = new Date(entry.timestamp).toLocaleString('en-IN', {
+                            day: '2-digit', month: 'short', year: 'numeric',
+                            hour: '2-digit', minute: '2-digit', second: '2-digit'
+                        });
+                        const details = entry.details || {};
+                        let detailText = '';
+                        if (details.recordsSynced) detailText += `${details.recordsSynced} records synced. `;
+                        if (details.conflicts) detailText += `${details.conflicts} conflict${details.conflicts !== 1 ? 's' : ''} resolved. `;
+                        if (details.error) detailText += `Error: ${details.error}. `;
+                        if (entry.durationMs) detailText += `(${entry.durationMs}ms)`;
+
+                        return `
+                            <div class="lf-sync-log-entry flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                                <div class="${eventInfo.color} flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center bg-opacity-10">
+                                    ${eventIconSVGs[eventInfo.icon] || eventIconSVGs.sync}
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-semibold text-slate-900 dark:text-white text-sm">${eventInfo.label}</span>
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${time}</span>
+                                    </div>
+                                    ${detailText ? `<p class="mt-1 text-xs text-slate-500 dark:text-slate-400 truncate">${detailText}</p>` : ''}
+                                    ${details.profileId ? `<p class="mt-1 text-[10px] text-slate-400 dark:text-slate-500 font-mono">${details.profileId.slice(0, 8)}...</p>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        window.closeSyncLogModal = function closeSyncLogModal() {
+            const modal = document.getElementById('sync-log-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('lf-mobile-modal-open');
+        };
+
         // Clean event listener handling single-click row expansion and instant background dismissal
         document.addEventListener('click', function(event) {
             const modal = document.getElementById('mobile-tx-details-modal');
@@ -7703,7 +8122,7 @@ async function adoptCloudProfiles(
                 const tx = state.transactions.find(t => t.id === editingId);
                 if (tx) {
                     pushUndo('Transaction edited');
-                    tx.date = dateValue; tx.type = typeValue; tx.description = descValue; tx.amount = amountValue; tx.timestamp = Date.now(); if(tx.category) learnCategory(descValue,tx.category);
+                    tx.date = dateValue; tx.type = typeValue; tx.description = descValue; tx.amount = amountValue; tx.timestamp = Date.now(); tx.updatedAt = tx.timestamp; if (!tx.createdAt) tx.createdAt = tx.timestamp; if(tx.category) learnCategory(descValue,tx.category);
                 }
                 editingId = null;
                 const formTitle = document.getElementById('form-title');
@@ -7713,7 +8132,8 @@ async function adoptCloudProfiles(
                     formSubmitBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg> Add Transaction`;
                 }
             } else {
-                const newTx = { id: crypto.randomUUID(), date: dateValue, description: descValue, type: typeValue, amount: amountValue, timestamp: Date.now() };
+                const createdAt = Date.now();
+                const newTx = { id: crypto.randomUUID(), date: dateValue, description: descValue, type: typeValue, amount: amountValue, timestamp: createdAt, createdAt, updatedAt: createdAt };
                 state.transactions.push(newTx);
             }
 
@@ -7768,8 +8188,135 @@ async function adoptCloudProfiles(
             };
         }
 
-        function pushUndo(label) {
-            undoStack.push({ label, snap: snapshotForUndo() });
+        const RECENTLY_DELETED_KEY = 'lf_recently_deleted';
+        const RECENTLY_DELETED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+        function getRecentlyDeleted() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(RECENTLY_DELETED_KEY) || '[]');
+                const now = Date.now();
+                const active = Array.isArray(raw) ? raw.filter(item => item && Number(item.deletedAt) > 0 && now - Number(item.deletedAt) < RECENTLY_DELETED_TTL_MS) : [];
+                if (active.length !== raw.length) localStorage.setItem(RECENTLY_DELETED_KEY, JSON.stringify(active));
+                return active;
+            } catch (_) { return []; }
+        }
+
+        function saveRecentlyDeleted(items) {
+            try { localStorage.setItem(RECENTLY_DELETED_KEY, JSON.stringify(items)); }
+            catch (error) { console.error('Recently Deleted could not be saved:', error); throw new Error('There is not enough local storage to save this recovery item. Free device storage and try again.'); }
+        }
+
+        function addManyToRecentlyDeleted(entries) {
+            const items = getRecentlyDeleted();
+            const deletedAt = Date.now();
+            for (const item of entries || []) items.push({ ...item, recoveryId: item.recoveryId || crypto.randomUUID(), deletedAt });
+            saveRecentlyDeleted(items);
+            renderRecentlyDeletedSection();
+        }
+
+        function addToRecentlyDeleted(item) { addManyToRecentlyDeleted([item]); }
+
+        function removeRecentlyDeleted(recoveryIds) {
+            const ids = new Set(recoveryIds || []);
+            saveRecentlyDeleted(getRecentlyDeleted().filter(item => !ids.has(item.recoveryId)));
+            renderRecentlyDeletedSection();
+        }
+
+        function restoreRecentlyDeleted(recoveryId) {
+            const items = getRecentlyDeleted();
+            const index = items.findIndex(item => item.recoveryId === recoveryId);
+            if (index < 0) return false;
+            const item = items[index];
+            if (item.type === 'transaction') {
+                if (state.transactions.some(tx => tx.id === item.id)) {
+                    showModal('error', 'Already Restored', 'This transaction already exists in the active ledger.');
+                    return false;
+                }
+                state.transactions.push({ id: item.id || crypto.randomUUID(), date: item.date, type: item.txType || 'Payment', description: item.description || '', amount: Number(item.amount) || 0, timestamp: item.timestamp || Date.now() });
+                saveState(); renderApp();
+                if (state.autoSync && resolveSyncTarget()) scheduleUpload();
+            } else if (item.type === 'profile') {
+                const profiles = getProfiles();
+                const base = String(item.name || 'Restored Profile').slice(0, 40);
+                let name = base, suffix = 2;
+                while (profiles.some(p => String(p.name).toLowerCase() === name.toLowerCase())) name = `${base.slice(0, 32)} (Restored ${suffix++})`;
+                const profile = { id: crypto.randomUUID(), name, color: Number(item.color) || 0, createdAt: Date.now(), archived: item.archived === true, archivedAt: item.archivedAt || null };
+                saveProfileData(profile.id, { ...(item.data || {}), transactions: Array.isArray(item.transactions) ? item.transactions : (Array.isArray(item.data?.transactions) ? item.data.transactions : []), sheetId: '', sheetUrl: '', tabName: '', autoSync: true, lastSyncTime: null, lastSyncTimestamp: 0 });
+                saveProfiles([...profiles, profile]);
+                if (typeof clearDeletedProfile === 'function') clearDeletedProfile(profile.name);
+                renderProfileManager(); renderProfileSwitcher();
+            }
+            items.splice(index, 1); saveRecentlyDeleted(items); renderRecentlyDeletedSection();
+            showModal('success', 'Restored', item.type === 'profile' ? 'The profile has been restored.' : 'The transaction has been restored.');
+            return true;
+        }
+
+        function permanentlyDeleteRecentlyDeleted(recoveryId) {
+            showModal('confirm', 'Delete Forever?', 'This item will be permanently removed from Recently Deleted.', 'Delete Forever', () => {
+                saveRecentlyDeleted(getRecentlyDeleted().filter(item => item.recoveryId !== recoveryId));
+                renderRecentlyDeletedSection();
+            });
+        }
+
+        function toggleRecentlyDeleted() {
+            const content = document.getElementById('recently-deleted-content');
+            const toggle = document.getElementById('recently-deleted-toggle');
+            const chevron = document.getElementById('recently-deleted-chevron');
+            if (!content || !toggle) return;
+
+            const isCollapsed = content.classList.contains('recently-deleted-collapsed');
+
+            if (isCollapsed) {
+                // Expand with the same measured-height slide used by Profile Manager.
+                content.classList.remove('recently-deleted-collapsed');
+                content.style.maxHeight = '0px';
+                void content.offsetHeight;
+                content.style.maxHeight = `${content.scrollHeight}px`;
+                content.style.opacity = '1';
+
+                const handleOpenEnd = (event) => {
+                    if (event.propertyName !== 'max-height') return;
+                    if (!content.classList.contains('recently-deleted-collapsed')) {
+                        content.style.maxHeight = '5000px';
+                    }
+                    content.removeEventListener('transitionend', handleOpenEnd);
+                };
+                content.addEventListener('transitionend', handleOpenEnd);
+            } else {
+                // Animate from the current measured height down to zero.
+                content.style.maxHeight = `${content.scrollHeight}px`;
+                content.style.opacity = '1';
+                void content.offsetHeight;
+                requestAnimationFrame(() => {
+                    content.classList.add('recently-deleted-collapsed');
+                    content.style.maxHeight = '0px';
+                });
+            }
+
+            toggle.setAttribute('aria-expanded', String(isCollapsed));
+            if (chevron) chevron.classList.toggle('rotate-180', isCollapsed);
+        }
+
+        function renderRecentlyDeletedSection() {
+            const list = document.getElementById('recently-deleted-list');
+            const count = document.getElementById('recently-deleted-count');
+            if (!list) return;
+            const items = getRecentlyDeleted().sort((a, b) => b.deletedAt - a.deletedAt);
+            if (count) count.textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
+            if (!items.length) {
+                list.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-5 text-center text-sm text-slate-500 dark:text-slate-400">Nothing has been deleted recently. Deleted items will appear here for 30 days.</div>';
+                return;
+            }
+            list.innerHTML = items.map(item => {
+                const tx = item.type === 'transaction';
+                const label = tx ? `${escapeHTML(item.description || 'Transaction')} · ${escapeHTML(item.date || '—')} · ₹${Number(item.amount || 0).toLocaleString('en-IN')}` : `Profile · ${escapeHTML(item.name || 'Untitled')}`;
+                const days = Math.max(0, Math.ceil((RECENTLY_DELETED_TTL_MS - (Date.now() - item.deletedAt)) / 86400000));
+                return `<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3"><div class="min-w-0"><div class="text-sm font-semibold text-slate-900 dark:text-white">${label}</div><div class="text-xs text-slate-500 mt-1">${tx ? 'Transaction' : `${(item.transactions || item.data?.transactions || []).length} transaction(s)`} · ${days} day(s) remaining</div></div><div class="flex gap-2"><button class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold" onclick="restoreRecentlyDeleted('${item.recoveryId}')">Restore</button><button class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold" onclick="permanentlyDeleteRecentlyDeleted('${item.recoveryId}')">Delete forever</button></div></div>`;
+            }).join('');
+        }
+
+        function pushUndo(label, undoAction = null) {
+            undoStack.push({ label, snap: snapshotForUndo(), undoAction });
             if (undoStack.length > 12) undoStack.shift();
             showUndoToast(label);
         }
@@ -7777,11 +8324,13 @@ async function adoptCloudProfiles(
         function undoLast() {
             const entry = undoStack.pop();
             if (!entry) return false;
-            state.transactions = entry.snap.transactions;
-            state.selectedTx = entry.snap.selectedTx;
-            saveState();
-            renderApp();
-            if (state.autoSync && resolveSyncTarget()) scheduleUpload();
+            if (typeof entry.undoAction === 'function') entry.undoAction();
+            else {
+                state.transactions = entry.snap.transactions;
+                state.selectedTx = entry.snap.selectedTx;
+                saveState(); renderApp();
+                if (state.autoSync && resolveSyncTarget()) scheduleUpload();
+            }
             hideUndoToast();
             return true;
         }
@@ -7801,6 +8350,11 @@ async function adoptCloudProfiles(
             if (toast) toast.classList.add('hidden');
             clearTimeout(undoToastTimer);
         }
+
+
+        // Initialize the 30-day recovery area and prune expired records at startup.
+        document.addEventListener('DOMContentLoaded', renderRecentlyDeletedSection, { once: true });
+        renderRecentlyDeletedSection();
 
         // Ctrl/Cmd+Z undoes the last action (skips while typing in a field).
         window.addEventListener('keydown', (e) => {
@@ -7892,7 +8446,16 @@ async function adoptCloudProfiles(
             if (!state.selectedTx.length) return;
             const count = state.selectedTx.length;
             showModal('confirm', 'Delete Selected', 'Delete ' + count + ' selected transaction' + (count === 1 ? '' : 's') + '?', 'Yes, Delete', () => {
-                pushUndo(count + ' transaction' + (count === 1 ? '' : 's') + ' deleted');
+                try {
+                    if (typeof createLocalBackup === 'function') createLocalBackup(state.activeProfileId, 'before-bulk-delete');
+                } catch (backupError) {
+                    showModal('error', 'Safety Backup Failed', backupError.message || 'The selected transactions were not deleted.');
+                    return;
+                }
+                const deleted = state.transactions.filter(tx => state.selectedTx.includes(tx.id));
+                const recoveryIds = deleted.map(() => crypto.randomUUID());
+                addManyToRecentlyDeleted(deleted.map((tx, index) => ({ recoveryId: recoveryIds[index], id: tx.id, type: 'transaction', date: tx.date, txType: tx.type, description: tx.description, amount: tx.amount, timestamp: tx.timestamp })));
+                pushUndo(count + ' transaction' + (count === 1 ? '' : 's') + ' deleted', () => { removeRecentlyDeleted(recoveryIds); state.transactions = [...state.transactions.filter(tx => !deleted.some(d => d.id === tx.id)), ...deleted]; state.selectedTx = deleted.map(tx => tx.id); saveState(); renderApp(); if (state.autoSync && resolveSyncTarget()) scheduleUpload(); });
                 state.transactions = state.transactions.filter(tx => !state.selectedTx.includes(tx.id));
                 state.selectedTx = [];
                 saveState();
@@ -7942,7 +8505,10 @@ async function adoptCloudProfiles(
         // Delete transaction
         function deleteTransaction(id) {
             showModal('confirm', 'Confirm Deletion', 'Are you sure you want to delete this transaction?', 'Yes, Delete', () => {
-                pushUndo('Transaction deleted');
+                const deletedTx = state.transactions.find(tx => tx.id === id);
+                const recoveryId = deletedTx ? crypto.randomUUID() : null;
+                if (deletedTx) addToRecentlyDeleted({ recoveryId, id: deletedTx.id, type: 'transaction', date: deletedTx.date, txType: deletedTx.type, description: deletedTx.description, amount: deletedTx.amount, timestamp: deletedTx.timestamp });
+                pushUndo('Transaction deleted', () => { if (deletedTx) { removeRecentlyDeleted([recoveryId]); state.transactions.push(deletedTx); saveState(); renderApp(); if (state.autoSync && resolveSyncTarget()) scheduleUpload(); } });
                 state.transactions = state.transactions.filter(tx => tx.id !== id);
                 saveState();
                 if (state.autoSync && resolveSyncTarget()) { renderApp(); scheduleUpload(); } else { renderApp(); }
@@ -8767,7 +9333,17 @@ async function adoptCloudProfiles(
                 existing.add(tx.id);
             });
             if (added.length) {
-                pushUndo('CSV import (' + added.length + ' transaction' + (added.length === 1 ? '' : 's') + ')');
+                try {
+                    if (typeof createLocalBackup === 'function') createLocalBackup(state.activeProfileId, 'before-bulk-import');
+                } catch (backupError) {
+                    showModal('error', 'Safety Backup Failed', backupError.message || 'The CSV import was cancelled.');
+                    return { added: 0, skipped: parsed.length };
+                }
+                pushUndo('CSV import (' + added.length + ' transaction' + (added.length === 1 ? '' : 's') + ')', () => {
+                    state.transactions = state.transactions.filter(tx => !added.some(imported => imported.id === tx.id));
+                    addManyToRecentlyDeleted(added.map(tx => ({ id: tx.id, type: 'transaction', date: tx.date, txType: tx.type, description: tx.description, amount: tx.amount, timestamp: tx.timestamp, source: 'CSV import undo' })));
+                    saveState(); renderApp(); if (state.autoSync && resolveSyncTarget()) scheduleUpload();
+                });
                 state.transactions = state.transactions.concat(added);
                 saveState();
                 if (state.autoSync) scheduleUpload();
@@ -10156,7 +10732,11 @@ function archiveProfile(
                 `Delete "${profile.name}" and permanently delete its data from Google Sheets as well? This cannot be undone.`,
                 'Delete',
                 async () => {
+                    let profileRecoveryId = null;
                     try {
+                        if (typeof createLocalBackup === 'function') createLocalBackup(profile.id, 'before-profile-delete');
+                        profileRecoveryId = crypto.randomUUID();
+                        addToRecentlyDeleted({ recoveryId: profileRecoveryId, type: 'profile', id: profile.id, name: profile.name, color: profile.color, archived: profile.archived === true, archivedAt: profile.archivedAt || null, transactions: Array.isArray(blob.transactions) ? blob.transactions : [], data: blob });
                         /*
                          * Always resolve the current cloud tab before deleting.
                          *
@@ -10239,9 +10819,18 @@ function archiveProfile(
                          * Cloud deletion succeeded. Only now remove the profile
                          * locally.
                          */
-                        markProfileDeleted(
-                            profile.name
-                        );
+                        markProfileDeleted(profile.name);
+                        const recoveryId = profileRecoveryId;
+                        pushUndo(`Profile "${profile.name}" deleted`, () => {
+                            removeRecentlyDeleted([recoveryId]);
+                            const restored = { ...profile };
+                            const restoredBlob = { ...blob, sheetId: '', sheetUrl: '', tabName: '', lastSyncTime: null, lastSyncTimestamp: 0 };
+                            saveProfileData(restored.id, restoredBlob);
+                            saveProfiles([...getProfiles(), restored]);
+                            if (typeof clearDeletedProfile === 'function') clearDeletedProfile(restored.name);
+                            renderProfileManager(); renderProfileSwitcher();
+                            if (state.activeProfileId === restored.id) loadActiveProfileIntoState();
+                        });
         
                         const remaining =
                             getProfiles().filter(
@@ -10290,9 +10879,10 @@ function archiveProfile(
                         showModal(
                             'success',
                             'Profile Deleted',
-                            `"${profile.name}" and its Google Sheets profile data were permanently deleted.`
+                            `"${profile.name}" was removed from Google Sheets and moved to Recently Deleted for 30-day local recovery.`
                         );
                     } catch (error) {
+                        if (profileRecoveryId) removeRecentlyDeleted([profileRecoveryId]);
                         console.error(
                             'Cloud profile deletion failed:',
                             error
@@ -10798,6 +11388,17 @@ function archiveProfile(
             renderProfileSwitcher();
             const savedProfile = getProfiles().find(item => item.id === profile.id);
             if (!savedProfile) throw new Error('The profile data could not be saved. Check available browser storage and try again.');
+            pushUndo(`Profile import: ${name}`, () => {
+                const importedData = loadProfileData(profile.id) || restoredData;
+                saveProfiles(getProfiles().filter(item => item.id !== profile.id));
+                localStorage.removeItem(profileStorageKey(profile.id));
+                addToRecentlyDeleted({ type: 'profile', id: profile.id, name, color: profile.color, archived: profile.archived, archivedAt: profile.archivedAt, transactions: importedData.transactions || [], data: importedData, source: 'Profile import undo' });
+                if (state.activeProfileId === profile.id) {
+                    const next = getProfiles().find(item => item.archived !== true) || getProfiles()[0];
+                    if (next) { state.activeProfileId = next.id; localStorage.setItem('lf_active_profile', next.id); loadActiveProfileIntoState(); }
+                }
+                renderProfileManager(); renderProfileSwitcher(); renderApp();
+            });
             // A profile import is a real local change, so immediately provision
             // its own cloud tab and sync its transactions/reconcile settings.
             // The imported backup's old tab identifiers are deliberately cleared
@@ -10853,6 +11454,46 @@ function archiveProfile(
             }
         }
 
+        function showRestorePreviewModal(backup, onConfirm, mode = 'replace') {
+            const modal = document.getElementById('restore-preview-modal');
+            const content = document.getElementById('restore-preview-content');
+            const confirm = document.getElementById('confirm-restore-btn');
+            if (!modal || !content || !confirm) { showModal('error', 'Preview Unavailable', 'The restore preview could not be opened. No data was changed.'); return; }
+            const currentProfiles = getProfiles();
+            const currentCount = currentProfiles.reduce((n, p) => n + (loadProfileData(p.id)?.transactions || []).length, 0);
+            const incomingCount = backup.profiles.reduce((n, p) => n + (Array.isArray(p.data?.transactions) ? p.data.transactions.length : 0), 0);
+            const dates = backup.profiles.flatMap(p => (Array.isArray(p.data?.transactions) ? p.data.transactions : []).map(tx => tx.date).filter(Boolean)).sort();
+            const currentNames = new Set(currentProfiles.map(p => String(p.name || '').toLowerCase()));
+            const incomingNames = new Set(backup.profiles.map(p => String(p.name || '').toLowerCase()));
+            const added = [...incomingNames].filter(name => !currentNames.has(name)).length;
+            const removed = [...currentNames].filter(name => !incomingNames.has(name)).length;
+            const dateRange = dates.length ? `${dates[0]} to ${dates[dates.length - 1]}` : 'No transaction dates';
+            const delta = incomingCount - currentCount;
+            const modeDescription = mode === 'add' ? 'This backup will be added as a new profile. Existing profiles and transactions will be preserved.' : 'Restoring this backup will replace all profiles and ledger data currently stored on this device.';
+            const profileDifference = mode === 'add' ? `${[...incomingNames].filter(name => currentNames.has(name)).length} profile name conflict(s); the imported profile will be renamed if needed` : `${added} new name(s), ${removed} current name(s) absent from backup`;
+            content.innerHTML = `<p class="mb-3 text-slate-700 dark:text-slate-200">${modeDescription}</p><div class="grid grid-cols-2 gap-3"><div class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3"><div class="text-xs text-slate-500">Profiles in backup</div><div class="text-xl font-bold">${backup.profiles.length}</div></div><div class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3"><div class="text-xs text-slate-500">Transactions in backup</div><div class="text-xl font-bold">${incomingCount.toLocaleString('en-IN')}</div></div></div><div class="mt-4 space-y-2"><p><strong>Date range:</strong> ${escapeHTML(dateRange)}</p><p><strong>Current data:</strong> ${currentProfiles.length} profile(s), ${currentCount.toLocaleString('en-IN')} transaction(s)</p><p><strong>Transaction difference:</strong> ${mode === 'add' ? 'Will be added: ' + incomingCount.toLocaleString('en-IN') : (delta >= 0 ? '+' : '') + delta.toLocaleString('en-IN')}</p><p><strong>Profile differences:</strong> ${profileDifference}</p></div><p class="mt-4 rounded-xl border border-amber-300 dark:border-amber-700 p-3 text-amber-800 dark:text-amber-200 font-semibold">An automatic local backup of every current profile will be created before restoring. The restore will not continue if that backup fails.</p><p class="mt-3 text-xs text-slate-500">${mode === 'add' ? 'This operation adds a profile without replacing current data.' : 'This is a replacement, not a merge. Confirm only if these differences are expected.'}</p>`;
+            confirm.onclick = () => { modal.classList.add('hidden'); onConfirm(); };
+            modal.classList.remove('hidden');
+        }
+
+        function closeRestorePreviewModal() {
+            document.getElementById('restore-preview-modal')?.classList.add('hidden');
+        }
+
+        // Delegate from document because this script executes before the modal markup
+        // is parsed. This reliably handles mouse, pen, and touch outside the dialog.
+        if (!document.documentElement.dataset.restorePreviewOutsideDismissBound) {
+            document.documentElement.dataset.restorePreviewOutsideDismissBound = 'true';
+            document.addEventListener('pointerdown', (event) => {
+                const modal = document.getElementById('restore-preview-modal');
+                if (!modal || modal.classList.contains('hidden')) return;
+                const dialog = modal.firstElementChild;
+                if (event.target === modal || (dialog && !dialog.contains(event.target))) {
+                    closeRestorePreviewModal();
+                }
+            }, true);
+        }
+
         function importBackup(event, expectedType = 'any') {
             const inputId = event && event.target ? event.target.id : 'import-backup-input';
             const reset = () => resetImportInput(inputId);
@@ -10887,19 +11528,31 @@ function archiveProfile(
                 }
 
                 if (isSingleProfileBackup) {
-                    showModal('confirm', 'Restore Single Profile?', `This will add "${backup.profile.name || 'Profile'}" as a new profile. It will not replace or modify your existing profiles, transactions, or ledger. Continue?`, 'Add Profile', async () => {
+                    showRestorePreviewModal({ profiles: [backup.profile] }, async () => {
                         try {
+                            if (typeof createLocalBackupsForAllProfiles !== 'function') throw new Error('The safety backup service is not available. No data was changed.');
+                            createLocalBackupsForAllProfiles('before-single-profile-restore');
                             await addRestoredProfile(backup.profile);
                         } catch (error) {
                             console.error('Single-profile restore failed:', error);
                             showModal('error', 'Profile Restore Failed', error?.message || 'Unable to restore this profile.');
                         }
-                    });
+                    }, 'add');
                     reset();
                     return;
                 }
 
-                showModal('confirm', 'Restore Full Backup?', 'This will REPLACE all current profiles and data on this device with the backup. Continue?', 'Restore', () => {
+                showRestorePreviewModal(backup, () => {
+                    try {
+                        if (typeof createLocalBackupsForAllProfiles !== 'function') {
+                            throw new Error('The safety backup service is not available. No data was changed.');
+                        }
+                        var preRestoreSafetyBackups = createLocalBackupsForAllProfiles('before-full-restore');
+                    } catch (backupError) {
+                        showModal('error', 'Safety Backup Failed', backupError.message || 'The restore was cancelled.');
+                        return;
+                    }
+
                     // Restore the shared Master URL (if the backup carried one).
                     if (typeof backup.masterUrl === 'string') setMasterUrl(backup.masterUrl);
                     // Adopt the backup's namespace code ONLY when this device
@@ -10958,6 +11611,29 @@ function archiveProfile(
                             null;
                     }
 
+                    // Keep the replaced profiles recoverable for 30 days as well as in the automatic safety backup.
+                    const profilesBeingReplaced = getProfiles();
+                    const previousActiveProfileId = state.activeProfileId;
+                    const replacedRecoveryIds = [];
+                    for (const oldProfile of profilesBeingReplaced) {
+                        const oldData = loadProfileData(oldProfile.id) || {};
+                        const recoveryId = crypto.randomUUID();
+                        replacedRecoveryIds.push(recoveryId);
+                        addToRecentlyDeleted({ recoveryId, type: 'profile', id: oldProfile.id, name: oldProfile.name, color: oldProfile.color, archived: oldProfile.archived === true, archivedAt: oldProfile.archivedAt || null, transactions: Array.isArray(oldData.transactions) ? oldData.transactions : [], data: oldData, replacedByBackupRestore: true });
+                    }
+                    pushUndo('Full backup restored', () => {
+                        removeRecentlyDeleted(replacedRecoveryIds);
+                        const backupById = new Map((preRestoreSafetyBackups || []).map(item => [item.profileId, item]));
+                        for (const oldProfile of profilesBeingReplaced) {
+                            const safety = backupById.get(oldProfile.id);
+                            if (safety?.settings) saveProfileData(oldProfile.id, safety.settings);
+                        }
+                        saveProfiles(profilesBeingReplaced);
+                        state.activeProfileId = profilesBeingReplaced.some(item => item.id === previousActiveProfileId) ? previousActiveProfileId : profilesBeingReplaced[0]?.id;
+                        if (state.activeProfileId) { localStorage.setItem('lf_active_profile', state.activeProfileId); loadActiveProfileIntoState(); }
+                        renderProfileManager(); renderProfileSwitcher(); renderApp();
+                        showModal('success', 'Restore Undone', 'Your profiles and ledger data from before the backup restore have been reinstated.');
+                    });
                     // Wipe old profile blobs, then write the restored ones with fresh ids
                     getProfiles().forEach(p => localStorage.removeItem(profileStorageKey(p.id)));
                     newProfiles.forEach((p, i) => {
@@ -12820,8 +13496,8 @@ function archiveProfile(
             const newTx=selected.filter(tx=>!isDuplicateImported(tx,existing));
             const duplicates=selected.length-newTx.length;
             if(!newTx.length){setImportStatus(`Nothing imported: all ${selected.length} selected transaction(s) already appear to exist in this profile.`,'error');return;}
-            if(profileId===state.activeProfileId){ pushUndo(`${newTx.length} imported transaction${newTx.length===1?'':'s'}`); state.transactions.push(...newTx); saveState(); renderApp(); if(state.autoSync&&resolveSyncTarget())scheduleUpload(); }
-            else { targetBlob.transactions=[...existing,...newTx]; saveProfileData(profileId,targetBlob); renderProfileSwitcher(); }
+            if(profileId===state.activeProfileId){ pushUndo(`${newTx.length} imported transaction${newTx.length===1?'':'s'}`, () => { state.transactions = state.transactions.filter(tx => !newTx.some(imported => imported.id === tx.id)); addManyToRecentlyDeleted(newTx.map(tx => ({ id: tx.id, type: 'transaction', date: tx.date, txType: tx.type, description: tx.description, amount: tx.amount, timestamp: tx.timestamp, source: 'Import undo' }))); saveState(); renderApp(); if(state.autoSync&&resolveSyncTarget())scheduleUpload(); }); state.transactions.push(...newTx); saveState(); renderApp(); if(state.autoSync&&resolveSyncTarget())scheduleUpload(); }
+            else { targetBlob.transactions=[...existing,...newTx]; saveProfileData(profileId,targetBlob); pushUndo(`${newTx.length} imported transaction${newTx.length===1?'':'s'} to ${getProfiles().find(p=>p.id===profileId)?.name || 'profile'}`, () => { const latest=loadProfileData(profileId)||{}; latest.transactions=(latest.transactions||[]).filter(tx=>!newTx.some(imported=>imported.id===tx.id)); addManyToRecentlyDeleted(newTx.map(tx=>({id:tx.id,type:'transaction',date:tx.date,txType:tx.type,description:tx.description,amount:tx.amount,timestamp:tx.timestamp,source:'Import undo'}))); saveProfileData(profileId,latest); renderProfileSwitcher(); }); renderProfileSwitcher(); }
             recordImportBatch(profileId,newTx,{source:newTx[0]?.source||'Import',files:window.__ledgerflowImportFiles||[]});
             clearImportSourceData();
             importDraft=[];
@@ -12856,7 +13532,7 @@ function archiveProfile(
 
 </script>
 
-        <script src="./js/auto-cloud.js?v=31"></script>
+        <script src="./js/auto-cloud.js?v=32"></script>
 
     <!-- Service Worker Registration -->
     <script>
@@ -12990,6 +13666,18 @@ function archiveProfile(
   else start();
 })();
 </script>
+
+    <!-- Backup Restore Preview Modal -->
+    <div id="restore-preview-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4 animate-fade-in" style="z-index: 2147483647">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] p-6 border border-slate-100 dark:border-slate-700 flex flex-col">
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-4">Confirm Restore</h3>
+            <div id="restore-preview-content" class="text-sm text-slate-500 dark:text-slate-400 mb-6 overflow-y-auto pr-1"></div>
+            <div class="flex gap-3 justify-end shrink-0">
+                <button onclick="closeRestorePreviewModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">Cancel</button>
+                <button id="confirm-restore-btn" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition-all">Confirm Restore</button>
+            </div>
+        </div>
+    </div>
 
 </body>
 </html>

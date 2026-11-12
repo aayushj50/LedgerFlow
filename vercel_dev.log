@@ -1,0 +1,8 @@
+npm notice run ledgerflow@2.3.33 npx
+npm notice run vc dev --port 3000 --local
+<claude-code-hint v="1" type="plugin" value="vercel@claude-plugins-official" />
+Vercel CLI 65.14.0
+WARNING! `--port` is deprecated, please use `--listen` instead
+Error: [DEV_RECURSIVE_INVOCATION] `vercel dev` must not recursively invoke itself
+Fix: Check the Development Command in your Project Settings and the `dev` script in `package.json` — neither should call `vercel dev`.
+Learn More: https://vercel.link/recursive-invocation-of-commands
