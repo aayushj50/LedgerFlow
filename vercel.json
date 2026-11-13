@@ -46,7 +46,7 @@
       ]
     },
     {
-      "source": "/js/(.*)",
+      "source": "/js/:path*",
       "headers": [
         {
           "key": "Cache-Control",
@@ -78,10 +78,13 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=0, must-revalidate"
+<<<<<<< HEAD
         },
         {
           "key": "Content-Type",
           "value": "application/xml; charset=utf-8"
+=======
+>>>>>>> 518d755 (Release LedgerFlow v2.3.33)
         }
       ]
     },
@@ -91,10 +94,13 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=0, must-revalidate"
+<<<<<<< HEAD
         },
         {
           "key": "Content-Type",
           "value": "text/plain; charset=utf-8"
+=======
+>>>>>>> 518d755 (Release LedgerFlow v2.3.33)
         }
       ]
     },
@@ -104,6 +110,7 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=0, must-revalidate"
+<<<<<<< HEAD
         },
         {
           "key": "Content-Type",
@@ -114,6 +121,9 @@
 =======
 =======
 >>>>>>> 555996d (Release LedgerFlow v2.3.33)
+=======
+        }
+>>>>>>> 518d755 (Release LedgerFlow v2.3.33)
       ]
     },
     {
@@ -122,6 +132,7 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=0, must-revalidate"
+<<<<<<< HEAD
         },
         {
           "key": "Content-Type",
@@ -148,4 +159,12 @@
     }
   ],
   "buildCommand": "npm run build"
+=======
+        }
+      ]
+    }
+  ],
+  "buildCommand": "npm run build",
+  "$schema": "https://openapi.vercel.sh/vercel.json"
+>>>>>>> 518d755 (Release LedgerFlow v2.3.33)
 }
