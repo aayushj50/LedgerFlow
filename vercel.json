@@ -109,7 +109,37 @@
           "key": "Content-Type",
           "value": "text/plain; charset=utf-8"
         }
+<<<<<<< HEAD
+=======
+      ]
+    },
+    {
+      "source": "/og-image.png",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
+          "key": "Content-Type",
+          "value": "image/png"
+        }
+      ]
+    },
+    {
+      "source": "/og-image.png",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
+          "key": "Content-Type",
+          "value": "image/png"
+        }
+>>>>>>> 4ede538 (Release LedgerFlow v2.3.33)
       ]
     }
-  ]
+  ],
+  "buildCommand": "npm run build"
 }

@@ -11,7 +11,9 @@
     "android:sync": "npm run release:sync && npx cap sync android",
     "android:open": "npx cap open android",
     "android:build": "npm run release:sync && npm run android:sync && cd android && ./gradlew assembleRelease",
-    "release:sync": "node scripts/sync-release-version.mjs"
+    "release:sync": "node scripts/sync-release-version.mjs",
+    "og:build": "cd scripts/og && npm install --no-audit --no-fund && npx playwright install chromium && cd ../.. && node scripts/generate-og-image.mjs",
+    "build": "cd scripts/og && npm install --no-audit --no-fund && npx playwright install chromium && cd ../.. && node scripts/generate-og-image.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^7.4.3",
