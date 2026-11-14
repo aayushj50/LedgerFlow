@@ -1,4 +1,4 @@
-node_modules/
+﻿node_modules/
 .vercel/
 .env
 .env.*
@@ -9,3 +9,5 @@ android/app/build/
 *.jks
 key.properties
 .DS_Store
+
+.claude/

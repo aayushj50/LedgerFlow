@@ -1,4 +1,4 @@
-
+﻿
         tailwind.config = {
             darkMode: 'class',
             theme: {
@@ -2215,6 +2215,8 @@
                 carryoverBalance = 0;
                 if (receivedCardTitle) receivedCardTitle.innerText = "Total Received (All Time)";
                 if (paymentsCardTitle) paymentsCardTitle.innerText = "Total Payments (All Time)";
+                const balanceCardTitle = document.getElementById("balance-card-title");
+                if (balanceCardTitle) balanceCardTitle.innerText = "Net Balance (All Time)";
                 state.transactions.forEach(tx => {
                     const txYear = new Date(tx.date).getFullYear().toString();
                     if (state.selectedYear === '' || state.selectedYear === txYear) {
@@ -2235,6 +2237,8 @@
 
                 if (paymentsCardTitle)
                     paymentsCardTitle.innerText = `Payments (${monthName} ${targetYear})`;
+                const balanceCardTitle = document.getElementById("balance-card-title");
+                if (balanceCardTitle) balanceCardTitle.innerText = `Net Balance (${monthName} ${targetYear})`;
                 const startOfCurrentMonth = new Date(targetYear, targetMonth, 1);
                 state.transactions.forEach(tx => {
                     const txDate = new Date(tx.date);

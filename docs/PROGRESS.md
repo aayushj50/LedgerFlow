@@ -1,3 +1,36 @@
+﻿## Feature 9: Wording and Tooltips â”œ IN PROGRESS
+
+### Implementation Summary
+
+**Files Modified:**
+1. **index.html (UI)**
+   - Added info tooltip icons (question mark circles) next to all dashboard metric labels and Reports KPI labels
+   - Tooltips explain the formulas for: Net Balance Left, Monthly Burn Rate, Savings Margin, Avg Income Size, Avg Expense Size
+   - Added CSS for .lf-tooltip-trigger and .lf-tooltip with hover/focus support, dark mode compatible
+   - Made dashboard card titles dynamic based on active filter:
+     - All Time: "Total Received (All Time)", "Total Payments (All Time)", "Net Balance (All Time)"
+     - Specific Month: "Received (Jan 2025)", "Payments (Jan 2025)", "Net Balance (Jan 2025)"
+     - Date Range: "Received (15 Jan - 20 Jan)", "Payments (15 Jan - 20 Jan)", "Net Balance (15 Jan - 20 Jan)"
+
+2. **inline.js (Frontend - Main App Logic)**
+   - Updated dashboard calculation logic to set dynamic card titles for all three filter modes
+   - Added alance-card-title element ID and updates in all three branches
+
+**Schema Changes:** None (UI-only changes)
+
+**Acceptance Checks:**
+- [x] Tooltip icons appear next to all 5 metric labels on Dashboard and 4 KPI labels in Reports
+- [x] Hovering/focusing tooltip shows formula explanation
+- [x] Dashboard card titles update dynamically when switching between All Time, Month/Year, and Date Range filters
+- [x] No existing functionality broken
+- [x] Works in both light and dark mode
+- [x] Keyboard accessible (tabindex=0, focus-visible styles)
+- [x] Tooltip width fixed (max-width: 480px) - no more 11-line wrapping
+- [x] Tooltip height reduced (padding: 5px 10px, font-size: 10.5px, line-height: 1.35)
+- [x] Tooltip clipping fixed (translateY(-12px), flex overflow: visible)
+- [x] Avg Income/Expense mobile size matches Monthly Burn Rate / Savings Margin (clamp(14px, 4vw, 18px))
+
+---
 # LedgerFlow Implementation Progress
 
 ## Feature 11: Sync Status and Conflict Handling ✅ COMPLETED
