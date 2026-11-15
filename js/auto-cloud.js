@@ -25,7 +25,11 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
+<<<<<<< HEAD
   window.__ledgerFlowCloudScriptVersion = '39';
+=======
+  window.__ledgerFlowCloudScriptVersion = '40';
+>>>>>>> 909f483 (Release LedgerFlow v2.3.33)
 
 
   function getAccount() {
@@ -2444,6 +2448,11 @@ window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
     const opened = window.open(url, '_blank');
     if (!opened) window.location.assign(url);
   }
+
+  // Inline HTML onclick handlers execute in the global scope.
+  // Expose the actions explicitly; otherwise taps silently throw ReferenceError.
+  window.startGoogleSignIn = startGoogleSignIn;
+  window.openLedgerFlowSheet = openLedgerFlowSheet;
 
   // ============================================================
 // FEATURE 11: SYNC STATUS, OFFLINE QUEUE, CONFLICT HANDLING, SYNC LOG
