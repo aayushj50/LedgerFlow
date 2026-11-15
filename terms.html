@@ -105,13 +105,79 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
+
+    /* Footer - consistent with index.html */
+    .lf-site-footer {
+        width: 100%;
+        padding: 16px 0;
+        background: #ffffff;
+        border-top: 1px solid #e2e8f0;
+        color: #94a3b8;
+        font-size: 12px;
+        transition: background-color .3s ease, border-color .3s ease;
+    }
+
+    html.dark .lf-site-footer {
+        background: #1e293b;
+        border-top-color: #334155;
+    }
+
+    .lf-footer-inner {
+        width: 100%;
+        padding: 0 16px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 12px;
+        text-align: center;
+    }
+
+    .lf-footer-links {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        color: #94a3b8;
+    }
+
+    .lf-footer-links a {
+        color: #94a3b8;
+        font-weight: 400;
+        text-decoration: none;
+    }
+
+    .lf-footer-links a:hover {
+        color: #64748b;
+        text-decoration: underline;
+    }
+
+    html.dark .lf-footer-links a:hover {
+        color: #cbd5e1;
+    }
+
+    .lf-footer-links strong {
+        font-weight: 700;
+    }
+
+    @media (min-width: 640px) {
+        .lf-footer-inner {
+            justify-content: flex-end;
+            text-align: right;
+        }
+
+        .lf-footer-links {
+            flex-direction: row;
+            justify-content: flex-end;
+            gap: 16px;
+        }
+    }
   </style>
   <script>
     window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/speed-insights/script.js"></script>
 </head>
-<body>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="/" aria-label="LedgerFlow home">
@@ -165,5 +231,17 @@
       <p class="muted">These terms may be updated. The "Last updated" date above reflects the most recent change.</p>
     </article>
   </main>
+
+  <!-- Footer Status -->
+  <footer class="lf-site-footer">
+      <div class="lf-footer-inner">
+          <div class="lf-footer-links">
+              <a href="/">Home</a>
+              <a href="/privacy.html">Privacy Policy</a>
+              <a href="/terms.html">Terms of Service</a>
+              <span>© 2026 <strong>LedgerFlow</strong>. All Rights Reserved.</span>
+          </div>
+      </div>
+  </footer>
 </body>
 </html>

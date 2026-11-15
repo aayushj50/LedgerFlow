@@ -936,6 +936,18 @@ async function apiRequest(
               Number(
                 tx.timestamp ||
                 0
+              ),
+
+            category:
+              String(
+                tx.category ||
+                ''
+              ),
+
+            tags:
+              String(
+                tx.tags ||
+                ''
               )
           })
         )
@@ -1608,6 +1620,11 @@ async function startupSync() {
           )
       );
 
+      if (navigator.onLine === false) {
+        updateStatus('offline', 'Offline — cloud connection unavailable');
+        return;
+      }
+      updateStatus('checking', 'Checking cloud connection…');
       const connected =
         await ensureGoogleSession();
 
@@ -2074,6 +2091,51 @@ async function startupSync() {
     );
   }
 
+// Expose cloud functions to window for inline script access
+window.markProfileDirty = markProfileDirty;
+window.resolveSyncTarget = resolveSyncTarget;
+window.apiRequest = apiRequest;
+window.scheduleUpload = scheduleUpload;
+window.autoUpload = autoUpload;
+window.discoverAndAdopt = discoverAndAdopt;
+window.ensureUserWorkspace = ensureUserWorkspace;
+window.ensureProvisioned = ensureProvisioned;
+window.triggerImmediateSync = triggerImmediateSync;
+window.isSignedIn = isSignedIn;
+window.getAccount = getAccount;
+window.saveAccount = saveAccount;
+window.saveProfileData = saveProfileData;
+window.loadProfileData = loadProfileData;
+window.getProfiles = getProfiles;
+window.switchProfile = switchProfile;
+window.createLocalBackup = createLocalBackup;
+window.normalizeBooleanSetting = normalizeBooleanSetting;
+window.updateStatus = updateStatus;
+window.safeParseJSON = safeParseJSON;
+window.handleMissingTab = handleMissingTab;
+window.startLedgerFlowCloudOnce = startLedgerFlowCloudOnce;
+window.getMasterUrl = getMasterUrl;
+window.setMasterUrl = setMasterUrl;
+window.getUserId = getUserId;
+window.saveState = saveState;
+window.loadActiveProfileIntoState = loadActiveProfileIntoState;
+window.populateSyncSettingsUI = populateSyncSettingsUI;
+window.renderOptionalFeatures = renderOptionalFeatures;
+window.lfRefreshFeaturePanels = lfRefreshFeaturePanels;
+window.lfApplyCategoryVisibility = lfApplyCategoryVisibility;
+window.initCategories = initCategories;
+window.renderApp = renderApp;
+window.switchTab = switchTab;
+window.populateAccountUI = populateAccountUI;
+window.renderProfileSwitcher = renderProfileSwitcher;
+window.renderRecentlyDeletedSection = renderRecentlyDeletedSection;
+window.renderProfileManager = renderProfileManager;
+window.showModal = showModal;
+window.updateReconcileUI = updateReconcileUI;
+window.toggleReconcileFeature = toggleReconcileFeature;
+window.toggleOptionalFeatures = toggleOptionalFeatures;
+window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
+
   async function autoUpload() {
     if (uploadPromise) {
       return uploadPromise;
@@ -2345,7 +2407,8 @@ const SYNC_STATUS = {
 };
 
 const CRITICAL_FIELDS = ['amount', 'type', 'date'];
-const CURRENT_SCHEMA_VERSION = 1;
+const NON_CRITICAL_FIELDS = ['description', 'category', 'tags', 'notes', 'attachments'];
+const CURRENT_SCHEMA_VERSION = 2;
 
 function normalizeTransactionRecords(records) {
   const now = Date.now();
@@ -2361,7 +2424,9 @@ function normalizeTransactionRecords(records) {
       id: String(tx.id || crypto.randomUUID()),
       createdAt: Number(tx.createdAt || timestamp),
       updatedAt: Number(tx.updatedAt || timestamp),
-      timestamp
+      timestamp,
+      category: String(tx.category || ''),
+      tags: String(tx.tags || '')
     };
   });
 }
@@ -2806,26 +2871,6 @@ async function resolveConflict(profileId, conflict, resolution) {
   return writeResult;
 }
 
-// Fetch sync log from server
-async function fetchSyncLog(profileId) {
-  const profile = getProfiles().find(p => p.id === profileId);
-  if (!profile) return [];
-
-  const blob = loadProfileData(profileId);
-  const tab = blob.tabName;
-  if (!tab) return [];
-
-  try {
-    const result = await apiRequest('sync-log', {
-      query: { tab, profileId }
-    });
-    return result.log || [];
-  } catch (err) {
-    console.warn('Failed to fetch sync log:', err);
-    return [];
-  }
-}
-
 // Create automatic local backup
 function createLocalBackup(profileId, reason = 'manual') {
   const blob = loadProfileData(profileId);
@@ -2981,7 +3026,6 @@ Object.assign(window, {
   getPendingCount,
   updateSyncStatus,
   resolveConflict,
-  fetchSyncLog,
   createLocalBackup,
   createLocalBackupsForAllProfiles,
   runMigration,
@@ -2992,6 +3036,10 @@ Object.assign(window, {
 // ONLINE/OFFLINE EVENT HANDLERS
 // ============================================================
 window.addEventListener('online', () => {
+  // Network restoration is not proof of a working Google connection.
+  updateStatus('checking', 'Checking cloud connection…');
+  window.__ledgerFlowStartupSyncPromise = null;
+  void startupSync().catch(error => updateStatus('failed', error?.message || 'Cloud connection check failed'));
   // When coming back online, flush offline queues for all profiles
   const profiles = getProfiles();
   for (const profile of profiles) {
@@ -3026,6 +3074,9 @@ function startLedgerFlowCloudOnce() {
     true;
 
   setupNativeAuthListener();
+
+  updateStatus(navigator.onLine === false ? 'offline' : 'checking',
+    navigator.onLine === false ? 'Offline — cloud connection unavailable' : 'Checking cloud connection…');
 
   populateAccountUI();
 

@@ -105,13 +105,79 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
+
+    /* Footer - consistent with index.html */
+    .lf-site-footer {
+        width: 100%;
+        padding: 16px 0;
+        background: #ffffff;
+        border-top: 1px solid #e2e8f0;
+        color: #94a3b8;
+        font-size: 12px;
+        transition: background-color .3s ease, border-color .3s ease;
+    }
+
+    html.dark .lf-site-footer {
+        background: #1e293b;
+        border-top-color: #334155;
+    }
+
+    .lf-footer-inner {
+        width: 100%;
+        padding: 0 16px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 12px;
+        text-align: center;
+    }
+
+    .lf-footer-links {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        color: #94a3b8;
+    }
+
+    .lf-footer-links a {
+        color: #94a3b8;
+        font-weight: 400;
+        text-decoration: none;
+    }
+
+    .lf-footer-links a:hover {
+        color: #64748b;
+        text-decoration: underline;
+    }
+
+    html.dark .lf-footer-links a:hover {
+        color: #cbd5e1;
+    }
+
+    .lf-footer-links strong {
+        font-weight: 700;
+    }
+
+    @media (min-width: 640px) {
+        .lf-footer-inner {
+            justify-content: flex-end;
+            text-align: right;
+        }
+
+        .lf-footer-links {
+            flex-direction: row;
+            justify-content: flex-end;
+            gap: 16px;
+        }
+    }
   </style>
   <script>
     window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/speed-insights/script.js"></script>
 </head>
-<body>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="/" aria-label="LedgerFlow home">
@@ -132,7 +198,7 @@
   <main class="page-wrap">
     <div class="page-heading">
       <h1>Privacy Policy</h1>
-      <p class="updated">Last updated: November 1, 2026</p>
+      <p class="updated">Last updated: November 14, 2026</p>
     </div>
     <article class="document">
       <h2>Data we collect</h2>
@@ -143,7 +209,9 @@
         <li><strong>Attachments:</strong> Receipt photos, PDFs, and text notes attached to transactions — stored in a private "LedgerFlow" folder in your own Google Drive (when the Attachments feature is enabled).</li>
       </ul>
       <h2>How we use your data</h2>
-      <p>Your data is used solely to provide the LedgerFlow service — syncing your ledger across your devices, generating reports, and enabling features you choose to use. <strong>We do not sell, share, or use your data for advertising.</strong> No transaction content is sent to analytics or any third-party service.</p>
+      <p>Your data is used solely to provide the LedgerFlow service — syncing your ledger across your devices, generating reports, and enabling features you choose to use. <strong>We do not sell, share, or use your data for advertising.</strong> Category suggestions and transaction text parsing run locally in the app; transaction content is not sent to external AI providers. Google Drive/Sheets synchronization and user-enabled attachment uploads still transfer data through the hosting proxy to Google.</p>
+      <h2>Private categorisation and imports</h2>
+      <p>Categories and tags are optional fields. Suggestions use on-device merchant keywords and your own categorised transaction history. Automatic assignments can be edited. Selectable text imports are parsed locally; receipt-image AI extraction is disabled, and scanned PDFs without selectable text may not be supported. No receipt image or statement is uploaded to an AI service for parsing.</p>
       <h2>Data storage &amp; Google access</h2>
       <p>LedgerFlow uses Google's limited <code>drive.file</code> scope to create and manage only the files you use with the app (the LedgerFlow Database spreadsheet and, when enabled, the LedgerFlow attachments folder). Your data stays in your Google account. LedgerFlow cannot access other files in your Drive.</p>
       <p>OAuth access tokens are held in browser memory and are not intentionally stored in LedgerFlow localStorage. Refresh tokens are encrypted and stored in an HTTP-only, Secure, SameSite=Lax session cookie (web) or an encrypted bearer token (Android); they are never sent to the browser in plain text.</p>
@@ -161,12 +229,24 @@
       </ul>
       <p>Once the spreadsheet and Drive folder are deleted, the data cannot be recovered by LedgerFlow.</p>
       <h2>Third parties</h2>
-      <p>Google APIs process authentication and spreadsheet/drive operations. Vercel hosts the application and the serverless function used to proxy Google API requests. No other third parties receive your data.</p>
+      <p>Google APIs process authentication and spreadsheet/drive operations. Vercel hosts the application and the serverless function used to proxy Google API requests. External AI parsing and shared AI learning endpoints have been retired. Local category-learning rules are stored in the user profile and may sync with the user’s Google Sheet when synchronization is enabled. The app may load third-party libraries for local document processing; those libraries are not used as transaction-data upload services.</p>
       <h2>Contact</h2>
       <p>Questions or concerns: <a href="mailto:privacy@ledgerflow.app">privacy@ledgerflow.app</a></p>
       <hr>
       <p class="muted">This policy may be updated. The "Last updated" date above reflects the most recent change.</p>
     </article>
   </main>
+
+  <!-- Footer Status -->
+  <footer class="lf-site-footer">
+      <div class="lf-footer-inner">
+          <div class="lf-footer-links">
+              <a href="/">Home</a>
+              <a href="/privacy.html">Privacy Policy</a>
+              <a href="/terms.html">Terms of Service</a>
+              <span>© 2026 <strong>LedgerFlow</strong>. All Rights Reserved.</span>
+          </div>
+      </div>
+  </footer>
 </body>
 </html>

@@ -48,6 +48,7 @@
           document.documentElement.innerHTML = `<body style="margin:0;background:#242835;color:#fff;font-family:system-ui;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center">Google sign-in could not be completed. Return to LedgerFlow and try again.
 
 
+
 </body>`;
         };
 
@@ -141,6 +142,38 @@
             padding-bottom: 0 !important;
         }
 
+<<<<<<< HEAD
+=======
+        #optional-features-content {
+            overflow: hidden;
+            max-height: 5000px;
+            opacity: 1;
+            transition:
+                max-height 0.75s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.35s ease,
+                padding-top 0.75s cubic-bezier(0.4, 0, 0.2, 1),
+                padding-bottom 0.75s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #optional-features-content.optional-features-collapsed {
+            max-height: 0 !important;
+            opacity: 0;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+        }
+
+        #optional-features-toggle {
+            transition:
+                transform 0.18s ease,
+                background-color 0.2s ease !important;
+        }
+
+        #optional-features-toggle:active {
+            transform: scale(0.99) !important;
+            scale: none !important;
+        }
+
+>>>>>>> 14272a6 (Release LedgerFlow v2.3.33)
         #profile-manager-toggle {
             transition:
                 transform 0.18s ease,
@@ -511,16 +544,18 @@
             width: 100%;
             max-width: 100%;
             display: grid !important;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0 !important;
         }
 
         .lf-workspace-tabs > button {
             width: 100%;
             max-width: 100%;
             flex: 1 1 0;
-            padding-left: 0.2rem !important;
-            padding-right: 0.2rem !important;
+            padding-left: 0.25rem !important;
+            padding-right: 0.25rem !important;
             gap: 0.3rem;
+            border-bottom: 2px solid transparent !important;
         }
     }
 
@@ -1066,8 +1101,8 @@
 
 
     /* Nav tabs: the active underline draws itself in from the left with a spring. */
-    #tab-dashboard, #tab-reports, #tab-settings { position: relative; }
-    #tab-dashboard::after, #tab-reports::after, #tab-settings::after {
+    #tab-dashboard, #tab-reports, #tab-features, #tab-settings { position: relative; }
+    #tab-dashboard::after, #tab-reports::after, #tab-features::after, #tab-settings::after {
         content: "";
         position: absolute;
         left: 0;
@@ -1080,7 +1115,7 @@
         transform-origin: left;
         transition: transform 0.35s var(--ease-spring);
     }
-    #tab-dashboard.lf-tab-active::after, #tab-reports.lf-tab-active::after, #tab-settings.lf-tab-active::after { transform: scaleX(1); }
+    #tab-dashboard.lf-tab-active::after, #tab-reports.lf-tab-active::after, #tab-features.lf-tab-active::after, #tab-settings.lf-tab-active::after { transform: scaleX(1); }
 
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
@@ -2138,6 +2173,41 @@
         @keyframes lf-profile-marquee { 0%, 12% { transform:translateX(0); } 88%, 100% { transform:translateX(calc(-1 * var(--lf-profile-overflow, 0px))); } }
         @media (max-width:480px) { .lf-profile-menu { max-width:calc(100vw - 24px); } .lf-profile-trigger { min-height:54px; } }
         @media (prefers-reduced-motion:reduce) { .lf-profile-trigger, .lf-profile-chevron { transition:none; } .lf-profile-option:hover .lf-profile-option-name { animation:none; } }
+
+/* LedgerFlow category and transaction layout repairs */
+#category-manager-content { overflow:hidden; max-height:0; opacity:0; transition:max-height .32s ease,opacity .24s ease; }
+#category-manager-content:not(.category-manager-collapsed) { opacity:1; }
+#category-management-section #category-list, #tag-management-list { max-height:340px; overflow-y:auto; overflow-x:hidden; }
+#category-management-section #category-list > div, #tag-management-list > div { min-width:0; flex-wrap:wrap; }
+#category-management-section input[type=text] { min-width:0; }
+#category-management-section label.lf-toggle-btn:has(input:checked) { border-color:#059669!important; background:rgba(5,150,105,.13)!important; color:#059669!important; }
+#tx-category { width:100%; min-width:0; max-width:100%; }
+@media(max-width:640px) { #category-management-section { max-width:100%; } #tx-category { font-size:16px; } #category-management-section .grid { min-width:0; } }
+@media(min-width:768px) { table.lf-tbl { table-layout:auto!important; min-width:900px!important; width:100%!important; max-width:none!important; } .lf-tbl-wrap { overflow-x:auto!important; overflow-y:visible!important; } table.lf-tbl th, table.lf-tbl td { width:auto!important; max-width:none!important; } table.lf-tbl th,table.lf-tbl td { box-sizing:border-box; min-width:0; padding-left:9px!important; padding-right:9px!important; } table.lf-tbl th.lf-tbl-category,table.lf-tbl td.lf-tbl-category { min-width:110px!important; } table.lf-tbl th.lf-tbl-amount,table.lf-tbl td.lf-tbl-amount { min-width:125px!important; } table.lf-tbl th.lf-tbl-action,table.lf-tbl td.lf-tbl-action { min-width:90px!important; } }
+
+/* V3 live feature state and mobile category picker */
+#category-manager-content {padding:0!important; margin:0!important; visibility:visible;}
+#category-manager-content.category-manager-collapsed {height:0!important;max-height:0!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
+#category-management-section {min-height:0!important;}
+#new-category-color.lf-category-color {width:72px!important;min-width:72px!important;height:44px!important;flex:none!important;padding:3px!important;}
+#new-category-color::-webkit-color-swatch-wrapper {padding:2px;}
+#new-category-color::-webkit-color-swatch {border-radius:7px;}
+#optional-features-list>div {display:grid!important;grid-template-columns:minmax(0,1fr) 54px!important;align-items:center!important;}
+#optional-features-list button[role="switch"] {justify-self:end!important;min-width:48px!important;flex-shrink:0!important;}
+
+body.lf-categories-disabled .lf-tbl-category,body.lf-categories-disabled th[data-sort="category"],body.lf-categories-disabled td[data-sort="category"] {display:none!important;}
+@media(max-width:767px){
+ .lf-tbl-category,th[data-sort="category"],td[data-sort="category"] {display:none!important;}
+ #tx-category {display:none!important;}
+ .lf-mobile-category-trigger {display:flex!important;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:12px 14px;border:1px solid #475569;border-radius:12px;background:#172236;color:#e2e8f0;text-align:left;font-size:15px;}
+ .lf-mobile-category-panel:not(.hidden) {display:flex!important;position:fixed!important;z-index:999999!important;left:12px!important;right:12px!important;top:auto!important;bottom:max(12px,env(safe-area-inset-bottom))!important;width:auto!important;max-width:none!important;max-height:min(65dvh,510px)!important;flex-direction:column;background:#142035;color:#f1f5f9;border:1px solid #475569;border-radius:16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.65),0 12px 40px rgba(0,0,0,.4);overflow:hidden;}
+ .lf-mobile-category-head {display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #334155;flex-shrink:0;}
+ .lf-mobile-category-head button {padding:5px 10px;font-size:20px;}
+ .lf-mobile-category-options {overflow-y:auto!important;overflow-x:hidden!important;min-height:0;overscroll-behavior:contain;padding:6px;}
+ .lf-mobile-category-options button {display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:8px;text-align:left;min-height:44px;}
+ .lf-mobile-category-options button:active,.lf-mobile-category-options button[aria-selected="true"] {background:#254b4c;}
+ #category-management-section .flex {min-width:0;}
+}
 </style>
 <script>(function(){try{var c=window.Capacitor;if(c&&((typeof c.isNativePlatform==='function'&&c.isNativePlatform())||c.platform==='android'||c.platform==='ios')){document.documentElement.classList.add('lf-native-app');}}catch(e){}})();</script>
 
@@ -2335,7 +2405,7 @@
     width: 100% !important;
     max-width: none !important;
     display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     align-items: stretch !important;
     gap: 0 !important;
     margin: 0 !important;
@@ -2348,12 +2418,14 @@
     flex: 1 1 0 !important;
     justify-content: center !important;
     box-sizing: border-box !important;
+    border-bottom: 2px solid transparent !important;
 }
 
 @media (max-width: 639px) {
     .lf-workspace-tabs > button {
         padding-left: 0.25rem !important;
         padding-right: 0.25rem !important;
+        font-size: 11px !important;
     }
 }
 </style>
@@ -2375,13 +2447,13 @@
 
 /* Native/mobile scroll safety: the document must remain vertically scrollable. */
 html, body {
-    min-height: 100% !important;
-    height: auto !important;
+    min-height: 100vh !important;
+    height: 100vh !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
 }
 body.lf-mobile-modal-open { overflow: hidden !important; }
-#main-workspace { touch-action: pan-y !important; }
+#main-workspace { touch-action: pan-y !important; flex-grow: 1; min-height: 0; }
 html.lf-native-app,
 html.lf-native-app body {
     height: auto !important;
@@ -2426,6 +2498,31 @@ html, body {
     background: currentColor;
     opacity: 0;
     pointer-events: none;
+}
+
+/* Toggle switch animation */
+.lf-toggle-switch {
+    cursor: pointer;
+    position: relative;
+    border: none;
+    outline: none;
+}
+
+.lf-toggle-switch span {
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease !important;
+    pointer-events: none;
+}
+
+.lf-toggle-switch[aria-checked="true"] {
+    background: #059669 !important;
+}
+
+.lf-toggle-switch[aria-checked="false"] {
+    background: #cbd5e1 !important;
+}
+
+.dark .lf-toggle-switch[aria-checked="false"] {
+    background: #475569 !important;
 }
 
 #app-header, #workspace-tabs-bar {
@@ -2794,8 +2891,32 @@ html, body {
         }
     </style>
 
+<style id="lf-category-picker">
+/* Consolidated category picker styles (replaces lf-v4/v5/v6 repair blocks). */
+#tx-category{display:none!important}
+.lf-mobile-category-trigger{display:flex!important;align-items:center!important;justify-content:space-between;width:100%!important;min-height:48px!important;border:1px solid #475569!important;border-radius:12px!important;background:#172236!important;color:#e2e8f0!important;padding:12px 14px!important;text-align:left!important}
+.lf-mobile-category-trigger .lf-chevron{display:flex;align-items:center;justify-content:center;color:#94a3b8;flex-shrink:0}
+.lf-mobile-category-trigger .lf-chevron svg{display:block}
+html:not(.dark) .lf-mobile-category-trigger{background:#f8fafc!important;color:#334155!important;border-color:#e2e8f0!important}
+html:not(.dark) .lf-mobile-category-trigger .lf-chevron{color:#64748b!important}
+.lf-mobile-category-panel.hidden{display:none!important}
+.lf-mobile-category-panel:not(.hidden){display:flex!important;position:fixed!important;z-index:999999!important;height:auto!important;min-height:0!important;flex-direction:column!important;border:1px solid #475569!important;border-radius:12px!important;background:#142035!important;color:#f1f5f9!important;box-shadow:0 12px 35px rgba(0,0,0,.55)!important;overflow:hidden!important}
+html:not(.dark) .lf-mobile-category-panel{background:#f8fafc!important;color:#334155!important;border-color:#e2e8f0!important}
+.lf-mobile-category-options{overflow-y:auto!important;overflow-x:hidden!important;min-height:0!important;max-height:330px!important;overscroll-behavior:contain}
+html:not(.dark) .lf-mobile-category-options button{color:#334155!important}
+html:not(.dark) .lf-mobile-category-options button[aria-selected="true"]{background:#d1fae5!important}
+.lf-mobile-category-options button{width:100%;min-height:44px;padding:10px 15px;text-align:left}
+.lf-mobile-category-head{display:flex!important;align-items:center!important;justify-content:space-between;padding:12px 16px!important;flex-shrink:0;gap:12px!important}
+.lf-mobile-category-head>strong{margin:0;flex:1;min-width:0}
+.lf-mobile-category-head button{flex-shrink:0;margin:0;padding:8px 12px;border-radius:8px}
+html:not(.dark) .lf-mobile-category-head>strong{color:#334155!important}
+html:not(.dark) .lf-mobile-category-head button{color:#64748b!important;background:#e2e8f0!important;border:1px solid #cbd5e1!important}
+#category-tags-fields .relative>div.absolute{display:none!important}
+@media(max-width:767px){.lf-mobile-category-panel:not(.hidden){max-height:min(58dvh,390px)!important}}
+</style>
+
 </head>    
-<body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
+<body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
 
     <div id="startup-splash" aria-label="LedgerFlow is loading">
         <img src="icon-192.png" alt="LedgerFlow">
@@ -2954,20 +3075,30 @@ html, body {
     <div id="workspace-tabs-bar" class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 transition-all duration-300 w-full">
         <div class="w-full px-4 sm:px-6 lg:px-8 lf-workspace-tabs-wrap">
             <nav class="flex space-x-8 lf-workspace-tabs" aria-label="Tabs">
-                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active">
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-1 transition-all lf-tab-active">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"></path>
                     </svg>
                     <span>Dashboard</span>
                 </button>
-                <button onclick="switchTab('reports')" id="tab-reports" class="border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all">
+                <button onclick="switchTab('reports')" id="tab-reports" class="border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-1 transition-all">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6z"></path>
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z"></path>
                     </svg>
                     <span>Reports</span>
                 </button>
-                <button onclick="switchTab('settings')" id="tab-settings" class="border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all">
+                <button onclick="switchTab('features')" id="tab-features" class="border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-emerald-500 py-4 px-1 text-sm font-semibold flex items-center space-x-1 transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
+                        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+                        <path d="M20 3v4"/>
+                        <path d="M22 5h-4"/>
+                        <path d="M4 17v2"/>
+                        <path d="M5 18H3"/>
+                    </svg>
+                    <span>Features</span>
+                </button>
+                <button onclick="switchTab('settings')" id="tab-settings" class="border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-1 transition-all">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"></path>
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
@@ -2986,7 +3117,7 @@ html, body {
     </button>
 
     <!-- Main Workspace -->
-    <main id="main-workspace" class="w-full overflow-x-hidden px-4 sm:px-6 lg:px-8 py-8 flex-grow">
+    <main id="main-workspace" class="w-full overflow-x-hidden px-4 sm:px-6 lg:px-8 py-8">
 
         <!-- ================= PANEL 1: DASHBOARD ================= -->
         <div id="panel-dashboard" class="space-y-8 animate-fade-in">
@@ -3175,7 +3306,22 @@ html, body {
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Description / Payee</label>
-                                <input type="text" id="tx-description" placeholder="e.g., Office Rent, Salary Received" required class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" aria-label="Transaction description">
+                                <input type="text" id="tx-description" placeholder="e.g., Office Rent, Salary Received" required class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" aria-label="Transaction description" oninput="updateCategorySuggestion()">
+                            </div>
+                            <div id="category-tags-fields" class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Category <span id="category-suggestion-badge" class="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 hidden">Suggested</span></label>
+                                    <div class="relative">
+                                        <button type="button" id="lf-mobile-category-trigger" class="lf-mobile-category-trigger" onclick="lfOpenCategoryPicker()" aria-haspopup="dialog">Select category (optional)</button>
+                                        <select id="tx-category" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 pr-10 text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all appearance-none" aria-label="Transaction category">
+                                            <option value="">Select category (optional)</option>
+                                        </select>
+                                        <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+                                        </div>
+                                    </div>
+                                </div>
+<input type="hidden" id="tx-tags" value="">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Amount</label>
@@ -3302,6 +3448,9 @@ html, body {
                                         </th>
                                         <th scope="col" data-sort="description" onclick="setSort('description')" class="py-4 px-6 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors">
                                             <span class="inline-flex items-center gap-1.5">Description <span class="sort-arrow text-slate-400 transition-colors">↕</span></span>
+                                        </th>
+                                        <th scope="col" data-sort="category" onclick="setSort('category')" class="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors text-center">
+                                            <span class="inline-flex items-center justify-center gap-1.5">Category <span class="sort-arrow text-slate-400 transition-colors">↕</span></span>
                                         </th>
                                         <th scope="col" data-sort="amount" onclick="setSort('amount')" class="lf-tbl-amount py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider select-none cursor-pointer hover:text-slate-800 dark:hover:text-slate-100 transition-colors text-center">
                                             <span class="inline-flex items-center justify-center gap-1.5 w-full lf-tbl-shift-left">Amount <span class="sort-arrow text-slate-400 transition-colors">↕</span></span>
@@ -3782,7 +3931,79 @@ html, body {
                 </div>
             </div>
 
+<<<<<<< HEAD
             <!-- Recently Deleted: always-visible Settings dropdown directly below Sync History. -->
+=======
+            <!-- Optional Features -->
+            <section id="optional-features-section" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 transition-colors duration-300 overflow-hidden">
+                <button type="button" id="optional-features-toggle" onclick="toggleOptionalFeatures()" class="w-full p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors" aria-expanded="false" aria-controls="optional-features-content">
+                    <span class="min-w-0">
+                        <span class="flex items-center gap-3 flex-wrap">
+                            <span class="text-lg font-bold text-slate-900 dark:text-white">Optional Features</span>
+                        </span>
+                        <span class="block mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Enable additional functionality. Each feature stores data in your Google Sheet and syncs across devices.</span>
+                    </span>
+                    <svg id="optional-features-chevron" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-slate-400 dark:text-slate-500 flex-shrink-0 transition-transform duration-300"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7" /></svg>
+                </button>
+                <div id="optional-features-content" class="px-6 pb-6 optional-features-collapsed">
+                    <div id="optional-features-list" class="space-y-4">
+                        <!-- Features rendered dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Category Management (shown when Categories feature is enabled) -->
+            <div id="category-management-section" class="hidden lf-card bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-slate-100 dark:border-slate-700 transition-colors duration-300">
+                <button type="button" id="category-manager-toggle" onclick="toggleCategoryManager()" aria-expanded="false" class="w-full p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Category Management</h3>
+                        <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Add, rename, recolour, merge, or delete categories. Changes sync across devices.</p>
+                    </div>
+                    <svg id="category-manager-chevron" class="w-5 h-5 shrink-0 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div id="category-manager-content" class="category-manager-collapsed">
+                <div class="px-6 pb-6 pt-4 space-y-4">
+                    <div id="category-list" class="space-y-2"></div>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="new-category-name" placeholder="New category name" maxlength="30" class="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all" aria-label="New category name">
+                        <input type="color" id="new-category-color" value="#059669" class="lf-category-color rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer" aria-label="Category color" title="Category color">
+                        <button type="button" onclick="addCategory()" class="lf-cta flex-1 sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm transition-all">Add Category</button>
+                    </div>
+                </div>
+                <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
+                    <h4 class="text-sm font-bold text-slate-900 dark:text-white mb-3">Auto-Categorisation Mode</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <label class="lf-toggle-btn flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer transition-all" onclick="setCategoryAutoMode('manual')">
+                            <input type="radio" name="category-auto-mode" value="manual" class="sr-only" id="cat-mode-manual">
+                            <span class="font-semibold">Manual</span>
+                            <span class="text-xs text-slate-500">No suggestions</span>
+                        </label>
+                        <label class="lf-toggle-btn flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer transition-all" onclick="setCategoryAutoMode('suggest')">
+                            <input type="radio" name="category-auto-mode" value="suggest" class="sr-only" id="cat-mode-suggest">
+                            <span class="font-semibold">Suggest</span>
+                            <span class="text-xs text-slate-500">Show suggestions</span>
+                        </label>
+                        <label class="lf-toggle-btn flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer transition-all" onclick="setCategoryAutoMode('automatic')">
+                            <input type="radio" name="category-auto-mode" value="automatic" class="sr-only" id="cat-mode-automatic">
+                            <span class="font-semibold">Automatic</span>
+                            <span class="text-xs text-slate-500">Auto-label new</span>
+                        </label>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Automatic mode marks new transactions as "auto-categorised" so you can review and change them anytime.</p>
+                </div>
+                <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
+                    <button type="button" onclick="categoriseExistingTransactions()" class="lf-cta w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm transition-all flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 0 1-1.043 3.296 3.745 3.745 0 0 1-3.296 1.043A3.745 3.745 0 0 1 12 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 0 1-3.296-1.043 3.745 3.745 0 0 1-1.043-3.296A3.745 3.745 0 0 1 3 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 0 1 1.043-3.296 3.746 3.746 0 0 1 3.296-1.043A3.746 3.746 0 0 1 12 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 0 1 3.296 1.043 3.746 3.746 0 0 1 1.043 3.296A3.745 3.745 0 0 1 21 12Z" /></svg>
+                        Categorise Existing Transactions
+                    </button>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">One-time action with preview, progress, and undo. Only runs with your confirmation.</p>
+                </div>
+            </div>
+            </div>
+
+
+<!-- Recently Deleted: always-visible Settings dropdown directly below Sync History. -->
+>>>>>>> 14272a6 (Release LedgerFlow v2.3.33)
             <section id="recently-deleted-section" class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-rose-100 dark:border-rose-900 transition-colors duration-300 overflow-hidden">
                 <button type="button" id="recently-deleted-toggle" onclick="toggleRecentlyDeleted()" class="w-full p-6 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors" aria-expanded="false" aria-controls="recently-deleted-content">
                     <span class="min-w-0">
@@ -3883,16 +4104,21 @@ html, body {
 
 
         </div>
+        <div id="panel-features" class="hidden space-y-5 animate-fade-in">
+            <div class="lf-card p-5 rounded-2xl"><h2 class="text-xl font-bold">Features</h2><p class="text-sm text-slate-400 mt-1">Manage your enabled budgeting and planning tools.</p></div>
+            <div id="lf-feature-empty" class="hidden lf-card p-6 rounded-2xl text-slate-300">No optional features are enabled. Turn on optional features from <button type="button" class="text-emerald-400 underline" onclick="switchTab('settings');toggleOptionalFeaturesIfClosed()">Settings</button>.</div>
+            <div id="lf-feature-workspaces" class="space-y-4"></div>
+        </div>
     </main>
 
     <!-- Footer Status -->
-    <footer class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 py-6 mt-8 transition-colors duration-300 text-xs text-slate-400 w-full">
-        <div class="w-full px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4 text-center md:text-left">
-            <div>LedgerFlow - Your personal Ledger</div>
-            <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-6 text-slate-400 justify-center md:justify-end">
+    <footer class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 py-4 transition-colors duration-300 text-xs text-slate-400 w-full">
+        <div class="w-full px-4 sm:px-6 lg:px-8 flex justify-center sm:justify-end items-center gap-3 text-center sm:text-right">
+            <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4 text-slate-400 justify-center sm:justify-end">
+                <a href="/" class="hover:underline">Home</a>
                 <a href="/privacy.html" class="hover:underline">Privacy Policy</a>
                 <a href="/terms.html" class="hover:underline">Terms of Service</a>
-                <span>Sync across all your devices easily</span>
+                <span>© 2026 <strong>LedgerFlow</strong>. All Rights Reserved.</span>
             </div>
         </div>
     </footer>
@@ -4025,7 +4251,7 @@ html, body {
 
     <!-- Custom Modal -->
     <div id="custom-modal" onclick="if (event.target === this) closeModal()" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in cursor-pointer overflow-y-auto" style="z-index: 2147483647">
-        <div onclick="event.stopPropagation()" class="bg-white dark:bg-slate-800 rounded-2xl max-w-sm w-full max-h-[calc(100dvh-2rem)] p-6 border border-slate-100 dark:border-slate-700 transform scale-95 transition-all duration-300 cursor-default flex flex-col">
+        <div onclick="event.stopPropagation()" class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] p-4 sm:p-6 border border-slate-100 dark:border-slate-700 transform scale-95 transition-all duration-300 cursor-default flex flex-col">
             <div id="modal-icon-container" class="mx-auto flex items-center justify-center h-12 w-12 shrink-0 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 mb-4">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"></path>
@@ -4078,6 +4304,23 @@ html, body {
     <!-- JavaScript Application Logic -->
     <script>
         // Application State
+        // Default categories (editable)
+        const DEFAULT_CATEGORIES = [
+            { name: 'Food', color: '#ef4444' },
+            { name: 'Groceries', color: '#f97316' },
+            { name: 'Rent', color: '#eab308' },
+            { name: 'Utilities', color: '#84cc16' },
+            { name: 'Transport', color: '#22c55e' },
+            { name: 'Shopping', color: '#06b6d4' },
+            { name: 'Health', color: '#3b82f6' },
+            { name: 'Education', color: '#8b5cf6' },
+            { name: 'Entertainment', color: '#d946ef' },
+            { name: 'Salary', color: '#059669' },
+            { name: 'Investment', color: '#0d9488' },
+            { name: 'Transfer', color: '#64748b' },
+            { name: 'Other', color: '#94a3b8' }
+        ];
+
         let state = {
             transactions: [],
             currency: '₹',
@@ -4096,6 +4339,9 @@ html, body {
             syncPending: false,
             lastSyncTime: null,
             lastSyncTimestamp: 0,
+            // Category state (per profile)
+            categories: [],
+            categoryAutoMode: 'manual', // 'manual' | 'suggest' | 'automatic'
             activeProfileId: null,
             filterFromDate: '',
             filterToDate: '',
@@ -4673,6 +4919,18 @@ html, body {
                     state.activeProfileId
                 );
 
+            // Build settings object with all feature settings
+            const settings = {
+                ...(existingProfileData.settings || {}),
+                featureCategories: existingProfileData.settings?.featureCategories !== false,
+                featureBudgets: existingProfileData.settings?.featureBudgets === true,
+                featureRecurring: existingProfileData.settings?.featureRecurring === true,
+                featureAttachments: existingProfileData.settings?.featureAttachments === true,
+                featureGoals: existingProfileData.settings?.featureGoals === true,
+                categoryAutoMode: state.categoryAutoMode,
+                categories: state.categories
+            };
+
             saveProfileData(
                 state.activeProfileId,
                 {
@@ -4711,7 +4969,9 @@ html, body {
 
                     importHistory: getImportHistory(state.activeProfileId),
 
-                    categoryLearning: getCategoryLearning(state.activeProfileId)
+                    categoryLearning: getCategoryLearning(state.activeProfileId),
+
+                    settings: settings
                 }
             );
         }
@@ -4719,6 +4979,7 @@ html, body {
         // Load the active profile's data blob into state
         function loadActiveProfileIntoState() {
             const data = state.activeProfileId ? loadProfileData(state.activeProfileId) : {};
+            const settings = data.settings || {};
             state.transactions = sanitizeTransactions(data.transactions || []);
             state.lastCheckedDate = normalizeReconcileDate(data.reconcileDate) || '';
             state.reconcileEnabled = normalizeBooleanSetting(
@@ -4732,7 +4993,13 @@ html, body {
             state.lastSyncTime = data.lastSyncTime || null;
             state.lastSyncTimestamp = data.lastSyncTimestamp || 0;
             state.syncPending = false;
+            // Category state
+            state.categories = settings.categories && Array.isArray(settings.categories) && settings.categories.length > 0
+                ? settings.categories
+                : DEFAULT_CATEGORIES.map(c => ({ ...c }));
+            state.categoryAutoMode = settings.categoryAutoMode || 'manual';
             populateSyncSettingsUI();
+            initCategories();
         }
 
         // One-time migration: turn any existing single-ledger data into a
@@ -4911,8 +5178,101 @@ html, body {
             if (autoSyncCheck) autoSyncCheck.checked = state.autoSync;
             populateAccountUI();
             renderProfileSwitcher();
+            renderOptionalFeatures();
+            lfRefreshFeaturePanels();
         }
 
+        // Render optional features toggles in Settings
+        function renderOptionalFeatures() {
+            const container = document.getElementById('optional-features-list');
+            if (!container) return;
+
+            const blob = loadProfileData(state.activeProfileId);
+            const settings = blob.settings || {};
+
+            const features = [
+                { key: 'featureCategories', label: 'Categories', desc: 'Organise transactions with categories. Enables auto-categorisation.' },
+                { key: 'featureBudgets', label: 'Budgets', desc: 'Track monthly budget limits against transaction spending.' },
+                { key: 'featureRecurring', label: 'Recurring Transactions', desc: 'Set up recurring transaction templates and review due items.' },
+                { key: 'featureAttachments', label: 'Attachments & Notes', desc: 'Add notes to transactions. File attachments are not yet supported.' },
+                { key: 'featureGoals', label: 'Savings Goals', desc: 'Track savings targets and saved amounts.' }
+            ];
+
+            container.innerHTML = features.map(f => {
+                const enabled = f.key==='featureCategories' ? settings[f.key] !== false : settings[f.key] === true;
+                return `
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 transition-colors">
+                        <div class="min-w-0">
+                            <h4 class="font-semibold text-slate-900 dark:text-white">${f.label}</h4>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${f.desc}</p>
+                        </div>
+                        <button type="button" role="switch" data-feature-key="${f.key}" aria-checked="${enabled}"
+                            onclick="toggleOptionalFeature('${f.key}')"
+                            class="lf-toggle-switch shrink-0 w-12 h-7 rounded-full relative transition-colors ${enabled ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600'}"
+                            aria-label="${enabled ? 'Disable' : 'Enable'} ${f.label}">
+                            <span class="lf-toggle-knob absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow"></span>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleOptionalFeature(key) {
+            const blob = loadProfileData(state.activeProfileId);
+            if (!blob.settings) blob.settings = {};
+
+            const currentlyEnabled = key==='featureCategories' ? blob.settings[key] !== false : blob.settings[key] === true;
+            blob.settings[key] = !currentlyEnabled;
+
+            // If enabling categories, initialize default categories
+            if (key === 'featureCategories' && !currentlyEnabled) {
+                blob.settings.categories = Array.isArray(blob.settings.categories) ? blob.settings.categories : DEFAULT_CATEGORIES.map(c => ({ ...c }));
+                blob.settings.categoryAutoMode = 'manual';
+            }
+
+            saveProfileData(state.activeProfileId, blob);
+            markProfileDirty(state.activeProfileId);
+            // Reload state and UI
+            renderOptionalFeatures();
+            lfApplyCategoryVisibility();
+            renderApp();
+            lfRefreshFeaturePanels();
+            initCategories();
+        }
+
+        // Lightweight, offline feature workspaces. Saved per profile without external AI.
+        function lfFeatureData(){const b=loadProfileData(state.activeProfileId);return b;}
+        function lfFeatureEntries(field){const b=lfFeatureData();return Array.isArray(b['lf_'+field])?b['lf_'+field]:[];}
+        function lfFeatureMoney(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});}
+        function lfFeatureSpent(category){const now=new Date();return state.transactions.filter(t=>{const d=new Date(t.date);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&(!category||t.category===category)&&(t.type==='out'||t.type==='expense'||t.type==='payment'||Number(t.amount)<0);}).reduce((sum,t)=>sum+Math.abs(Number(t.amount)||0),0);}
+        function lfRefreshFeaturePanels(){
+            const container=document.getElementById('lf-feature-workspaces');if(!container)return;
+            const b=lfFeatureData(),st=b.settings||{};
+            const feature=[['featureBudgets','Budgets','budget'],['featureRecurring','Recurring Transactions','recurring'],['featureAttachments','Transaction Notes','notes'],['featureGoals','Savings Goals','goals']];
+            const enabledFeatures=feature.filter(f=>st[f[0]]===true);
+            document.getElementById('lf-feature-empty')?.classList.toggle('hidden',enabledFeatures.length>0);
+            container.innerHTML=enabledFeatures.map(([key,title,field])=>{
+                const entries=lfFeatureEntries(field);
+                const form=field==='budget'?`<select id="lf-feature-category" class="lf-feature-control"><option value="">Overall spending</option>${state.categories.map(c=>`<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)}</option>`).join('')}</select><input id="lf-feature-input-budget" class="lf-feature-control" type="number" min="1" step="0.01" placeholder="Monthly limit ₹">`:field==='recurring'?`<input id="lf-feature-name" class="lf-feature-control" placeholder="Description"><input id="lf-feature-input-recurring" class="lf-feature-control" type="number" min="0.01" step="0.01" placeholder="Amount ₹"><select id="lf-feature-frequency" class="lf-feature-control"><option value="monthly">Monthly</option><option value="weekly">Weekly</option></select><input id="lf-feature-next" class="lf-feature-control" type="date">`:field==='notes'?`<select id="lf-feature-tx" class="lf-feature-control"><option value="">Select transaction</option>${state.transactions.map(t=>`<option value="${escapeHTML(String(t.id))}">${escapeHTML(t.description||'Transaction')} · ${lfFeatureMoney(t.amount)}</option>`).join('')}</select><input id="lf-feature-input-notes" class="lf-feature-control" placeholder="Transaction note">`:`<input id="lf-feature-name" class="lf-feature-control" placeholder="Goal name"><input id="lf-feature-input-goals" class="lf-feature-control" type="number" min="1" step="0.01" placeholder="Target ₹"><input id="lf-feature-saved" class="lf-feature-control" type="number" min="0" step="0.01" placeholder="Already saved ₹">`;
+                const rows=entries.map((raw,i)=>{const e=typeof raw==='object'&&raw!==null?raw:{name:String(raw),amount:Number(raw)||0};let details='';if(field==='budget'){const spent=lfFeatureSpent(e.category);const pct=e.amount?Math.min(100,spent/e.amount*100):0;details=`<div class="lf-feature-small">${lfFeatureMoney(spent)} / ${lfFeatureMoney(e.amount)} spent this month · ${Math.round(pct)}%</div><progress value="${pct}" max="100" style="width:100%"></progress>`;}else if(field==='goals'){details=`<div class="lf-feature-small">${lfFeatureMoney(e.saved)} of ${lfFeatureMoney(e.amount)} · ${Math.round(100*(e.saved||0)/(e.amount||1))}%</div><progress value="${Math.min(100,100*(e.saved||0)/(e.amount||1))}" max="100" style="width:100%"></progress><button type="button" onclick="lfContributeGoal(${i})">Add savings</button>`;}else if(field==='recurring'){details=`<div class="lf-feature-small">${lfFeatureMoney(e.amount)} · ${escapeHTML(e.frequency||'monthly')} · Next ${escapeHTML(e.next||'date not set')}</div><button type="button" onclick="lfPostRecurring(${i})">Record transaction</button>`;}else if(field==='notes'){const tx=state.transactions.find(t=>String(t.id)===String(e.tx));details=`<div class="lf-feature-small">${escapeHTML(tx?.description||'Transaction unavailable')}</div>`;}return `<div class="lf-feature-entry"><div><strong>${escapeHTML(e.name||e.category||'Overall budget')}</strong>${details}</div><button type="button" onclick="lfDeleteFeatureItem('${field}',${i})">Delete</button></div>`;}).join('');
+                return `<section class="lf-feature-workspace lf-card p-5 rounded-2xl border border-slate-700"><h3 class="font-bold text-lg mb-3">${title}</h3><div class="lf-feature-form">${form}<button type="button" class="lf-feature-add" onclick="lfAddFeatureItem('${field}')">Add</button></div><div class="mt-3">${rows||'<p class="lf-feature-small">No entries yet.</p>'}</div></section>`;
+            }).join('');
+        }
+        function lfAddFeatureItem(field){
+            const val=document.getElementById('lf-feature-input-'+field)?.value?.trim();if(!val)return;
+            const name=document.getElementById('lf-feature-name')?.value?.trim();const b=lfFeatureData(),k='lf_'+field;
+            b[k]=Array.isArray(b[k])?b[k]:[];
+            let e;
+            if(field==='budget')e={name:'Monthly budget',category:document.getElementById('lf-feature-category')?.value||'',amount:Number(val)};
+            if(field==='recurring')e={name:name||'Recurring payment',amount:Number(val),frequency:document.getElementById('lf-feature-frequency')?.value||'monthly',next:document.getElementById('lf-feature-next')?.value||''};
+            if(field==='notes'){const tx=document.getElementById('lf-feature-tx')?.value;if(!tx){alert('Select a transaction first');return;}e={name:val,tx};}
+            if(field==='goals')e={name:name||'Savings goal',amount:Number(val),saved:Number(document.getElementById('lf-feature-saved')?.value)||0};
+            if(field!=='notes'&&(!Number.isFinite(e.amount)||e.amount<=0)){alert('Enter a valid positive amount');return;}
+            b[k].push(e);saveProfileData(state.activeProfileId,b);markProfileDirty(state.activeProfileId);lfRefreshFeaturePanels();
+        }
+        function lfDeleteFeatureItem(field,index){const b=lfFeatureData(),k='lf_'+field;if(!Array.isArray(b[k]))return;b[k].splice(index,1);saveProfileData(state.activeProfileId,b);markProfileDirty(state.activeProfileId);lfRefreshFeaturePanels();}
+        function lfContributeGoal(i){const amount=Number(prompt('Amount to add to savings ₹'));if(!Number.isFinite(amount)||amount<=0)return;const b=lfFeatureData();const e=b.lf_goals?.[i];if(!e)return;e.saved=(Number(e.saved)||0)+amount;saveProfileData(state.activeProfileId,b);markProfileDirty(state.activeProfileId);lfRefreshFeaturePanels();}
+        function lfPostRecurring(i){const e=lfFeatureEntries('recurring')[i];if(!e)return;const desc=document.getElementById('tx-description');const amount=document.getElementById('tx-amount');if(desc)desc.value=e.name;if(amount)amount.value=e.amount;document.getElementById('tx-description')?.scrollIntoView({behavior:'smooth',block:'center'});alert('Recurring template copied to the transaction form. Review and save the transaction.');}
         // Background sync timer removed — sync only happens on local changes
         // (autoUpload via scheduleUpload) or manual sync (triggerImmediateSync).
 
@@ -5445,7 +5805,7 @@ html, body {
         let tabTransitionInProgress = false;
 
         function switchTab(tabId, direction = null) {
-            const validTabs = ['dashboard', 'reports', 'settings'];
+            const validTabs = ['dashboard', 'reports', 'features', 'settings'];
             if (!validTabs.includes(tabId)) tabId = 'dashboard';
 
             const previousTab = currentTab;
@@ -5467,8 +5827,8 @@ html, body {
                 if (panel && (!useMobileAnimation || (t !== previousTab && t !== tabId))) panel.classList.toggle('hidden', t !== tabId);
                 if (tabBtn) {
                     tabBtn.className = t === tabId
-                        ? "border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all lf-tab-active"
-                        : "border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-2 transition-all";
+                        ? "border-b-2 border-transparent text-emerald-600 dark:text-emerald-400 py-4 px-1 text-sm font-semibold flex items-center space-x-1 transition-all lf-tab-active"
+                        : "border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 py-4 px-1 text-sm font-semibold flex items-center space-x-1 transition-all";
                 }
             });
 
@@ -5494,6 +5854,13 @@ html, body {
                 ensureChartJs().then(() => {
                     requestAnimationFrame(() => requestAnimationFrame(renderReportsAnalytics));
                 });
+            } else if (tabId === 'features') {
+                lfRefreshFeaturePanels();
+            } else if (tabId === 'settings') {
+                // Render settings panel content when settings tab is shown
+                populateSyncSettingsUI();
+                renderProfileManager();
+                renderRecentlyDeletedSection();
             }
         }
 
@@ -7029,6 +7396,7 @@ async function adoptCloudProfiles(
 
         // Core Render loop
         function renderApp() {
+            lfApplyCategoryVisibility();
             migrateImportAndLearning();
             updateReconcileUI();
             const reconcileInput = document.getElementById("reconcile-date");
@@ -7258,7 +7626,13 @@ async function adoptCloudProfiles(
                             ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40">Verified</span>`
                             : `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200/50 dark:border-amber-900/30">Pending</span>`;
 
-                        row.innerHTML = `
+                        const categoryName = tx.category || '';
+            const categoryColor = categoryName ? getCategoryColor(categoryName) : '';
+            const categoryDisplay = categoryName
+                ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium" style="background: ${categoryColor}20; color: ${categoryColor}; border: 1px solid ${categoryColor}40;">${escapeHTML(categoryName)}</span>`
+                : '<span class="text-slate-300 dark:text-slate-600 text-[10px]">—</span>';
+
+            row.innerHTML = `
                             <td class="lf-tbl-check">
                                 <input type="checkbox" class="row-check w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 dark:bg-slate-900 dark:border-slate-600" data-id="${tx.id}" onclick="event.stopPropagation()" onchange="toggleTxSelect('${tx.id}', this.checked)" ${isSelected ? 'checked' : ''}>
                             </td>
@@ -7271,6 +7645,9 @@ async function adoptCloudProfiles(
                             </td>
                             <td data-sort="description" class="text-xs sm:text-sm">
                                 <div class="font-semibold text-slate-800 dark:text-slate-200 leading-snug text-center" title="${escapeHTML(tx.description)}">${escapeHTML(tx.description)}</div>
+                            </td>
+                            <td data-sort="category" class="lf-tbl-category text-center whitespace-nowrap">
+                                ${categoryDisplay}
                             </td>
                             <td class="lf-tbl-amount text-xs sm:text-sm ${amountClass} whitespace-nowrap text-center">
                                 <span>${prefix}${formatCurrency(tx.amount)}</span>
@@ -7414,6 +7791,10 @@ async function adoptCloudProfiles(
                     <div class="lf-mobile-detail-item">
                         <span>Type</span>
                         <strong>${esc(typeLabel)}</strong>
+                    </div>
+                    <div class="lf-mobile-detail-item lf-mobile-category-detail">
+                        <span>Category</span>
+                        <strong>${esc(tx.category || 'Uncategorised')}</strong>
                     </div>
                     ${reconcileOn ? `
                     <div class="lf-mobile-detail-item">
@@ -7835,6 +8216,8 @@ async function adoptCloudProfiles(
             const txAmountInput = document.getElementById('tx-amount');
             if (txDescInput) txDescInput.value = tx.description;
             if (txAmountInput) txAmountInput.value = tx.amount;
+            const categoryInput=document.getElementById('tx-category'); if(categoryInput)categoryInput.value=tx.category||''; lfSyncCategoryPicker();
+            const tagsInput=document.getElementById('tx-tags'); if(tagsInput)tagsInput.value=tx.tags||'';
             
             const formTitle = document.getElementById('form-title');
             const formSubmitBtn = document.getElementById('form-submit-btn');
@@ -7914,7 +8297,13 @@ async function adoptCloudProfiles(
             }).sort((a, b) => reportNormalizeDate(b.date).localeCompare(reportNormalizeDate(a.date)));
         }
 
-        function reportCategory(tx) { return String(tx.category || '').trim() || 'Uncategorized'; }
+        function reportCategory(tx) { return String(tx.category || '').trim() || 'Uncategorised'; }
+
+        // Get category color for charts
+        function getCategoryColor(categoryName) {
+            const cat = state.categories.find(c => c.name.toLowerCase() === categoryName.toLowerCase());
+            return cat?.color || '#94a3b8';
+        }
         function reportNormalizeDate(value) {
             const raw = String(value || '').trim();
             if (!raw) return '';
@@ -8020,8 +8409,12 @@ async function adoptCloudProfiles(
         function renderReportCategories(data) {
             const map=new Map();data.filter(t=>t.type!=='Receive').forEach(t=>{const k=reportCategory(t);map.set(k,(map.get(k)||0)+Number(t.amount||0));});const rows=[...map.entries()].sort((a,b)=>b[1]-a[1]);
             document.getElementById('report-primary-title').textContent='Expense Categories'; document.getElementById('report-primary-subtitle').textContent='Largest spending groups for the selected period.'; document.getElementById('report-secondary-title').textContent='Category Distribution'; document.getElementById('report-secondary-subtitle').textContent='Share of total expenses.';
-            if(rows.length && typeof Chart !== 'undefined')reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:rows.slice(0,10).map(x=>x[0]),datasets:[{label:'Expenses',data:rows.slice(0,10).map(x=>x[1]),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
-            if(rows.length)reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:rows.slice(0,8).map(x=>x[0]),datasets:[{data:rows.slice(0,8).map(x=>x[1]),borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
+            if(rows.length && typeof Chart !== 'undefined'){
+                const barColors = rows.slice(0,10).map(x => getCategoryColor(x[0]));
+                reportPrimaryChart=new Chart(document.getElementById('report-primary-chart'),{type:'bar',data:{labels:rows.slice(0,10).map(x=>x[0]),datasets:[{label:'Expenses',data:rows.slice(0,10).map(x=>x[1]),backgroundColor:barColors,borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
+                const doughnutColors = rows.slice(0,8).map(x => getCategoryColor(x[0]));
+                reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'doughnut',data:{labels:rows.slice(0,8).map(x=>x[0]),datasets:[{data:rows.slice(0,8).map(x=>x[1]),backgroundColor:doughnutColors,borderWidth:2,borderColor:reportChartColors().border}]},options:{...reportChartOptions(),cutout:'58%'}});
+            }
             const total=rows.reduce((s,x)=>s+x[1],0);renderReportDetails('Category Breakdown',rows.map(([n,v])=>[n,formatCurrency(v),total?`${(v/total*100).toFixed(1)}%`:'0.0%']),['Category','Amount','Share']);
         }
         function renderReportTopTransactions(data) {
@@ -8256,6 +8649,9 @@ async function adoptCloudProfiles(
             const typeValue = document.querySelector('input[name="tx-type"]:checked').value;
             const descValue = document.getElementById('tx-description').value.trim();
             const amountValue = parseFloat(document.getElementById('tx-amount').value);
+            const selectedCategory = document.getElementById('tx-category')?.value || '';
+            const categoryValue = selectedCategory || (!editingId ? autoCategoriseTransaction(descValue, typeValue) : '');
+            const tagsValue = ''; // tags retired
 
             if (!dateValue || !descValue || isNaN(amountValue) || amountValue <= 0) {
                 showModal('error', 'Incomplete Fields', 'Please fill out all fields with valid information.');
@@ -8273,7 +8669,7 @@ async function adoptCloudProfiles(
                 const tx = state.transactions.find(t => t.id === editingId);
                 if (tx) {
                     pushUndo('Transaction edited');
-                    tx.date = dateValue; tx.type = typeValue; tx.description = descValue; tx.amount = amountValue; tx.timestamp = Date.now(); tx.updatedAt = tx.timestamp; if (!tx.createdAt) tx.createdAt = tx.timestamp; if(tx.category) learnCategory(descValue,tx.category);
+                    tx.date = dateValue; tx.type = typeValue; tx.description = descValue; tx.amount = amountValue; tx.category = categoryValue; tx.categorySource = selectedCategory ? 'manual' : (categoryValue ? 'auto' : undefined); delete tx.tags; tx.timestamp = Date.now(); tx.updatedAt = tx.timestamp; if (!tx.createdAt) tx.createdAt = tx.timestamp; if(selectedCategory) learnCategory(descValue,tx.category);
                 }
                 editingId = null;
                 const formTitle = document.getElementById('form-title');
@@ -8284,13 +8680,17 @@ async function adoptCloudProfiles(
                 }
             } else {
                 const createdAt = Date.now();
-                const newTx = { id: crypto.randomUUID(), date: dateValue, description: descValue, type: typeValue, amount: amountValue, timestamp: createdAt, createdAt, updatedAt: createdAt };
+                const newTx = { id: crypto.randomUUID(), date: dateValue, description: descValue, type: typeValue, amount: amountValue, category: categoryValue, categorySource: selectedCategory ? 'manual' : (categoryValue ? 'auto' : undefined), tags: tagsValue, timestamp: createdAt, createdAt, updatedAt: createdAt };
                 state.transactions.push(newTx);
+                if(selectedCategory) learnCategory(descValue, categoryValue);
             }
 
             saveState();
             document.getElementById('tx-description').value = '';
             document.getElementById('tx-amount').value = '';
+            document.getElementById('tx-category').value = ''; lfSyncCategoryPicker();
+            document.getElementById('tx-tags').value = '';
+            document.getElementById('category-suggestion-badge')?.classList.add('hidden');
 
             if (state.autoSync && resolveSyncTarget()) { renderApp(); scheduleUpload(); } else { renderApp(); }
             showModal('success', 'Transaction Saved', 'Your transaction record has been successfully saved.');
@@ -9772,42 +10172,94 @@ async function adoptCloudProfiles(
             );
         } else {
             // CLOSE: First set the exact current height.
-            content.style.maxHeight =
-                content.scrollHeight + 'px';
-        
+            content.style.maxHeight = content.scrollHeight + 'px';
+
             content.style.opacity = '1';
-        
+
             // Force the browser to register the current height.
             void content.offsetHeight;
-        
+
             // Then animate down to zero.
             requestAnimationFrame(() => {
-                content.classList.add(
-                    'profile-manager-collapsed'
-                );
-        
+                content.classList.add('profile-manager-collapsed');
                 content.style.maxHeight = '0px';
             });
-        
-            chevron.classList.remove(
-                'rotate-180'
-            );
-        
-            toggle.setAttribute(
-                'aria-expanded',
-                'false'
-            );
+
+            chevron.classList.remove('rotate-180');
+
+            toggle.setAttribute('aria-expanded', 'false');
         }
-        
+    }    
+
+        // ==========================================================
+        // OPTIONAL FEATURES (Settings panel)
+        // ==========================================================
+
+        function toggleOptionalFeatures() {
+            const content = document.getElementById('optional-features-content');
+            const toggle = document.getElementById('optional-features-toggle');
+            const chevron = document.getElementById('optional-features-chevron');
+            if (!content || !toggle || !chevron) {
+                return;
+            }
+
+            const isCollapsed = content.classList.contains('optional-features-collapsed');
+
+            if (isCollapsed) {
+                // OPEN: Start from zero height and smoothly expand.
+                content.classList.remove('optional-features-collapsed');
+
+                content.style.maxHeight = '0px';
+
+                // Force the browser to register the starting height.
+                void content.offsetHeight;
+
+                content.style.maxHeight = content.scrollHeight + 'px';
+
+                content.style.opacity = '1';
+
+                chevron.classList.add('rotate-180');
+
+                toggle.setAttribute('aria-expanded', 'true');
+
+                const handleOpenEnd = (event) => {
+                    if (event.propertyName !== 'max-height') {
+                        return;
+                    }
+
+                    if (!content.classList.contains('optional-features-collapsed')) {
+                        content.style.maxHeight = '5000px';
+                    }
+
+                    content.removeEventListener('transitionend', handleOpenEnd);
+                };
+
+                content.addEventListener('transitionend', handleOpenEnd);
+            } else {
+                // CLOSE: First set the exact current height.
+                content.style.maxHeight = content.scrollHeight + 'px';
+
+                content.style.opacity = '1';
+
+                // Force the browser to register the current height.
+                void content.offsetHeight;
+
+                // Then animate down to zero.
+                requestAnimationFrame(() => {
+                    content.classList.add('optional-features-collapsed');
+
+                    content.style.maxHeight = '0px';
+                });
+
+                chevron.classList.remove('rotate-180');
+
+                toggle.setAttribute('aria-expanded', 'false');
+            }
         }
 
-      
+
         function renderProfileManager() {
-            refreshSingleProfileBackupOptions();
-            const activeList =
-                document.getElementById(
-                    'profile-manager-list'
-                );
+            const activeList = document.getElementById('profile-manager-list');
 
             const activeEmpty =
                 document.getElementById(
@@ -13119,15 +13571,10 @@ function archiveProfile(
             return 'https://ledgerflow-pink.vercel.app'+path;
         }
         async function aiInterpretImport({text='', imageDataUrl='', fileName='', kind='transaction'}) {
-            const body = imageDataUrl ? {imageDataUrl,fileName,kind,text} : {text,fileName,kind};
-            try {
-                const r=await fetch(ledgerFlowApiUrl('/api/parse-transaction'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-                const data=await r.json().catch(()=>({})); if(!r.ok) throw new Error(data.error||'AI analysis failed'); return data.transactions||[];
-            } catch(error) {
-                // Text imports still work offline/local without a deployed API.
-                if(text.trim()){ const parsed=parseStatementText(text,detectImportSource(text+' '+fileName)); if(parsed.length) return parsed; }
-                throw new Error((window.location.protocol==='file:'?'AI server could not be reached. Connect to the internet or deploy LedgerFlow first. ': '')+(error.message||'AI analysis failed'));
-            }
+            if (imageDataUrl) throw new Error('Image extraction is unavailable in private offline mode. Please enter the receipt manually or import selectable text. No image has been uploaded.');
+            const parsed = parseStatementText(text, detectImportSource(text+' '+fileName));
+            if (parsed.length) return parsed;
+            throw new Error('No transactions found by the on-device text parser. Check the file format or enter transactions manually. No data was uploaded.');
         }
         async function handleImportImage(file) {
             if(!file) return; setImportStatus('AI is reading '+file.name+'…');
@@ -13366,7 +13813,7 @@ function archiveProfile(
             return 'Payment';
         }
         function makeImportedTx({date,description,amount,type,source,referenceId=''}){
-            const normalizedDescription=(description||'Imported transaction').trim().slice(0,300); const learned=learnedCategory(normalizedDescription); return {id:crypto.randomUUID(),date:normalizeDate(date)||new Date().toISOString().slice(0,10),description:normalizedDescription,amount:Number(amount),type:type==='Receive'?'Receive':'Payment',timestamp:Date.now(),source:source||'Imported',referenceId,category:learned||undefined,categorySource:learned?'learned':undefined};
+            const normalizedDescription=(description||'Imported transaction').trim().slice(0,300); const learned=state.categoryAutoMode==='automatic'?suggestLearnedCategory(normalizedDescription)?.category:''; return {id:crypto.randomUUID(),date:normalizeDate(date)||new Date().toISOString().slice(0,10),description:normalizedDescription,amount:Number(amount),type:type==='Receive'?'Receive':'Payment',timestamp:Date.now(),source:source||'Imported',referenceId,category:learned||undefined,categorySource:learned?'auto':undefined};
         }
         function cleanImportedDescription(parts, type) {
             const ignored=/^(?:tag|category|bank|account|a\/c|ref(?:erence)?|utr|upi|txn(?:\s*id)?|transaction id|balance|status|mode|payment mode)\s*:?$/i;
@@ -13568,14 +14015,9 @@ function archiveProfile(
             const ranked=Object.entries(current.categories).sort((a,b)=>b[1]-a[1]);
             current.category=ranked[0]?.[0]||category; current.confidence=ranked.length?(ranked[0][1]/Math.max(1,Object.values(current.categories).reduce((a,b)=>a+b,0))):1; current.updatedAt=Date.now();
             data[key]=current; saveCategoryLearning(data);
-            // Shared server learning is deliberately limited to normalized merchant/category votes.
-            // Raw SMS, statements, amounts, dates, profile IDs and personal identifiers are never sent.
-            try { await fetch('/api/ai-learning',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'learn',merchant:key,category})}); } catch (error) { console.warn('Shared AI learning unavailable', error); }
+            // Learning stays in this user's profile; no remote learning endpoint.
         }
-        async function sharedLearnedCategory(description){
-            const merchant=normalizeMerchantName(description); if(!merchant)return null;
-            try { const r=await fetch('/api/ai-learning',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'lookup',merchant})}); const d=await r.json(); return r.ok&&d.category&&Number(d.confidence)>=0.6?d.category:null; } catch (error) { return null; }
-        }
+        async function sharedLearnedCategory(description){ return learnedCategory(description) || null; }
         function learnedCategory(description){
             try{const data=getCategoryLearning(); const key=normalizeMerchantName(description)||String(description||'').toLowerCase().trim();
                 if(data[key]?.category)return data[key].category;
@@ -13584,6 +14026,561 @@ function archiveProfile(
             }catch(e){return ''}
         }
         function suggestLearnedCategory(description){ const category=learnedCategory(description); return category?{category,source:'learned',confidence:getCategoryLearning()[normalizeMerchantName(description)]?.confidence||0.65}:null; }
+
+        const CATEGORY_KEYWORDS = {
+            Food: ['swiggy','zomato','restaurant','cafe','pizza','burger','dining'],
+            Groceries: ['bigbasket','blinkit','zepto','grocery','supermarket','dmart'],
+            Rent: ['rent','landlord','lease'], Utilities: ['electricity','water bill','broadband','internet','recharge','gas bill'],
+            Transport: ['uber','ola','metro','petrol','diesel','fuel','rapido','parking'],
+            Shopping: ['amazon','flipkart','myntra','shopping','retail'],
+            Health: ['pharmacy','hospital','doctor','medical','apollo'],
+            Education: ['school','tuition','course','university','college'],
+            Entertainment: ['netflix','spotify','cinema','movie','hotstar'],
+            Salary: ['salary','payroll','wages'], Investment: ['mutual fund','sip','stocks','investment'],
+            Transfer: ['transfer','self transfer']
+        };
+        function suggestCategoryOffline(description) {
+            const learned = suggestLearnedCategory(description);
+            if (learned && state.categories.some(c=>c.name===learned.category)) return learned;
+            const normalized = String(description||'').toLowerCase();
+            for (const [category, words] of Object.entries(CATEGORY_KEYWORDS)) {
+                if (state.categories.some(c=>c.name===category) && words.some(w=>normalized.includes(w)))
+                    return {category,source:'keyword',confidence:0.75};
+            }
+            return null;
+        }
+        // ==========================================================
+        // CATEGORY & TAGS SYSTEM (Feature 1)
+        // ==========================================================
+
+
+        function lfApplyCategoryVisibility(){
+            const blob=loadProfileData(state.activeProfileId);
+            const enabled=blob.settings?.featureCategories!==false;
+            document.body.classList.toggle('lf-categories-disabled',!enabled);
+            document.getElementById('category-tags-fields')?.classList.toggle('hidden',!enabled);
+            document.getElementById('category-management-section')?.classList.toggle('hidden',!enabled);
+            document.getElementById('lf-mobile-category-trigger')?.classList.toggle('hidden',!enabled);
+            if(!enabled)lfCloseCategoryPicker();
+        }
+        function lfSyncCategoryPicker(){
+            const select=document.getElementById('tx-category'), trigger=document.getElementById('lf-mobile-category-trigger');
+            if(!select||!trigger)return;
+            const label=select.options[select.selectedIndex]?.textContent||'Select category (optional)';
+            trigger.innerHTML='';
+            trigger.appendChild(document.createTextNode(label));
+            // Real DOM chevron so it is a flex item and stays vertically + horizontally centered.
+            let chevron=trigger.querySelector('.lf-chevron');
+            if(!chevron){
+                chevron=document.createElement('span');
+                chevron.className='lf-chevron';
+                chevron.setAttribute('aria-hidden','true');
+                chevron.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+                trigger.appendChild(chevron);
+            }
+
+        }
+        function lfSizeCategoryPicker(){
+            const panel=document.getElementById('lf-mobile-category-panel');
+            const trigger=document.getElementById('lf-mobile-category-trigger');
+            if(!panel||!trigger)return;
+            // Compute the panel's size ONCE from the trigger, while the panel is still
+            // hidden (getBoundingClientRect is reliable then). Stored on the panel so
+            // the position-only pass on scroll never changes the size.
+            const rect=trigger.getBoundingClientRect();
+            const width=Math.min(Math.max(rect.width,240),window.innerWidth-24);
+            const spaceBelow=window.innerHeight-rect.bottom-12;
+            const available=Math.max(120,Math.min(330,Math.max(spaceBelow,rect.top-12)));
+            panel.__lfWidth=width;
+            panel.__lfMaxH=available;
+            panel.style.setProperty('width',width+'px','important');
+            panel.style.setProperty('max-height',available+'px','important');
+            lfPositionCategoryPicker();
+        }
+        function lfPositionCategoryPicker(){
+            const panel=document.getElementById('lf-mobile-category-panel');
+            const trigger=document.getElementById('lf-mobile-category-trigger');
+            if(!panel||!trigger)return;
+            const rect=trigger.getBoundingClientRect();
+            const width=panel.__lfWidth||Math.min(Math.max(rect.width,240),window.innerWidth-24);
+            const available=panel.__lfMaxH||330;
+            const spaceBelow=window.innerHeight-rect.bottom-12;
+            const left=Math.max(12,Math.min(rect.left,window.innerWidth-width-12));
+            // Only reposition on scroll — never recompute width/max-height, so the
+            // panel keeps a stable size while following the trigger.
+            panel.style.setProperty('left',left+'px','important');
+            panel.style.setProperty('right','auto','important');
+            panel.style.setProperty('top',(spaceBelow>=Math.min(220,available)?rect.bottom+5:Math.max(8,rect.top-available-5))+'px','important');
+            panel.style.setProperty('bottom','auto','important');
+            panel.style.setProperty('transform','none','important');
+        }
+        function lfOpenCategoryPicker(){
+            const panel=document.getElementById('lf-mobile-category-panel');
+            const list=document.getElementById('lf-mobile-category-options');
+            const select=document.getElementById('tx-category');
+            if(!panel||!list||!select)return;
+            // Toggle: clicking the trigger again closes the picker instead of reopening it.
+            if(!panel.classList.contains('hidden')){lfCloseCategoryPicker();return;}
+            list.replaceChildren();
+            Array.from(select.options).forEach(option=>{
+                const btn=document.createElement('button');btn.type='button';btn.textContent=option.textContent;
+                btn.setAttribute('aria-selected',String(select.value===option.value));
+                btn.onclick=()=>{select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));lfSyncCategoryPicker();lfCloseCategoryPicker();};
+                list.appendChild(btn);
+            });
+            // Always anchor to the visible trigger button. The <select> is hidden
+            // (#tx-category { display:none}), so using it as the anchor returns a
+            // zero-size rect and floats the panel at the top-left of the viewport.
+            // Compute ALL styles while panel is still hidden, then reveal — otherwise
+            // the panel flashes at its default centered position before snapping.
+            lfSizeCategoryPicker();
+            panel.classList.remove('hidden');
+            panel.setAttribute('aria-modal','false');
+            if(!window.__lfCategoryPickerBound){
+                window.__lfCategoryPickerBound=true;
+                // Follow the trigger on scroll (position only — width and max-height are
+                // fixed at open time so the panel never resizes while scrolling).
+                window.addEventListener('scroll',lfPositionCategoryPicker,true);
+            }
+        }
+        function lfCloseCategoryPicker(){document.getElementById('lf-mobile-category-panel')?.classList.add('hidden');}
+        document.addEventListener('keydown',e=>{if(e.key==='Escape')lfCloseCategoryPicker();});
+        document.addEventListener('pointerdown',e=>{const panel=document.getElementById('lf-mobile-category-panel');const trigger=document.getElementById('lf-mobile-category-trigger');if(panel&&!panel.classList.contains('hidden')&&!panel.contains(e.target)&&!trigger?.contains(e.target))lfCloseCategoryPicker();});
+        document.addEventListener('change',e=>{if(e.target?.id==='tx-category')lfSyncCategoryPicker();});
+
+        function toggleCategoryManager() {
+            const content=document.getElementById('category-manager-content');
+            const toggle=document.getElementById('category-manager-toggle');
+            const chevron=document.getElementById('category-manager-chevron');
+            if(!content||!toggle)return;
+            const opening=content.classList.contains('category-manager-collapsed');
+            if(opening){content.classList.remove('category-manager-collapsed');content.style.maxHeight=content.scrollHeight+'px';setTimeout(()=>{if(!content.classList.contains('category-manager-collapsed'))content.style.maxHeight='none';},350);}
+            else {content.style.maxHeight=content.scrollHeight+'px';void content.offsetHeight;requestAnimationFrame(()=>{content.classList.add('category-manager-collapsed');content.style.maxHeight='0px';});}
+            toggle.setAttribute('aria-expanded',String(opening));
+            if(chevron)chevron.classList.toggle('rotate-180',opening);
+        }
+        function refreshCategoryModeUI(){
+            document.querySelectorAll('input[name="category-auto-mode"]').forEach(input=>{
+                input.checked=input.value===state.categoryAutoMode;
+                input.closest('label')?.setAttribute('aria-checked',String(input.checked));
+                input.closest('label')?.classList.toggle('lf-mode-selected',input.checked);
+            });
+        }
+        function refreshCategoryManagerHeight(){
+            const content=document.getElementById('category-manager-content');
+            if(content&&!content.classList.contains('category-manager-collapsed'))content.style.maxHeight='none';
+        }
+        // Initialize categories for current profile
+        function initCategories() {
+            const blob = loadProfileData(state.activeProfileId);
+            const settings = blob.settings || {};
+            const featureEnabled = settings.featureCategories !== false;
+            const autoMode = settings.categoryAutoMode || 'manual';
+            const savedCategories = settings.categories;
+
+            state.categories = Array.isArray(savedCategories)
+                ? savedCategories
+                : DEFAULT_CATEGORIES.map(c => ({ ...c }));
+            state.categoryAutoMode = autoMode;
+
+            // Show/hide category fields based on feature toggle
+            const categoryFields = document.getElementById('category-tags-fields');
+            const categoryManagementSection = document.getElementById('category-management-section');
+            
+            if (categoryFields) categoryFields.classList.toggle('hidden', !featureEnabled);
+            if (categoryManagementSection) categoryManagementSection.classList.toggle('hidden', !featureEnabled);
+            lfApplyCategoryVisibility();
+
+            // Update category dropdown in form
+            updateCategoryDropdown();
+
+            // Update radio buttons
+            const manualRadio = document.getElementById('cat-mode-manual');
+            const suggestRadio = document.getElementById('cat-mode-suggest');
+            const automaticRadio = document.getElementById('cat-mode-automatic');
+            if (manualRadio) manualRadio.checked = autoMode === 'manual';
+            if (suggestRadio) suggestRadio.checked = autoMode === 'suggest';
+            if (automaticRadio) automaticRadio.checked = autoMode === 'automatic';
+            refreshCategoryModeUI();
+
+            // Render category list in management section
+            renderCategoryList();
+            renderManagedTags();
+            refreshCategoryManagerHeight();
+        }
+
+        // Save categories to profile settings
+        function saveCategories() {
+            const blob = loadProfileData(state.activeProfileId);
+            if (!blob.settings) blob.settings = {};
+            blob.settings.categories = state.categories;
+            blob.settings.categoryAutoMode = state.categoryAutoMode;
+            saveProfileData(state.activeProfileId, blob);
+            markProfileDirty(state.activeProfileId);
+            updateCategoryDropdown();
+            renderCategoryList();
+            lfRefreshFeaturePanels();
+        }
+
+        // Update category dropdown in transaction form
+        function updateCategoryDropdown() {
+            const select = document.getElementById('tx-category');
+            if (!select) return;
+
+            const currentValue = select.value;
+            select.innerHTML = '<option value="">Select category (optional)</option>';
+            state.categories.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat.name;
+                opt.textContent = cat.name;
+                opt.style.color = cat.color;
+                select.appendChild(opt);
+            });
+            select.value = currentValue;
+            lfSyncCategoryPicker();
+        }
+
+        // Render category management list
+        function renderCategoryList() {
+            const container = document.getElementById('category-list');
+            if (!container) return;
+
+            container.innerHTML = state.categories.map((cat, index) => `
+                <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 transition-colors">
+                    <span class="w-4 h-4 rounded-full flex-shrink-0" style="background: ${cat.color}"></span>
+                    <input type="text" value="${escapeHTML(cat.name)}" maxlength="30"
+                        onchange="updateCategoryName(${index}, this.value)"
+                        class="flex-1 bg-transparent border-0 outline-none text-sm font-medium text-slate-700 dark:text-slate-200"
+                        aria-label="Category name">
+                    <input type="color" value="${cat.color}"
+                        onchange="updateCategoryColor(${index}, this.value)"
+                        class="w-8 h-8 rounded border border-slate-200 dark:border-slate-700 cursor-pointer"
+                        aria-label="Category color" title="Category color">
+                    <button type="button" onclick="mergeCategory(${index})" class="text-xs font-semibold text-sky-600 hover:underline" title="Merge into another category">Merge</button>
+                    <button type="button" onclick="deleteCategory(${index})"
+                        class="lf-icon-btn text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
+                        title="Delete category">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" /></svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function managedTags(){const blob=loadProfileData(state.activeProfileId);return Array.isArray(blob.settings?.tags)?blob.settings.tags:[];}
+        function saveManagedTags(tags){const blob=loadProfileData(state.activeProfileId);blob.settings=blob.settings||{};blob.settings.tags=tags;saveProfileData(state.activeProfileId,blob);markProfileDirty(state.activeProfileId);renderManagedTags();refreshCategoryManagerHeight();}
+        function renderManagedTags(){const el=document.getElementById('tag-management-list');if(!el)return;el.innerHTML=managedTags().map((tag,i)=>`<div class="flex items-center gap-2"><input class="flex-1 bg-transparent border rounded-lg p-2" value="${escapeHTML(tag.name)}" onchange="renameManagedTag(${i},this.value)"><input type="color" value="${tag.color}" onchange="recolorManagedTag(${i},this.value)" title="Tag colour"><button type="button" onclick="mergeManagedTag(${i})">Merge</button><button type="button" onclick="deleteManagedTag(${i})">Delete</button></div>`).join('');}
+        function addManagedTag(){const el=document.getElementById('new-tag-name');const name=el.value.trim();const tags=managedTags();if(!name||tags.some(t=>t.name.toLowerCase()===name.toLowerCase()))return;tags.push({name,color:'#059669'});saveManagedTags(tags);el.value='';}
+        function replaceTag(oldName,newName){state.transactions.forEach(tx=>{if(!tx.tags)return;tx.tags=String(tx.tags).split(',').map(t=>t.trim()===oldName?newName:t.trim()).filter(Boolean).filter((t,i,a)=>a.indexOf(t)===i).join(', ');});saveState();scheduleUpload();}
+        function renameManagedTag(i,name){const tags=managedTags();name=name.trim();if(!name||tags.some((t,j)=>i!==j&&t.name.toLowerCase()===name.toLowerCase()))return renderManagedTags();replaceTag(tags[i].name,name);tags[i].name=name;saveManagedTags(tags);}
+        function recolorManagedTag(i,color){const tags=managedTags();tags[i].color=color;saveManagedTags(tags);}
+        function mergeManagedTag(i){const tags=managedTags();const name=prompt('Merge into which tag?');const target=tags.find((t,j)=>i!==j&&t.name.toLowerCase()===String(name).trim().toLowerCase());if(!target)return;replaceTag(tags[i].name,target.name);tags.splice(i,1);saveManagedTags(tags);}
+        function deleteManagedTag(i){const tags=managedTags();if(!confirm('Delete this tag from all transactions?'))return;replaceTag(tags[i].name,'');tags.splice(i,1);saveManagedTags(tags);}
+        function addCategory() {
+            const nameInput = document.getElementById('new-category-name');
+            const colorInput = document.getElementById('new-category-color');
+            const name = nameInput?.value.trim();
+            const color = colorInput?.value || '#059669';
+
+            if (!name) { showModal('error', 'Missing Name', 'Please enter a category name.'); return; }
+            if (state.categories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+                showModal('error', 'Duplicate Category', 'A category with this name already exists.');
+                return;
+            }
+
+            state.categories.push({ name, color });
+            saveCategories();
+            updateCategoryDropdown();
+            renderCategoryList();
+            refreshCategoryManagerHeight();
+            renderApp();
+            updateCategoryDropdown();renderCategoryList();
+            nameInput.value = '';
+            showModal('success', 'Category Added', `"${name}" has been added.`);
+        }
+
+        function updateCategoryName(index, newName) {
+            const trimmed = newName.trim();
+            if (!trimmed) { renderCategoryList(); return; }
+            if (state.categories.some((c, i) => i !== index && c.name.toLowerCase() === trimmed.toLowerCase())) {
+                showModal('error', 'Duplicate Category', 'A category with this name already exists.');
+                renderCategoryList();
+                return;
+            }
+            const previousName = state.categories[index].name;
+            state.transactions.forEach(tx=>{if(tx.category===previousName)tx.category=trimmed;});
+            state.categories[index].name = trimmed;
+            saveState();scheduleUpload();
+            saveCategories();
+            updateCategoryDropdown();renderCategoryList();
+        }
+
+        function updateCategoryColor(index, color) {
+            state.categories[index].color = color;
+            saveCategories();
+            updateCategoryDropdown();renderCategoryList();
+        }
+
+        function mergeCategory(index) {
+            const source=state.categories[index]; if(!source)return;
+            const targets=state.categories.filter((_,i)=>i!==index);
+            const name=window.prompt('Merge "'+source.name+'" into which category?\n'+targets.map(c=>c.name).join(', '));
+            if(!name)return;
+            const target=targets.find(c=>c.name.toLowerCase()===name.trim().toLowerCase());
+            if(!target){showModal('error','Unknown Category','Choose an existing category.');return;}
+            state.transactions.forEach(tx=>{if(tx.category===source.name)tx.category=target.name;});
+            state.categories.splice(index,1);saveState();saveCategories();renderCategoryList();updateCategoryDropdown();renderApp();scheduleUpload();
+        }
+        function deleteCategory(index) {
+            const cat = state.categories[index];
+            if (!cat) return;
+
+            // Check if category is in use
+            const inUse = state.transactions.some(tx => tx.category === cat.name);
+            if (inUse) {
+                showModal('error', 'Category In Use', `"${cat.name}" is used by existing transactions. Reassign or delete those transactions first.`);
+                return;
+            }
+
+            state.categories.splice(index, 1);
+            saveCategories();
+            updateCategoryDropdown();
+            renderCategoryList();
+            refreshCategoryManagerHeight();
+            renderApp();
+            updateCategoryDropdown();renderCategoryList();
+            showModal('success', 'Category Deleted', `"${cat.name}" has been removed.`);
+        }
+
+        function setCategoryAutoMode(mode) {
+            if (!['manual', 'suggest', 'automatic'].includes(mode)) return;
+            state.categoryAutoMode = mode;
+            document.querySelectorAll('input[name="category-auto-mode"]').forEach(r=>{r.checked=r.value===mode;r.closest('label')?.classList.toggle('lf-mode-selected',r.checked);});
+            const blob = loadProfileData(state.activeProfileId);
+            if (!blob.settings) blob.settings = {};
+            blob.settings.categoryAutoMode = mode;
+            saveProfileData(state.activeProfileId, blob);
+            markProfileDirty(state.activeProfileId);
+
+            // Update radio buttons
+            const manualModeRadio = document.getElementById('cat-mode-manual'); if (manualModeRadio) manualModeRadio.checked = mode === 'manual';
+            const suggestModeRadio = document.getElementById('cat-mode-suggest'); if (suggestModeRadio) suggestModeRadio.checked = mode === 'suggest';
+            const automaticModeRadio = document.getElementById('cat-mode-automatic'); if (automaticModeRadio) automaticModeRadio.checked = mode === 'automatic';
+            refreshCategoryModeUI();
+            updateCategorySuggestion();
+            refreshCategoryManagerHeight();
+        }
+
+        // Update category suggestion badge in form
+        function updateCategorySuggestion() {
+            const descInput = document.getElementById('tx-description');
+            const categorySelect = document.getElementById('tx-category');
+            const badge = document.getElementById('category-suggestion-badge');
+
+            if (!descInput || !categorySelect || !badge) return;
+
+            const description = descInput.value.trim();
+            if (!description || state.categoryAutoMode === 'manual') {
+                badge.classList.add('hidden');
+                return;
+            }
+
+            const suggestion = suggestCategoryOffline(description);
+            if (suggestion) {
+                if (state.categoryAutoMode === 'suggest' && !categorySelect.value) categorySelect.value = suggestion.category;
+                // Check if this category exists in our list
+                const catExists = state.categories.some(c => c.name.toLowerCase() === suggestion.category.toLowerCase());
+                if (catExists) {
+                    badge.classList.remove('hidden');
+                    badge.textContent = state.categoryAutoMode === 'automatic' ? 'Auto' : 'Suggested';
+                } else {
+                    badge.classList.add('hidden');
+                }
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // Auto-categorise a new transaction based on mode
+        function autoCategoriseTransaction(description, type) {
+            if (state.categoryAutoMode === 'manual') return '';
+
+            const suggestion = suggestCategoryOffline(description);
+            if (!suggestion) return '';
+
+            // Verify category exists
+            const catExists = state.categories.some(c => c.name.toLowerCase() === suggestion.category.toLowerCase());
+            if (!catExists) return '';
+
+            if (state.categoryAutoMode === 'automatic') {
+                return suggestion.category;
+            } else if (state.categoryAutoMode === 'suggest') {
+                // For suggest mode, we show the badge but don't auto-select
+                return '';
+            }
+            return '';
+        }
+
+        // Categorise existing transactions (one-time action with preview/undo)
+        let categorisePreview = null;
+        let categoriseUndoStack = [];
+
+        function categoriseExistingTransactions() {
+            const blob = loadProfileData(state.activeProfileId);
+            const settings = blob.settings || {};
+            const featureEnabled = settings.featureCategories !== false;
+
+            if (!featureEnabled) {
+                showModal('error', 'Feature Disabled', 'Enable "Categories" in Optional Features first.');
+                return;
+            }
+
+            if (state.categories.length === 0) {
+                showModal('error', 'No Categories', 'Add at least one category before categorising.');
+                return;
+            }
+
+            // Find uncategorised transactions
+            const uncategorised = state.transactions.filter(tx =>
+                !tx.category || tx.category.trim() === ''
+            );
+
+            if (uncategorised.length === 0) {
+                showModal('info', 'Nothing to Categorise', 'All transactions already have categories.');
+                return;
+            }
+
+            // Generate preview
+            const preview = uncategorised.map(tx => {
+                const suggestion = suggestCategoryOffline(tx.description);
+                return {
+                    id: tx.id,
+                    description: tx.description,
+                    suggestedCategory: suggestion?.category || 'Uncategorised',
+                    confidence: suggestion?.confidence || 0,
+                    willChange: !!suggestion?.category
+                };
+            });
+
+            categorisePreview = preview;
+            categoriseUndoStack = [];
+
+            // Show preview modal
+            showCategorisePreviewModal(preview);
+        }
+
+        function showCategorisePreviewModal(preview) {
+            const willChange = preview.filter(p => p.willChange).length;
+            const noSuggestion = preview.filter(p => !p.willChange).length;
+
+            const rows = preview.map(p => `
+                <label class="flex items-start gap-3 p-3 border-b border-slate-200 dark:border-slate-700 last:border-0 ${p.willChange ? '' : 'opacity-65'}">
+                    <input type="checkbox" data-categorise-id="${escapeHTML(String(p.id))}" ${p.willChange ? 'checked' : ''} ${p.willChange ? '' : 'disabled'} class="mt-1 w-4 h-4 shrink-0 accent-emerald-600">
+                    <span class="min-w-0 flex-1 text-left"><span class="block text-sm font-medium text-slate-800 dark:text-slate-100 break-words">${escapeHTML(p.description || 'No description')}</span>
+                    <span class="block text-xs mt-1 text-slate-500 dark:text-slate-400">${p.willChange ? escapeHTML(p.suggestedCategory) + ' · ' + Math.round(p.confidence * 100) + '% confidence' : 'No suggestion'}</span></span>
+                </label>`).join('');
+
+            const modal = document.getElementById('custom-modal');
+            const title = document.getElementById('modal-title');
+            const desc = document.getElementById('modal-description');
+            const actions = document.getElementById('modal-actions');
+
+            title.textContent = 'Categorise Existing Transactions';
+            desc.innerHTML = `
+                <p class="text-left"><strong>${preview.length}</strong> uncategorised transaction(s) found.</p>
+                <p class="text-left mt-1 text-sm"><strong>${willChange}</strong> will be categorised, <strong>${noSuggestion}</strong> have no suggestion.</p>
+                <p class="text-left mt-1 text-xs text-slate-500">Review the preview below. Uncheck any you don't want to change. This action can be undone.</p>
+                <div class="max-h-[min(46dvh,400px)] overflow-y-auto overflow-x-hidden mt-3 rounded-xl border border-slate-200 dark:border-slate-700">${rows}</div>
+            `;
+
+            actions.innerHTML = `
+                <button onclick="closeModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold text-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">Cancel</button>
+                <button onclick="applyCategorisePreview()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all">Apply Categorisation</button>
+            `;
+
+            modal.classList.remove('hidden');
+        }
+
+        function applyCategorisePreview() {
+            if (!categorisePreview) return;
+
+            const selectedIds = new Set([...document.querySelectorAll('[data-categorise-id]:checked')].map(el=>el.dataset.categoriseId));
+            closeModal();
+
+            // Snapshot for undo
+            categoriseUndoStack = state.transactions
+                .filter(tx => categorisePreview.some(p => p.id === tx.id && p.willChange && selectedIds.has(String(p.id))))
+                .map(tx => ({ ...tx }));
+
+            let changed = 0;
+            state.transactions.forEach(tx => {
+                const preview = categorisePreview.find(p => p.id === tx.id);
+                if (preview && preview.willChange && selectedIds.has(String(tx.id))) {
+                    tx.category = preview.suggestedCategory;
+                    tx.categorySource = 'auto';
+                    tx.updatedAt = Date.now();
+                    changed++;
+                }
+            });
+
+            saveState();
+            renderApp();
+            scheduleUpload();
+
+            showModal('success', 'Categorisation Complete', `${changed} of ${categorisePreview.length} transaction(s) categorised.`, 5000);
+            // Show undo toast
+            pushUndoToast('Categorised transactions', () => undoCategorise());
+        }
+
+        function undoCategorise() {
+            if (!categoriseUndoStack.length) return;
+
+            const idsToRestore = new Set(categoriseUndoStack.map(t => t.id));
+            state.transactions = state.transactions.map(tx => {
+                const original = categoriseUndoStack.find(o => o.id === tx.id);
+                return original ? original : tx;
+            });
+
+            saveState();
+            renderApp();
+            scheduleUpload();
+
+            showModal('success', 'Undone', 'Categorisation has been reverted.');
+            categoriseUndoStack = [];
+            hideUndoToast();
+        }
+
+        function pushUndoToast(label, undoFn) {
+            const toast = document.getElementById('undo-toast');
+            const toastLabel = document.getElementById('undo-toast-label');
+            if (!toast || !toastLabel) return;
+
+            toastLabel.textContent = label;
+            toast.classList.remove('hidden');
+
+            // Store undo function
+            window.__currentUndo = undoFn;
+
+            if (window.__undoToastTimer) clearTimeout(window.__undoToastTimer);
+            window.__undoToastTimer = setTimeout(() => {
+                hideUndoToast();
+                window.__currentUndo = null;
+            }, 10000);
+        }
+
+        function hideUndoToast() {
+            const toast = document.getElementById('undo-toast');
+            if (toast) toast.classList.add('hidden');
+            if (window.__undoToastTimer) clearTimeout(window.__undoToastTimer);
+            window.__currentUndo = null;
+        }
+
+        function undoLast() {
+            if (window.__currentUndo && typeof window.__currentUndo === 'function') {
+                window.__currentUndo();
+            }
+            hideUndoToast();
+        }
+
         function openImportHistory(){
             closeTransactionImport();
             let modal=document.getElementById('import-history-modal');
@@ -14096,5 +15093,9 @@ function archiveProfile(
 
     </script>
 
+<<<<<<< HEAD
+=======
+<div id="lf-mobile-category-panel" class="lf-mobile-category-panel hidden" role="dialog" aria-label="Choose transaction category"><div class="lf-mobile-category-head"><strong>Choose category</strong><button type="button" onclick="lfCloseCategoryPicker()" aria-label="Close category picker">✕</button></div><div id="lf-mobile-category-options" class="lf-mobile-category-options"></div></div>
+>>>>>>> 14272a6 (Release LedgerFlow v2.3.33)
 </body>
 </html>

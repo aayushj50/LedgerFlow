@@ -5,7 +5,7 @@ const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DATABASE_MARKER_KEY = 'ledgerflow';
 const DATABASE_MARKER_VALUE = 'database-v1';
 const DEFAULT_DATABASE_NAME = 'LedgerFlow Database';
-const SYSTEM_SHEETS = new Set(['ProfileSettings', 'Renames']);
+const SYSTEM_SHEETS = new Set(['ProfileSettings', 'Renames', '__DeletedProfiles']);
 
 const GOOGLE_CLIENT_ID = '261151496388-ccojadon310gvm9q11vthdq1e10e919a.apps.googleusercontent.com';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -346,7 +346,7 @@ async function createDatabase(token, title = DEFAULT_DATABASE_NAME) {
   await formatDatabase(token, spreadsheetId, [
     { sheetName: 'ProfileSettings', headerColumns: 3, widths: [160, 160, 220] },
     { sheetName: 'Renames', headerColumns: 2, widths: [220, 220] },
-    { sheetName: 'Personal', headerColumns: 6, widths: [260, 130, 110, 300, 130, 170] }
+    { sheetName: 'Personal', headerColumns: 8, widths: [260, 130, 110, 300, 130, 170, 140, 200] }
   ]);
 
   const fresh = await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=spreadsheetId,spreadsheetUrl,properties.title,sheets.properties`, { token });
@@ -841,6 +841,10 @@ async function ensureProfileTab(
 
   const requestedProfileId =
     String(profileId || '');
+  if (requestedProfileId) {
+    const deleted = await cleanupRecovery(token,database);
+    if (deleted.some(e=>e.profileId===requestedProfileId)) throw new Error('This profile is in Recently Deleted. Restore it before syncing.');
+  }
 
   /*
    * 1. A permanent profile ID already owns a tab.
@@ -1096,9 +1100,10 @@ async function ensureProfileTab(
   };
 }
 async function ensureProfileHeader(token, spreadsheetId, tabName) {
-  const values = await readValues(token, spreadsheetId, `${quoteSheet(tabName)}!A1:F1`);
-  if (!values.length || values[0].join('|') !== 'ID|Date|Type|Description|Amount|Timestamp') {
-    await writeValues(token, spreadsheetId, `${quoteSheet(tabName)}!A1:F1`, [['ID', 'Date', 'Type', 'Description', 'Amount', 'Timestamp']]);
+  const values = await readValues(token, spreadsheetId, `${quoteSheet(tabName)}!A1:J1`);
+  const expectedHeader = 'ID|Date|Type|Description|Amount|Timestamp|Category|Tags|Note|Attachment';
+  if (!values.length || values[0].join('|') !== expectedHeader) {
+    await writeValues(token, spreadsheetId, `${quoteSheet(tabName)}!A1:J1`, [['ID', 'Date', 'Type', 'Description', 'Amount', 'Timestamp', 'Category', 'Tags', 'Note', 'Attachment']]);
   }
 }
 
@@ -1113,7 +1118,11 @@ function normalizeTransactionRow(row) {
     type: String(row[2] ?? ''),
     description: String(row[3] ?? ''),
     amount: Number(row[4] ?? 0),
-    timestamp: Number(row[5] ?? 0)
+    timestamp: Number(row[5] ?? 0),
+    category: String(row[6] ?? ''),
+    tags: String(row[7] ?? ''),
+    note: String(row[8] ?? ''),
+    attachment: (() => { try { const a = JSON.parse(String(row[9] || 'null')); return a && typeof a === 'object' ? {id:String(a.id||''),name:String(a.name||''),mimeType:String(a.mimeType||'')} : null; } catch (_) { return null; } })()
   };
 }
 
@@ -1207,7 +1216,7 @@ async function readProfile(
       token,
       database.id,
       [
-        `${quoteSheet(safeTab)}!A:F`,
+        `${quoteSheet(safeTab)}!A:J`,
         'ProfileSettings!A1:C'
       ]
     );
@@ -1246,8 +1255,7 @@ async function readProfile(
       'importHistory',
       'categoryLearning',
       'ledgerFlowSettings',
-      'schemaVersion',
-      'syncLog'
+      'schemaVersion'
     ]);
 
   for (
@@ -1463,10 +1471,6 @@ async function upsertProfileSettings(
     [
       'schemaVersion',
       String(incoming.schemaVersion ?? 1)
-    ],
-    [
-      'syncLog',
-      JSON.stringify(Array.isArray(incoming.syncLog) ? incoming.syncLog.slice(-100) : [])
     ]
   ];
 
@@ -1495,76 +1499,6 @@ async function upsertProfileSettings(
     range,
     kept
   );
-}
-
-// ============================================================
-// SYNC LOG HELPERS (Feature 11)
-// ============================================================
-
-async function appendSyncLog(
-  token,
-  database,
-  tabName,
-  event,
-  details = {},
-  durationMs = 0
-) {
-  const range = 'ProfileSettings!A1:C';
-  const rows = await readValues(token, database.id, range);
-  const kept = rows.length ? [rows[0]] : [['Profile', 'Key', 'Value']];
-
-  for (const row of rows.slice(1)) {
-    const profile = String(row[0] || '');
-    if (profile === tabName && String(row[1] || '') === 'syncLog') {
-      continue; // skip existing syncLog, we'll append new one
-    }
-    kept.push([row[0] || '', row[1] || '', row[2] ?? '']);
-  }
-
-  let existingLog = [];
-  for (const row of rows.slice(1)) {
-    if (String(row[0] || '') === tabName && String(row[1] || '') === 'syncLog') {
-      try {
-        existingLog = JSON.parse(String(row[2] || '[]'));
-      } catch (_) {
-        existingLog = [];
-      }
-      break;
-    }
-  }
-
-  const newEntry = {
-    timestamp: Date.now(),
-    event,
-    profileId: String(details.profileId || ''),
-    details,
-    durationMs
-  };
-
-  const updatedLog = [newEntry, ...existingLog].slice(0, 100);
-
-  kept.push([
-    tabName,
-    'syncLog',
-    JSON.stringify(updatedLog)
-  ]);
-
-  await clearValues(token, database.id, range);
-  await writeValues(token, database.id, range, kept);
-}
-
-async function readSyncLog(token, database, tabName) {
-  const rows = await readValues(token, database.id, 'ProfileSettings!A1:C');
-  for (const row of rows.slice(1)) {
-    if (String(row[0] || '') === tabName && String(row[1] || '') === 'syncLog') {
-      try {
-        return JSON.parse(String(row[2] || '[]'));
-      } catch (_) {
-        return [];
-      }
-    }
-  }
-  return [];
 }
 
 // ============================================================
@@ -1698,8 +1632,8 @@ async function writeProfile(
         }
       }
     } catch (err) {
-      console.warn('Conflict detection failed:', err);
-      // Continue without conflict detection if read fails
+      // Fail closed: never overwrite cloud records when conflict detection cannot read them.
+      throw new Error('Sync paused: could not verify cloud changes. Your local edits are preserved; retry when the connection is stable.');
     }
   }
 
@@ -1721,7 +1655,11 @@ async function writeProfile(
       'Type',
       'Description',
       'Amount',
-      'Timestamp'
+      'Timestamp',
+      'Category',
+      'Tags',
+      'Note',
+      'Attachment'
     ]
   ];
 
@@ -1767,20 +1705,32 @@ async function writeProfile(
       Number(
         tx.timestamp ||
         Date.now()
-      )
+      ),
+
+      String(
+        tx.category ||
+        ''
+      ),
+
+      String(
+        tx.tags ||
+        ''
+      ),
+      String(tx.note || ''),
+      tx.attachment?.id ? JSON.stringify({id:String(tx.attachment.id),name:String(tx.attachment.name||''),mimeType:String(tx.attachment.mimeType||'')}) : ''
     ]);
   }
 
   await clearValues(
     token,
     database.id,
-    `${quoteSheet(resolvedTab)}!A:F`
+    `${quoteSheet(resolvedTab)}!A:J`
   );
 
   await writeValues(
     token,
     database.id,
-    `${quoteSheet(resolvedTab)}!A1:F${rows.length}`,
+    `${quoteSheet(resolvedTab)}!A1:J${rows.length}`,
     rows
   );
 
@@ -2055,42 +2005,96 @@ async function renameProfile(
   };
 }
 
+const RECOVERY_DAYS = 30;
+async function recoveryRegistry(token, database) {
+  const spreadsheet = await getSpreadsheet(token, database.id);
+  if (!(spreadsheet.sheets || []).some(s => s.properties?.title === '__DeletedProfiles')) {
+    await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {
+      token, method: 'POST', body: { requests: [{ addSheet: { properties: { title: '__DeletedProfiles', hidden: true } } }] }
+    });
+    await writeValues(token, database.id, "'__DeletedProfiles'!A1:F1", [['Recovery ID','Profile ID','Name','Deleted At','Backup Tab','Settings JSON']]);
+  }
+  return readValues(token, database.id, "'__DeletedProfiles'!A1:F");
+}
+async function recoveryEntries(token, database) {
+  const rows = await recoveryRegistry(token, database);
+  return rows.slice(1).filter(r => r[0]).map(r => ({ recoveryId: String(r[0]), profileId: String(r[1]||''), name: String(r[2]||''), deletedAt: Number(r[3]), backupTab: String(r[4]||''), settings: JSON.parse(String(r[5]||'[]')) }));
+}
+async function rewriteRecovery(token, database, entries) {
+  await clearValues(token, database.id, "'__DeletedProfiles'!A1:F");
+  await writeValues(token, database.id, "'__DeletedProfiles'!A1:F", [['Recovery ID','Profile ID','Name','Deleted At','Backup Tab','Settings JSON'], ...entries.map(e => [e.recoveryId,e.profileId,e.name,e.deletedAt,e.backupTab,JSON.stringify(e.settings)])]);
+}
+async function removeRecoverySheet(token, database, entry) {
+  const spreadsheet = await getSpreadsheet(token, database.id);
+  const sheet = spreadsheet.sheets?.find(s => s.properties?.title === entry.backupTab);
+  if (sheet) await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {token,method:'POST',body:{requests:[{deleteSheet:{sheetId:sheet.properties.sheetId}}]}});
+}
+async function cleanupRecovery(token, database) {
+  const entries = await recoveryEntries(token,database);
+  const active = [];
+  for (const entry of entries) {
+    if (Date.now() - entry.deletedAt >= RECOVERY_DAYS * 86400000) await removeRecoverySheet(token,database,entry);
+    else active.push(entry);
+  }
+  if (active.length !== entries.length) await rewriteRecovery(token,database,active);
+  return active;
+}
 async function deleteProfile(token, database, requestedTabName, profileId = '') {
   const rows = await readValues(token, database.id, 'ProfileSettings!A1:C');
   let tabName = String(requestedTabName || '').trim();
-
-  // Resolve by immutable profile ID first. A locally cached tab name can be stale
-  // after a rename or a previous sync, while ProfileSettings maps IDs to tabs.
   if (profileId) {
-    const mapped = rows.slice(1).find(row =>
-      String(row[1] || '') === 'profileId' && String(row[2] || '') === String(profileId)
-    );
+    const mapped = rows.slice(1).find(row => String(row[1]||'') === 'profileId' && String(row[2]||'') === String(profileId));
     if (mapped?.[0]) tabName = String(mapped[0]).trim();
   }
   if (!tabName) throw new Error('The Google Sheets tab for this profile could not be identified.');
-
-  const spreadsheet = await getSpreadsheet(token, database.id);
+  const spreadsheet = await getSpreadsheet(token,database.id);
   const sheet = spreadsheet.sheets?.find(s => s.properties?.title === tabName);
-  if (sheet) {
-    const profileSheets = (spreadsheet.sheets || []).filter(s => !SYSTEM_SHEETS.has(s.properties?.title));
-    if (profileSheets.length <= 1) throw new Error('At least one LedgerFlow profile must remain.');
-    await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {
-      token,
-      method: 'POST',
-      body: { requests: [{ deleteSheet: { sheetId: sheet.properties.sheetId } }] }
-    });
-  }
-
-  // Remove every setting row belonging to this tab, including stale metadata.
-  const kept = rows.length ? [rows[0]] : [['Profile', 'Key', 'Value']];
-  for (const row of rows.slice(1)) {
-    const rowTab = String(row[0] || '').trim();
-    const isProfileIdRow = String(row[1] || '') === 'profileId' && String(row[2] || '') === String(profileId);
-    if (rowTab !== tabName && !isProfileIdRow) kept.push(row);
-  }
-  await clearValues(token, database.id, 'ProfileSettings!A1:C');
-  await writeValues(token, database.id, 'ProfileSettings!A1:C', kept);
-  return { status: 'success', deletedTab: tabName };
+  if (!sheet) throw new Error('The profile tab no longer exists.');
+  const live = (spreadsheet.sheets||[]).filter(s => !SYSTEM_SHEETS.has(s.properties?.title) && !String(s.properties?.title).startsWith('__'));
+  if (live.length <= 1) throw new Error('At least one LedgerFlow profile must remain.');
+  const recoveryId = randomUUID();
+  const backupTab = `__deleted_${recoveryId.replaceAll('-','').slice(0,20)}`;
+  const settings = rows.slice(1).filter(r => String(r[0]||'')===tabName);
+  // Duplicate the sheet server-side: preserve every transaction and its cell data.
+  const copy = await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {token,method:'POST',body:{requests:[{duplicateSheet:{sourceSheetId:sheet.properties.sheetId,newSheetName:backupTab}}]}});
+  const backupId = copy.replies?.[0]?.duplicateSheet?.properties?.sheetId;
+  if (backupId == null) throw new Error('Cloud recovery copy could not be created. Profile was not deleted.');
+  try {
+    await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {token,method:'POST',body:{requests:[{updateSheetProperties:{properties:{sheetId:backupId,hidden:true},fields:'hidden'}}]}});
+    const entries = await recoveryEntries(token,database);
+    entries.push({recoveryId,profileId:String(profileId||settings.find(r=>r[1]==='profileId')?.[2]||''),name:tabName,deletedAt:Date.now(),backupTab,settings});
+    await rewriteRecovery(token,database,entries);
+    // Registry is committed before removing active data. A failed removal can be retried safely.
+    await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {token,method:'POST',body:{requests:[{deleteSheet:{sheetId:sheet.properties.sheetId}}]}});
+    const kept = [rows[0]||['Profile','Key','Value'],...rows.slice(1).filter(r=>String(r[0]||'')!==tabName)];
+    await clearValues(token,database.id,'ProfileSettings!A1:C');
+    await writeValues(token,database.id,'ProfileSettings!A1:C',kept);
+    return {status:'success',recoveryId,deletedTab:tabName};
+  } catch (error) { throw error; }
+}
+async function restoreDeletedProfile(token,database,recoveryId) {
+  const entries = await cleanupRecovery(token,database);
+  const entry = entries.find(e=>e.recoveryId===recoveryId);
+  if (!entry) throw new Error('Recovery item not found or expired.');
+  const spreadsheet = await getSpreadsheet(token,database.id);
+  const backup = spreadsheet.sheets?.find(s=>s.properties?.title===entry.backupTab);
+  if (!backup) throw new Error('Recovery data is missing.');
+  const used = new Set((spreadsheet.sheets||[]).map(s=>s.properties?.title));
+  let name=entry.name, i=2;
+  while (used.has(name)) name=`${entry.name.slice(0,75)} (${i++})`;
+  await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {token,method:'POST',body:{requests:[{updateSheetProperties:{properties:{sheetId:backup.properties.sheetId,title:name,hidden:false},fields:'title,hidden'}}]}});
+  const settings=await readValues(token,database.id,'ProfileSettings!A1:C');
+  await writeValues(token,database.id,'ProfileSettings!A1:C',[...(settings.length?settings:[['Profile','Key','Value']]),...entry.settings.map(r=>[name,r[1],r[2]])]);
+  await rewriteRecovery(token,database,entries.filter(e=>e.recoveryId!==recoveryId));
+  return {status:'success',name,profileId:entry.profileId};
+}
+async function permanentlyDeleteProfile(token,database,recoveryId) {
+  const entries=await recoveryEntries(token,database);
+  const entry=entries.find(e=>e.recoveryId===recoveryId);
+  if (!entry) throw new Error('Recovery item not found.');
+  await removeRecoverySheet(token,database,entry);
+  await rewriteRecovery(token,database,entries.filter(e=>e.recoveryId!==recoveryId));
+  return {status:'success'};
 }
 
 function createMobileAuthorizationUrl(request, returnUri) {
@@ -2232,6 +2236,32 @@ async function handle(request) {
   const database = await getDatabaseById(token, requestedDatabaseId, requestedDatabaseName)
     || await ensureDatabase(token, requestedDatabaseName);
 
+  if (action === 'attachment-upload') {
+    const name = String(body.name || '').replace(/[\\/\x00-\x1f]/g, '_').slice(0, 180);
+    const mime = String(body.mimeType || 'application/octet-stream').slice(0, 100);
+    const txId = String(body.transactionId || '').slice(0, 120);
+    const profileId = String(body.profileId || '').slice(0, 120);
+    const base64 = String(body.base64 || '');
+    const allowed = /^(image\/(png|jpeg|webp|gif)|application\/pdf|text\/plain|application\/msword|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet)|application\/vnd\.ms-excel)$/;
+    if (!name || !txId || !profileId || !allowed.test(mime) || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64) || base64.length > 3500000) {
+      return finish(json({status:'error',message:'Choose a supported image, PDF, Word, Excel, or text file under 2.5 MB.'},400),request,session);
+    }
+    const bytes = Buffer.from(base64,'base64');
+    if (!bytes.length || bytes.length > 2621440) return finish(json({status:'error',message:'Attachment exceeds 2.5 MB.'},400),request,session);
+    const boundary = `ledgerflow_${Date.now().toString(36)}`;
+    const metadata = {name, mimeType:mime, appProperties:{ledgerflowAttachment:'true',transactionId:txId,profileId}};
+    const payload = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`),
+      bytes, Buffer.from(`\r\n--${boundary}--`)
+    ]);
+    const result = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType', {
+      method:'POST', headers:{Authorization:`Bearer ${token}`,'Content-Type':`multipart/related; boundary=${boundary}`}, body:payload
+    });
+    const uploaded = await result.json().catch(()=>({}));
+    if (!result.ok || !uploaded.id) return finish(json({status:'error',message:uploaded?.error?.message||'Google Drive upload failed.'},result.status||502),request,session);
+    return finish(json({status:'success',attachment:{id:uploaded.id,name:uploaded.name||name,mimeType:uploaded.mimeType||mime}}),request,session);
+  }
+
   if (action === 'profiles') {
     return finish(json({ status: 'success', ...(await listProfiles(token, database)) }), request, session);
   }
@@ -2313,7 +2343,6 @@ async function handle(request) {
     const lastKnownTimestamps = body.lastKnownTimestamps || {};
     const detectConflicts = body.detectConflicts === true;
 
-    const syncStartedAt = Date.now();
     const result =
       await writeProfile(
         token,
@@ -2323,25 +2352,6 @@ async function handle(request) {
         profileId,
         { lastKnownTimestamps, detectConflicts }
       );
-
-    // Sync history is best-effort: a logging failure must never turn a
-    // successful ledger write into a failed sync or trigger data rollback.
-    try {
-      await appendSyncLog(
-        token,
-        database,
-        tab,
-        result?.status === 'success' ? 'sync_completed' : 'sync_failed',
-        {
-          profileId,
-          recordsSynced: Array.isArray(body.data?.transactions) ? body.data.transactions.length : 0,
-          error: result?.status === 'success' ? '' : String(result?.message || 'Cloud write failed')
-        },
-        Date.now() - syncStartedAt
-      );
-    } catch (logError) {
-      console.warn('LedgerFlow sync log could not be updated:', logError?.message || logError);
-    }
 
     return finish(
       json({
@@ -2364,14 +2374,6 @@ async function handle(request) {
       request,
       session
     );
-  }
-
-  if (action === 'sync-log') {
-    const tab = body.tab || url.searchParams.get('tab') || '';
-    const profileId = body.profileId || url.searchParams.get('profileId') || '';
-    if (!tab) return finish(json({ status: 'error', message: 'Tab name required.' }, 400), request, session);
-    const log = await readSyncLog(token, database, tab);
-    return finish(json({ status: 'success', log }), request, session);
   }
 
   if (action === 'resolve-conflict') {
@@ -2427,14 +2429,6 @@ async function handle(request) {
       { transactions: mergedTransactions, settings: cloudData.settings },
       profileId
     );
-
-    if (result.status === 'success') {
-      await appendSyncLog(token, database, tab, 'conflict_resolved', {
-        profileId,
-        conflictId,
-        resolution
-      });
-    }
 
     return finish(json(result), request, session);
   }
@@ -2496,6 +2490,12 @@ async function handle(request) {
     );
   }
 
+  if (action === 'deleted-profiles') {
+    const entries = await cleanupRecovery(token,database);
+    return finish(json({status:'success',items:entries.map(({recoveryId,profileId,name,deletedAt})=>({recoveryId,profileId,name,deletedAt}))}),request,session);
+  }
+  if (action === 'restore-deleted-profile') return finish(json(await restoreDeletedProfile(token,database,String(body.recoveryId||''))),request,session);
+  if (action === 'permanently-delete-profile') return finish(json(await permanentlyDeleteProfile(token,database,String(body.recoveryId||''))),request,session);
   if (action === 'delete') {
     const tab = body.tab || url.searchParams.get('tab') || '';
     const profileId = body.profileId || url.searchParams.get('profileId') || '';
@@ -2579,7 +2579,8 @@ export default async function handler(req, res) {
 
     await writeWebResponse(res, response);
   } catch (error) {
-    console.error('LedgerFlow function error:', error);
+    // Do not log error objects: upstream errors can contain request or response details.
+    console.error('LedgerFlow function error (status only):', Number.isInteger(error?.status) ? error.status : 500);
 
     const status =
       Number.isInteger(error?.status) &&
