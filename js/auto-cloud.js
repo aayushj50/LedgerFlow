@@ -2669,16 +2669,9 @@ async function syncProfileWithConflicts(profile) {
     const cloudSchemaVersion = Number(cloudSettings.schemaVersion || 0);
     const needsMigration = cloudSchemaVersion < CURRENT_SCHEMA_VERSION;
 
-    // A successful but unexpectedly empty/short remote read must not erase a
-    // larger local ledger. Preserve local-only rows and write the safe merge.
-    if (
-      !localWasDirty &&
-      blob.transactions.length > 0 &&
-      cloudTransactions.length < blob.transactions.length
-    ) {
-      console.warn(`Preserving ${blob.transactions.length - cloudTransactions.length} local-only transaction(s) for ${profile.name}; remote data is shorter.`);
-      localWasDirty = true;
-    }
+    // Cloud is authoritative on startup. A shorter remote list is a valid
+    // deletion, not evidence that local records need to be re-uploaded.
+    // Only an explicit unsynced local mutation may initiate a write.
 
     // Build map of cloud timestamps for conflict detection
     const cloudTimestampMap = new Map();
@@ -2730,7 +2723,26 @@ async function syncProfileWithConflicts(profile) {
 
     // No conflicts - proceed with normal merge
     if (localWasDirty) {
-      blob.transactions = mergeWithCloud(blob.transactions || [], cloudTransactions);
+      // Pending edits require a separate reconciliation; never blindly resurrect
+      // local-only rows that were deleted on another device.
+      const cloudById = new Map(cloudTransactions.map(tx => [String(tx.id), tx]));
+      const localById = new Map(blob.transactions.map(tx => [String(tx.id), tx]));
+      const baselineIds = new Set(Array.isArray(originalBlob.lastSyncedIds) ? originalBlob.lastSyncedIds.map(String) : []);
+      blob.transactions = cloudTransactions.filter(tx =>
+        !(baselineIds.has(String(tx.id)) && !localById.has(String(tx.id)))
+      ).map(tx => {
+        const local = localById.get(String(tx.id));
+        return local && Number(local.updatedAt || 0) > Number(tx.updatedAt || 0)
+          ? local : tx;
+      });
+      // Newly created local rows are retained only if they were created after
+      // the last successful sync (not merely absent from the remote sheet).
+      for (const tx of originalTransactions) {
+        if (!cloudById.has(String(tx.id)) &&
+            Number(tx.createdAt || 0) > Number(originalBlob.lastSyncTimestamp || 0)) {
+          blob.transactions.push(tx);
+        }
+      }
     } else {
       blob.transactions = sanitizeTransactions(cloudTransactions);
     }
@@ -2797,9 +2809,8 @@ async function syncProfileWithConflicts(profile) {
     const localSettings = localPayload.data.settings;
     const settingsChanged = settingsSignature(localSettings) !== settingsSignature(cloudSettings);
 
-    const shouldWrite = (localWasDirty && (mergedTransactionsChanged || settingsChanged || !alreadyProvisioned || recoveredMissingTab))
-      || needsMigration
-      || localMetadataChanged;
+    const shouldWrite = localWasDirty &&
+      (mergedTransactionsChanged || settingsChanged || !alreadyProvisioned || recoveredMissingTab);
 
     if (shouldWrite) {
       if (needsMigration || localMetadataChanged) {
@@ -2828,6 +2839,7 @@ async function syncProfileWithConflicts(profile) {
 
     blob.transactions = normalizeTransactionRecords(blob.transactions);
     blob.schemaVersion = CURRENT_SCHEMA_VERSION;
+    blob.lastSyncedIds = blob.transactions.map(tx => String(tx.id));
     blob.cloudDirty = false;
     blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
     blob.lastSyncTimestamp = Date.now();
