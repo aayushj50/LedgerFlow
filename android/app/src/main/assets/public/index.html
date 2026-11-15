@@ -2912,6 +2912,11 @@ html:not(.dark) .lf-mobile-category-head button{color:#64748b!important;backgrou
 @media(max-width:767px){.lf-mobile-category-panel:not(.hidden){max-height:min(58dvh,390px)!important}}
 </style>
 
+<style id="lf-scroll-scale-animation">
+#scroll-to-top-btn { transform: scale(0); opacity: 0; visibility: hidden; pointer-events: none; transition: transform 220ms cubic-bezier(.2,1.35,.4,1), opacity 180ms ease, visibility 0s linear 220ms; transform-origin: center; }
+#scroll-to-top-btn.lf-scroll-visible { transform: scale(1); opacity: 1; visibility: visible; pointer-events: auto; transition: transform 220ms cubic-bezier(.2,1.35,.4,1), opacity 180ms ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { #scroll-to-top-btn { transition: none !important; } }
+</style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
 
@@ -3107,7 +3112,7 @@ html:not(.dark) .lf-mobile-category-head button{color:#64748b!important;backgrou
     </div>
 
     <!-- Scroll to Top Button -->
-    <button id="scroll-to-top-btn" onclick="scrollToTop()" class="lf-icon-btn hidden fixed bottom-6 right-6 z-20 bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full transition-all duration-300 hover:scale-110 shadow-lg" aria-label="Scroll to top">
+    <button id="scroll-to-top-btn" onclick="scrollToTop()" class="lf-icon-btn fixed bottom-6 right-6 z-20 bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full transition-all duration-300 hover:scale-110 shadow-lg" aria-label="Scroll to top">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-6 h-6">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
         </svg>
@@ -6160,18 +6165,20 @@ html:not(.dark) .lf-mobile-category-head button{color:#64748b!important;backgrou
             renderReportsAnalytics();
         }
 
-        // Scroll handler for showing/hiding scroll-to-top button
-        window.addEventListener('scroll', function() {
-            const scrollToTopBtn = document.getElementById('scroll-to-top-btn');
-            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-
-            // Show scroll-to-top button when scrolled down more than 300px
-            if (scrollTop > 300) {
-                scrollToTopBtn.classList.remove('hidden');
-            } else {
-                scrollToTopBtn.classList.add('hidden');
-            }
-        });
+        // Observe scroll on both window and scrollable body/document.
+        function refreshScrollToTopButton() {
+            const button = document.getElementById('scroll-to-top-btn');
+            if (!button) return;
+            const offset = Math.max(window.scrollY || 0, document.documentElement.scrollTop || 0, document.body.scrollTop || 0);
+            const show = offset > 200;
+            button.classList.toggle('lf-scroll-visible', show);
+            button.style.display = 'flex';
+        }
+        window.addEventListener('scroll', refreshScrollToTopButton, { passive: true });
+        document.addEventListener('scroll', refreshScrollToTopButton, { passive: true, capture: true });
+        window.addEventListener('pageshow', refreshScrollToTopButton);
+        window.addEventListener('load', refreshScrollToTopButton);
+        document.addEventListener('DOMContentLoaded', refreshScrollToTopButton);
 
         // Close the profile dropdown on outside click / Escape
         document.addEventListener('click', (e) => {

@@ -21,6 +21,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
+  window.__ledgerFlowCloudScriptVersion = '34';
 
 
   function getAccount() {
@@ -2940,10 +2941,14 @@ async function runMigration(profileId, fromVersion = 0, toVersion = CURRENT_SCHE
 
 async function retryLedgerFlowSync() {
   updateStatus(SYNC_STATUS.SYNCING, 'Retrying synchronization…');
+  // A manual retry must recheck the session and not inherit a previous failed sync.
+  sessionReadyUntil = 0;
+  window.__ledgerFlowStartupSyncPromise = null;
   try {
     const connected = await ensureGoogleSession({ allowInteractive: true });
     if (!connected) {
-      updateStatus(SYNC_STATUS.FAILED, 'Sign in to Google to retry synchronization.');
+      window.__ledgerFlowLastCloudError = 'Google session unavailable. Please sign in again to restore cloud access.';
+      updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
       return false;
     }
 
@@ -2965,7 +2970,9 @@ async function retryLedgerFlowSync() {
     updateStatus(SYNC_STATUS.CONNECTED, 'Synced');
     return true;
   } catch (error) {
-    updateStatus(SYNC_STATUS.FAILED, error?.message || 'Synchronization failed.');
+    window.__ledgerFlowLastCloudError = error?.message || 'Synchronization failed.';
+    console.error('LedgerFlow manual retry failed:', error);
+    updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
     return false;
   }
 }

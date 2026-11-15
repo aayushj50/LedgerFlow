@@ -3425,6 +3425,11 @@ body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: col
 #main-workspace { flex: 1 0 auto; width: 100%; }
 body > footer { flex-shrink: 0; margin-top: auto; }
 </style>
+<style id="lf-scroll-scale-animation">
+#scroll-to-top-btn { transform: scale(0); opacity: 0; visibility: hidden; pointer-events: none; transition: transform 220ms cubic-bezier(.2,1.35,.4,1), opacity 180ms ease, visibility 0s linear 220ms; transform-origin: center; }
+#scroll-to-top-btn.lf-scroll-visible { transform: scale(1); opacity: 1; visibility: visible; pointer-events: auto; transition: transform 220ms cubic-bezier(.2,1.35,.4,1), opacity 180ms ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { #scroll-to-top-btn { transition: none !important; } }
+</style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
 
@@ -3620,7 +3625,7 @@ body > footer { flex-shrink: 0; margin-top: auto; }
     </div>
 
     <!-- Scroll to Top Button -->
-    <button id="scroll-to-top-btn" onclick="scrollToTop()" class="lf-icon-btn hidden fixed bottom-6 right-6 z-20 bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full transition-all duration-300 hover:scale-110 shadow-lg" aria-label="Scroll to top">
+    <button id="scroll-to-top-btn" onclick="scrollToTop()" style="display:none;position:fixed;right:24px;bottom:24px;z-index:1000;align-items:center;justify-content:center" class="lf-icon-btn fixed bottom-6 right-6 z-[60] bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full transition-all duration-300 hover:scale-110 shadow-lg" aria-label="Scroll to top">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-6 h-6">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
         </svg>
@@ -4447,7 +4452,7 @@ body > footer { flex-shrink: 0; margin-top: auto; }
                 <div class="mt-4 flex flex-col sm:flex-row gap-2">
                     <button onclick="triggerImmediateSync()" class="lf-cta flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Sync Now</button>
                     <button onclick="openLedgerFlowSheet()" class="lf-cta flex-1 bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Open Sheet</button>
-                    <button onclick="retryLedgerFlowSync()" class="lf-cta flex-1 bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Retry Sync</button>
+                    <button onclick="window.retryLedgerFlowSync ? window.retryLedgerFlowSync() : alert('Cloud sync script is not ready. Please reload the app and check the Console for errors.')" class="lf-cta flex-1 bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Retry Sync</button>
                 </div>
             </div>
 
@@ -6841,12 +6846,11 @@ body > footer { flex-shrink: 0; margin-top: auto; }
             renderApp();
         }
 
-        // Scroll to top function
+        // Scroll the actual scrolling element (body is scrollable on some layouts).
         function scrollToTop() {
-            window.scrollTo({
-                top: 0,
-                behavior: 'smooth'
-            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            document.documentElement.scrollTo?.({ top: 0, behavior: 'smooth' });
+            document.body.scrollTo?.({ top: 0, behavior: 'smooth' });
         }
 
         // Toggle filter mode (month view vs date range) - now it just switches
@@ -6878,18 +6882,21 @@ body > footer { flex-shrink: 0; margin-top: auto; }
             renderReportsAnalytics();
         }
 
-        // Scroll handler for showing/hiding scroll-to-top button
-        window.addEventListener('scroll', function() {
-            const scrollToTopBtn = document.getElementById('scroll-to-top-btn');
-            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-
-            // Show scroll-to-top button when scrolled down more than 300px
-            if (scrollTop > 300) {
-                scrollToTopBtn.classList.remove('hidden');
-            } else {
-                scrollToTopBtn.classList.add('hidden');
-            }
-        });
+        // The app can scroll on body instead of window; listen to both.
+        function refreshScrollToTopButton() {
+            const button = document.getElementById('scroll-to-top-btn');
+            if (!button) return;
+            const offset = Math.max(window.scrollY || 0,
+                document.documentElement.scrollTop || 0, document.body.scrollTop || 0);
+            const show = offset > 200;
+            button.classList.toggle('lf-scroll-visible', show);
+            button.style.display = 'flex';
+        }
+        window.addEventListener('scroll', refreshScrollToTopButton, { passive: true });
+        document.addEventListener('scroll', refreshScrollToTopButton, { passive: true, capture: true });
+        document.addEventListener('DOMContentLoaded', refreshScrollToTopButton);
+        window.addEventListener('pageshow', refreshScrollToTopButton);
+        window.addEventListener('load', refreshScrollToTopButton);
 
         // Close the profile dropdown on outside click / Escape
         document.addEventListener('click', (e) => {
@@ -15618,7 +15625,7 @@ function archiveProfile(
 
 </script>
 
-        <script src="./js/auto-cloud.js?v=33"></script>
+        <script src="./js/auto-cloud.js?v=34"></script>
 
     <!-- Service Worker Registration -->
     <script>

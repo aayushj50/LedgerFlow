@@ -1872,9 +1872,9 @@
 
             // Show scroll-to-top button when scrolled down more than 300px
             if (scrollTop > 300) {
-                scrollToTopBtn.classList.remove('hidden');
+                scrollToTopBtn.classList.add('lf-scroll-visible');
             } else {
-                scrollToTopBtn.classList.add('hidden');
+                scrollToTopBtn.classList.remove('lf-scroll-visible');
             }
         });
 
