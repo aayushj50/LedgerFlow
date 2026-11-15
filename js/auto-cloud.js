@@ -18,6 +18,11 @@
   const provisionPromises = new Map();
   let uploadPromise = null;
 
+  // Register the inline Retry Sync handler immediately. A later startup error
+  // must not leave the Settings button pointing at an undefined function.
+  window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
+
+
   function getAccount() {
     try {
       const account = JSON.parse(localStorage.getItem(accountKey) || 'null');
