@@ -25,7 +25,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '41';
+  window.__ledgerFlowCloudScriptVersion = '42';
 
 
   function getAccount() {
@@ -2161,7 +2161,15 @@ window.showModal = showModal;
 window.updateReconcileUI = updateReconcileUI;
 window.toggleReconcileFeature = toggleReconcileFeature;
 window.toggleOptionalFeatures = toggleOptionalFeatures;
-window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
+window.toggleOptionalFeaturesIfClosed = function () {
+  const panel = document.getElementById('optional-features-content');
+  const button = document.getElementById('optional-features-toggle');
+  if (panel && panel.classList.contains('hidden') && typeof window.toggleOptionalFeatures === 'function') {
+    window.toggleOptionalFeatures();
+  } else if (button?.getAttribute('aria-expanded') === 'false' && typeof window.toggleOptionalFeatures === 'function') {
+    window.toggleOptionalFeatures();
+  }
+};
 
   async function autoUpload() {
     if (uploadPromise) {
