@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-﻿## Feature 9: Wording and Tooltips â”œ IN PROGRESS
-=======
 ## Feature 9: Wording and Tooltips â”œ IN PROGRESS
->>>>>>> 14272a6 (Release LedgerFlow v2.3.33)
 
 ### Implementation Summary
 
