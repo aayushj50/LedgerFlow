@@ -10012,6 +10012,10 @@ async function adoptCloudProfiles(
     font-variant-numeric: tabular-nums !important;
   }
 }
+/* Keep the footer at the viewport bottom when Features has no enabled tools. */
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+#main-workspace { flex: 1 0 auto; width: 100%; }
+body > footer { flex-shrink: 0; margin-top: auto; }
 </style>
 </head>
 <body>
@@ -14833,6 +14837,7 @@ function archiveProfile(
         let activeTrigger = null;
         let tooltip = null;
         let repositionFrame = null;
+        let hideDelay = null;
 
         function createTooltip() {
             if (tooltip) return tooltip;
@@ -14949,6 +14954,8 @@ function archiveProfile(
 
             if (!content) return;
 
+            if (hideDelay !== null) { clearTimeout(hideDelay); hideDelay = null; }
+            if (activeTrigger === trigger && tooltip && tooltip.classList.contains('is-visible')) return;
             activeTrigger = trigger;
 
             const element = createTooltip();
@@ -14968,6 +14975,7 @@ function archiveProfile(
 
         function hideTooltip(trigger) {
             if (trigger && activeTrigger !== trigger) return;
+            if (hideDelay !== null) { clearTimeout(hideDelay); hideDelay = null; }
 
             activeTrigger = null;
 
@@ -15003,7 +15011,8 @@ function archiveProfile(
 
             if (trigger.contains(event.relatedTarget)) return;
 
-            hideTooltip(trigger);
+            if (hideDelay !== null) clearTimeout(hideDelay);
+            hideDelay = setTimeout(() => { hideDelay = null; hideTooltip(trigger); }, 180);
         });
 
         // Keyboard accessibility.

@@ -341,10 +341,8 @@ async function refreshAccountFromServer() {
 
     if (!allowInteractive) {
       updateStatus(
-        'offline',
-        getAccount()
-          ? 'Using cached data'
-          : 'Offline'
+        navigator.onLine === false ? 'pending' : 'failed',
+        navigator.onLine === false ? 'Waiting for network connection' : 'Google session unavailable — sign in or retry'
       );
 
       return false;
@@ -1630,10 +1628,8 @@ async function startupSync() {
 
       if (!connected) {
         updateStatus(
-          'offline',
-          hasCachedData
-            ? 'Using cached data'
-            : 'Offline'
+          navigator.onLine === false ? 'pending' : 'failed',
+          navigator.onLine === false ? 'Waiting for network connection' : 'Google session unavailable — sign in or tap Sync to retry'
         );
 
         return;
@@ -2052,10 +2048,8 @@ async function startupSync() {
           'Cloud synchronization failed.';
 
         updateStatus(
-          'offline',
-          hasCachedData
-            ? 'Using cached data'
-            : 'Cloud unavailable'
+          navigator.onLine === false ? 'pending' : 'failed',
+          error?.message || 'Cloud sync failed — tap Sync to retry'
         );
       }
     })();
