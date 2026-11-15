@@ -28,7 +28,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '43';
+  window.__ledgerFlowCloudScriptVersion = '44';
 
 
   function getAccount() {
@@ -247,7 +247,8 @@ async function refreshAccountFromServer() {
       return { mobileSession: String(callback.session), email: String(callback.email || '') };
     }
 
-    await waitForGoogleIdentity();
+    // Do not await before requestCode(): popup browsers require a live user gesture.
+    if (!window.google?.accounts?.oauth2) throw new Error('Google sign-in is still loading. Refresh the page and try again.');
     if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.includes('REPLACE_WITH_')) throw new Error('Google OAuth Client ID is not configured.');
     const account = getAccount();
     const loginHint = account?.email || account?.sub || undefined;
@@ -309,7 +310,7 @@ async function refreshAccountFromServer() {
 
   async function startGoogleSignIn() {
     const checkbox = document.getElementById('auth-terms-checkbox');
-    if (checkbox && !checkbox.checked) {
+    if (checkbox && !checkbox.checked && !document.getElementById('auth-gate')?.classList.contains('hidden')) {
       const statusEl = document.getElementById('auth-gate-status');
       if (statusEl) statusEl.textContent = 'Please accept the Terms of Service and Privacy Policy to continue.';
       checkbox.focus();
@@ -2431,7 +2432,7 @@ window.toggleOptionalFeaturesIfClosed = function () {
     // Do not use a cached URL as proof of Google authentication.
     const verified = await refreshAccountFromServer();
     if (!verified) {
-      showModal('info', 'Sign in required', 'Continue with Google before opening your LedgerFlow spreadsheet.');
+      showModal('info', 'Sign in required', 'Continue with Google before opening your LedgerFlow spreadsheet.', 'Continue with Google', () => window.startGoogleSignIn());
       return false;
     }
     const cachedUrl = localStorage.getItem('lf_sheet_url') || state?.sheetUrl || '';
