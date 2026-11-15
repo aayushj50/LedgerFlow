@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ledgerflow-cache-v49';
+const CACHE_NAME = 'ledgerflow-cache-v50';
 const ASSETS = [
   './',
   'index.html',
@@ -6,7 +6,7 @@ const ASSETS = [
   'icon-192.png',
   'icon-512.png',
   'js/config.js?v=25',
-  'js/auto-cloud.js?v=36',
+  'js/auto-cloud.js?v=37',
   'https://cdn.tailwindcss.com',
   'https://cdn.jsdelivr.net/npm/chart.js',
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght=300;400;500;600;700&display=swap'

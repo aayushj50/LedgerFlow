@@ -25,7 +25,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '36';
+  window.__ledgerFlowCloudScriptVersion = '37';
 
 
   function getAccount() {
@@ -313,7 +313,10 @@ async function refreshAccountFromServer() {
       return false;
     }
     const connected = await establishGoogleSession({ interactive: true });
-    if (connected) { await startupSync(); return true; }
+    if (connected) { window.__ledgerFlowStartupSyncPromise = null; await startupSync(); return true; }
+    if (!document.getElementById('auth-gate')?.classList.contains('flex')) {
+      showModal('error', 'Google Sign-In Failed', window.__ledgerFlowLastCloudError || 'Google sign-in could not be completed. Please allow pop-ups and try again.');
+    }
     return false;
   }
 
@@ -2392,6 +2395,7 @@ window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
     updateStatus('syncing', 'Syncing…');
     window.__ledgerFlowLastCloudError = '';
     try {
+      window.__ledgerFlowStartupSyncPromise = null;
       await startupSync();
       if (window.__ledgerFlowLastCloudError) throw new Error(window.__ledgerFlowLastCloudError);
       showModal('success', 'Synchronization Successful', 'All LedgerFlow profiles are synchronized with your Google Sheet.');
@@ -2415,12 +2419,27 @@ window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
   }
 
   function openLedgerFlowSheet() {
-    const url = localStorage.getItem('lf_sheet_url');
+    const cachedUrl = localStorage.getItem('lf_sheet_url') || state?.sheetUrl || '';
+    const cachedId = localStorage.getItem('lf_database_id') || state?.sheetId || '';
+    let url = '';
+    try {
+      if (cachedUrl) {
+        const parsed = new URL(cachedUrl);
+        if (parsed.protocol === 'https:' && (parsed.hostname === 'docs.google.com' || parsed.hostname === 'drive.google.com')) url = parsed.href;
+      }
+      if (!url && /^[a-zA-Z0-9_-]{20,}$/.test(cachedId)) {
+        url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(cachedId)}/edit`;
+      }
+    } catch (_) {}
     if (!url) {
-      showModal('info', 'Sheet Not Ready', 'LedgerFlow is still creating your Google Sheet. Try again in a moment.');
+      showModal('info', 'Sheet Not Ready', 'No Google Sheet link is saved yet. Use Sync Now to discover your database, then try again.');
       return;
     }
-    window.open(url, '_blank', 'noopener,noreferrer');
+    // This runs synchronously from the click handler so mobile popup blockers
+    // do not reject a window opened after an asynchronous network request.
+    const opened = window.open(url, '_blank');
+    if (opened) opened.opener = null;
+    else if (window.confirm('Your browser blocked the new tab. Open your Google Sheet in this tab?')) window.location.assign(url);
   }
 
   // ============================================================

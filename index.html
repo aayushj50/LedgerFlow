@@ -3451,6 +3451,17 @@ body > footer > div { width: 100% !important; max-width: none !important; box-si
  body > footer > div > div { align-items: flex-end !important; justify-content: flex-end !important; text-align: right !important; }
 }
 </style>
+<style id="lf-mobile-layout-repair-v50">
+/* Remove the reserved scrollbar strip that made the footer stop short of the edge. */
+html { scrollbar-gutter: auto !important; overflow-y: auto !important; width: 100% !important; }
+body:not(.lf-mobile-modal-open) { box-sizing: border-box !important; width: 100% !important; min-height: 100vh !important; min-height: 100dvh !important; height: auto !important; display: flex !important; flex-direction: column !important; overflow-y: visible !important; }
+body > #main-workspace { flex: 1 0 auto !important; width: 100% !important; min-height: 0 !important; }
+body > footer { margin-top: auto !important; margin-left: 0 !important; margin-right: 0 !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; flex-shrink: 0 !important; }
+body > footer > div { display: flex !important; width: 100% !important; max-width: 100% !important; justify-content: center !important; align-items: center !important; text-align: center !important; padding-left: 16px !important; padding-right: 16px !important; box-sizing: border-box !important; }
+body > footer > div > div { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; text-align: center !important; gap: 12px !important; }
+body > footer > div > div > * { margin: 0 !important; text-align: center !important; }
+@media (min-width: 640px) { body > footer > div > div { flex-direction: row !important; flex-wrap: wrap !important; } }
+</style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
 
@@ -15645,7 +15656,7 @@ function archiveProfile(
 
 </script>
 
-        <script src="./js/auto-cloud.js?v=36"></script>
+        <script src="./js/auto-cloud.js?v=37"></script>
 
     <!-- Service Worker Registration -->
     <script>
