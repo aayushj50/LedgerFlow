@@ -2357,6 +2357,308 @@ body.lf-categories-disabled .lf-tbl-category,body.lf-categories-disabled th[data
     /* Notes in the transaction details sheet: preserve newlines and long text. */
     .lf-mobile-detail-notes { grid-column: 1 / -1; min-width: 0; }
     .lf-mobile-detail-notes strong { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+
+    /* ==========================================
+    LEDGERFLOW EXPORT REPORT POPUP
+    Light + Dark Mode / Center Alignment
+    ========================================== */
+
+    /* Full-screen background overlay */
+    #lf-full-export-dialog.lf-export-overlay {
+        position: fixed !important;
+        inset: 0 !important;
+
+        width: 100vw !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+
+        z-index: 99999 !important;
+
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 20px !important;
+        margin: 0 !important;
+
+        background: rgba(15, 23, 42, 0.65) !important;
+
+        transform: none !important;
+    }
+
+    /* Popup container - Light Mode */
+    #lf-full-export-dialog .lf-export-modal {
+        position: relative !important;
+        top: auto !important;
+        left: auto !important;
+        right: auto !important;
+        bottom: auto !important;
+        transform: none !important;
+
+        width: min(350px, calc(100vw - 32px)) !important;
+        max-width: 350px !important;
+        max-height: calc(100dvh - 40px) !important;
+
+        margin: auto !important;
+        padding: 24px !important;
+
+        box-sizing: border-box;
+        border-radius: 16px !important;
+        border: 1px solid #cbd5e1;
+
+        background: #ffffff;
+        color: #0f172a;
+
+        overflow-y: auto;
+    }
+
+
+    /* Heading */
+    #lf-full-export-dialog .lf-export-heading {
+        margin: 0 0 10px;
+        color: #0f172a;
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.4;
+        text-align: left;
+    }
+
+    /* Description */
+    #lf-full-export-dialog .lf-export-description {
+        margin: 0 0 24px;
+        color: #64748b;
+        font-size: 14px;
+        line-height: 1.6;
+        text-align: left;
+    }
+
+    /* Fields */
+    #lf-full-export-dialog .lf-export-field {
+        width: 100%;
+        min-width: 0;
+        text-align: left;
+    }
+
+    #lf-full-export-dialog .lf-export-field label {
+        display: block;
+        margin-bottom: 9px;
+
+        color: #334155;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    /* Dropdown and date inputs */
+    #lf-full-export-dialog .lf-export-select,
+    #lf-full-export-dialog .lf-export-date-input {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        height: 46px;
+
+        padding: 10px 34px 10px 14px;
+        box-sizing: border-box;
+
+        border: 1px solid #94a3b8;
+        border-radius: 9px;
+
+        background-color: #f1f5f9;
+        color: #1e293b;
+        color-scheme: light;
+
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    /* Native dropdown option colors */
+    #lf-full-export-dialog .lf-export-select option {
+        background-color: #ffffff;
+        color: #1e293b;
+    }
+
+    /* Date range layout */
+    #lf-full-export-dialog .lf-export-date-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 18px;
+    }
+
+    #lf-full-export-dialog .lf-export-date-grid.hidden {
+        display: none !important;
+    }
+
+    /* Buttons row */
+    #lf-full-export-dialog .lf-export-actions {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        flex-wrap: wrap;
+        gap: 12px;
+        width: 100%;
+        margin-top: 20px;
+        padding: 0;
+        text-align: left !important;
+    }
+
+    /* Cancel */
+    #lf-full-export-dialog .lf-export-cancel {
+        min-height: 42px;
+        padding: 10px 18px;
+
+        border: 1px solid #94a3b8;
+        border-radius: 9px;
+
+        background: transparent;
+        color: #475569;
+
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    /* Export Report */
+    #lf-full-export-dialog .lf-export-submit {
+        min-height: 42px;
+        padding: 10px 18px;
+
+        border: 1px solid #059669;
+        border-radius: 9px;
+
+        background: transparent;
+        color: #047857;
+
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    /* Focus styles */
+    #lf-full-export-dialog select:focus,
+    #lf-full-export-dialog input:focus {
+        outline: 2px solid rgba(16, 185, 129, 0.3);
+        outline-offset: 1px;
+    }
+
+    /* Center the contents within the compact export modal. */
+    /* Keep report content left-aligned; center only the action buttons. */
+    #lf-full-export-dialog .lf-export-heading,
+    #lf-full-export-dialog .lf-export-description,
+    #lf-full-export-dialog .lf-export-field,
+    #lf-full-export-dialog .lf-export-field label,
+    #lf-full-export-dialog .lf-export-select {
+        text-align: left !important;
+    }
+    #lf-full-export-dialog .lf-export-select {
+        text-align-last: left !important;
+    }
+    #lf-full-export-dialog .lf-export-actions {
+        justify-content: center !important;
+        text-align: center !important;
+    }
+
+    /* ==========================================
+    DARK MODE
+    ========================================== */
+
+    .dark #lf-full-export-dialog .lf-export-modal {
+        background: #0f172a;
+        color: #f8fafc;
+        border-color: #334155;
+    }
+
+    .dark #lf-full-export-dialog .lf-export-heading {
+        color: #f8fafc;
+    }
+
+    .dark #lf-full-export-dialog .lf-export-description {
+        color: #94a3b8;
+    }
+
+    .dark #lf-full-export-dialog .lf-export-field label {
+        color: #e2e8f0;
+    }
+
+    .dark #lf-full-export-dialog .lf-export-select,
+    .dark #lf-full-export-dialog .lf-export-date-input {
+        background-color: #334155;
+        color: #f8fafc;
+        border-color: #64748b;
+        color-scheme: dark;
+    }
+
+    .dark #lf-full-export-dialog .lf-export-select option {
+        background-color: #1e293b;
+        color: #f8fafc;
+    }
+
+    .dark #lf-full-export-dialog .lf-export-cancel {
+        color: #e2e8f0;
+        border-color: #64748b;
+    }
+
+    .dark #lf-full-export-dialog .lf-export-submit {
+        color: #6ee7b7;
+        border-color: #10b981;
+    }
+
+    /* ==========================================
+    MOBILE
+    ========================================== */
+
+    @media (max-width: 480px) {
+        #lf-full-export-dialog.lf-export-overlay {
+            padding: 16px;
+        }
+
+        #lf-full-export-dialog .lf-export-modal {
+            max-height: calc(100dvh - 32px);
+            padding: 22px 18px;
+        }
+
+        #lf-full-export-dialog .lf-export-heading {
+            font-size: 18px;
+        }
+
+        #lf-full-export-dialog .lf-export-actions {
+            gap: 10px;
+        }
+
+        #lf-full-export-dialog .lf-export-actions button {
+            flex: 1;
+        }
+    }
+
+
+/* Export report modal: match the Export Data dialog layout */
+#lf-full-export-dialog .lf-export-modal {
+    width: min(480px, calc(100vw - 32px)) !important;
+    max-width: 480px !important;
+    padding: 26px !important;
+}
+#lf-full-export-dialog .lf-export-heading,
+#lf-full-export-dialog .lf-export-description,
+#lf-full-export-dialog .lf-export-field,
+#lf-full-export-dialog .lf-export-field label {
+    text-align: left !important;
+}
+#lf-full-export-dialog .lf-export-field,
+#lf-full-export-dialog .lf-custom-select-host,
+#lf-full-export-dialog .lf-custom-select-trigger,
+#lf-full-export-dialog .lf-export-select,
+#lf-full-export-dialog .lf-export-date-input {
+    width: 100% !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+}
+#lf-full-export-dialog .lf-export-actions {
+    justify-content: flex-end !important;
+    text-align: right !important;
+    margin-top: 24px !important;
+}
+@media (max-width: 480px) {
+    #lf-full-export-dialog .lf-export-modal { padding: 20px !important; }
+    #lf-full-export-dialog .lf-export-actions button { flex: 0 0 auto !important; }
+}
 </style>
 <script>(function(){try{var c=window.Capacitor;if(c&&((typeof c.isNativePlatform==='function'&&c.isNativePlatform())||c.platform==='android'||c.platform==='ios')){document.documentElement.classList.add('lf-native-app');}}catch(e){}})();</script>
 
@@ -4245,7 +4547,13 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
                         <button type="button" data-report-type="income-expense" onclick="setReportType('income-expense')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Income &amp; Expenses</button>
                         <button type="button" data-report-type="categories" onclick="setReportType('categories')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Spending Categories</button>
                         <button type="button" data-report-type="top-transactions" onclick="setReportType('top-transactions')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Top Transactions</button>
+                        <button type="button" data-report-type="month-over-month" onclick="setReportType('month-over-month')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Month-over-Month</button>
+                        <button type="button" data-report-type="net-worth" onclick="setReportType('net-worth')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Net Worth Trend</button>
+                        <button type="button" data-report-type="top-payees" onclick="setReportType('top-payees')" class="report-type-btn lf-pill px-3 py-2 rounded-lg text-xs font-bold transition-all">Top Payees</button>
                     </div>
+                </div>
+                <div class="flex flex-wrap gap-2 mt-4">
+                    <button type="button" onclick="openFullReportExportDialog('pdf')" class="lf-pill px-4 py-2 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-xs font-bold">Export Report</button>
                 </div>
                 <div id="report-kpi-grid" class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-5"></div>
                 <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
@@ -4403,7 +4711,7 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                         <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">Export Transactions</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Download your transaction history as CSV or PDF. Export everything or choose an exact date range.</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Download your transaction history as PDF. Export everything or choose an exact date range.</p>
                     </div>
                     <button type="button" onclick="openExportModal()" class="lf-cta shrink-0 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold py-2.5 px-5 rounded-xl transition-all text-sm flex items-center justify-center gap-2" aria-label="Export transaction data">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
@@ -4718,7 +5026,7 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
             <div class="flex items-start justify-between gap-4 mb-5">
                 <div>
                     <h3 id="export-modal-title" class="text-xl font-bold text-slate-900 dark:text-white">Export Data</h3>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Download your transaction history as a CSV or PDF file.</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Download your transaction history as a PDF file.</p>
                 </div>
                 <button type="button" onclick="closeExportModal()" aria-label="Close export dialog" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-lg transition-colors">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
@@ -4730,7 +5038,7 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
             <div>
                 <label for="export-format-trigger" class="block text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">File format</label>
                 <select id="export-format" class="sr-only" tabindex="-1" aria-hidden="true" aria-label="Export file format">
-                    <option value="csv">CSV</option>
+                    
                     <option value="pdf" selected>PDF</option>
                 </select>
                 <div id="export-format-picker" class="lf-export-format-picker relative mt-2">
@@ -9090,7 +9398,7 @@ async function adoptCloudProfiles(
 
         // Reports & Analytics — independent filters + multiple report views.
         function setReportType(type) {
-            const valid = ['overview', 'income-expense', 'cash-flow', 'categories', 'top-transactions'];
+            const valid = ['overview', 'income-expense', 'cash-flow', 'categories', 'top-transactions', 'month-over-month', 'net-worth', 'top-payees'];
             activeReportType = valid.includes(type) ? type : 'overview';
             setReportTypeButtonOnly();
             renderReportsAnalytics();
@@ -9307,6 +9615,263 @@ async function adoptCloudProfiles(
             if(income.length && typeof Chart !== 'undefined')reportSecondaryChart=new Chart(document.getElementById('report-secondary-chart'),{type:'bar',data:{labels:income.map(t=>String(t.description||'Transaction').slice(0,22)),datasets:[{label:'Amount',data:income.map(t=>Number(t.amount||0)),borderWidth:1}]},options:{...reportChartOptions(),indexAxis:'y'}});
             renderReportDetails('Top Expenses',expenses.map(t=>[t.date,escapeHTML(String(t.description||'Transaction')),reportCategory(t),formatCurrency(Number(t.amount||0))]),['Date','Description','Category','Amount']);
         }
+
+        // ==========================================================
+        // FEATURE 13: Month-over-Month Comparison
+        // ==========================================================
+        function renderReportMonthOverMonth(data) {
+            // Aggregate by month: income, expenses, net, and per-category
+            const monthData = new Map();
+            data.forEach(tx => {
+                const date = reportNormalizeDate(tx.date);
+                if (!date) return;
+                const monthKey = date.slice(0, 7); // YYYY-MM
+                const m = monthData.get(monthKey) || { income: 0, expense: 0, categories: new Map() };
+                const amount = Number(tx.amount || 0);
+                if (tx.type === 'Receive') {
+                    m.income += amount;
+                } else {
+                    m.expense += amount;
+                    const cat = reportCategory(tx);
+                    m.categories.set(cat, (m.categories.get(cat) || 0) + amount);
+                }
+                monthData.set(monthKey, m);
+            });
+
+            const sortedMonths = [...monthData.entries()].sort(([a], [b]) => a.localeCompare(b));
+            const labels = sortedMonths.map(([key]) => reportMonthLabel(key));
+            const incomeData = sortedMonths.map(([, m]) => m.income);
+            const expenseData = sortedMonths.map(([, m]) => m.expense);
+            const netData = sortedMonths.map(([, m]) => m.income - m.expense);
+
+            document.getElementById('report-primary-title').textContent = 'Monthly Income, Expenses & Net';
+            document.getElementById('report-primary-subtitle').textContent = 'Grouped bar chart for the selected period.';
+            document.getElementById('report-secondary-title').textContent = 'Monthly Spending by Category';
+            document.getElementById('report-secondary-subtitle').textContent = 'Stacked bar - each segment is a category.';
+
+            const colors = reportChartColors();
+            if (sortedMonths.length && typeof Chart !== 'undefined') {
+                // Primary: Grouped bar (Income, Expenses, Net)
+                reportPrimaryChart = new Chart(document.getElementById('report-primary-chart'), {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [
+                            { label: 'Income', data: incomeData, backgroundColor: '#10b981', borderWidth: 1 },
+                            { label: 'Expenses', data: expenseData, backgroundColor: '#f43f5e', borderWidth: 1 },
+                            { label: 'Net', data: netData, backgroundColor: '#f59e0b', borderWidth: 1 }
+                        ]
+                    },
+                    options: { ...reportChartOptions(), interaction: { mode: 'index', intersect: false } }
+                });
+
+                // Secondary: Stacked bar by category
+                const allCategories = new Set();
+                sortedMonths.forEach(([, m]) => m.categories.forEach((_, cat) => allCategories.add(cat)));
+                const categoryList = [...allCategories].sort();
+                const categoryColors = categoryList.map(cat => cat === 'Uncategorised' ? '#94a3b8' : getCategoryColor(cat));
+                const categoryDatasets = categoryList.map((cat, idx) => ({
+                    label: cat,
+                    data: sortedMonths.map(([, m]) => m.categories.get(cat) || 0),
+                    backgroundColor: categoryColors[idx],
+                    borderWidth: 1
+                }));
+
+                reportSecondaryChart = new Chart(document.getElementById('report-secondary-chart'), {
+                    type: 'bar',
+                    data: { labels, datasets: categoryDatasets },
+                    options: { ...reportChartOptions(), scales: { ...reportChartOptions().scales, x: { ...reportChartOptions().scales.x, stacked: true }, y: { ...reportChartOptions().scales.y, stacked: true } } }
+                });
+            }
+
+            // Detail table
+            const rows = sortedMonths.map(([key, m]) => {
+                const topCatEntry = [...m.categories.entries()].sort((a, b) => b[1] - a[1])[0];
+                const topCat = topCatEntry ? topCatEntry[0] : '—';
+                const topCatPct = topCatEntry && m.expense > 0 ? ((topCatEntry[1] / m.expense) * 100).toFixed(1) + '%' : '—';
+                return [reportMonthLabel(key), formatCurrency(m.income), formatCurrency(m.expense), formatCurrency(m.income - m.expense), topCat, topCatPct];
+            });
+            renderReportDetails('Month-over-Month Breakdown', rows, ['Month', 'Income', 'Expenses', 'Net', 'Top Category', 'Share']);
+            setReportEmpty('report-primary-empty', sortedMonths.length === 0);
+            setReportEmpty('report-secondary-empty', sortedMonths.length === 0);
+            ['report-primary-chart', 'report-secondary-chart'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', sortedMonths.length === 0));
+        }
+
+        // ==========================================================
+        // FEATURE 13: Net Worth Trend (Cumulative Balance)
+        // ==========================================================
+        function renderReportNetWorth(data) {
+            // For net worth trend, we need all transactions up to the end of the filter period
+            // to calculate running balance. Use state.transactions (all) but filter by max date in data.
+            let chartTransactions;
+            const allTime = reportFilterMode !== 'range' && reportMonth === 'all' && reportYear === '';
+            const rangeMode = reportFilterMode === 'range';
+
+            if (rangeMode) {
+                chartTransactions = data;
+            } else if (allTime) {
+                chartTransactions = state.transactions;
+            } else {
+                const year = String(reportYear || new Date().getFullYear());
+                chartTransactions = state.transactions.filter(t => reportNormalizeDate(t.date).slice(0, 4) === year);
+            }
+
+            // Sort by date ascending for running balance
+            const sorted = [...chartTransactions].sort((a, b) => reportNormalizeDate(a.date).localeCompare(reportNormalizeDate(b.date)));
+
+            // Group by month for monthly snapshots
+            const monthly = new Map();
+            let runningBalance = 0;
+            sorted.forEach(tx => {
+                const date = reportNormalizeDate(tx.date);
+                if (!date) return;
+                const monthKey = date.slice(0, 7);
+                const amount = Number(tx.amount || 0);
+                if (tx.type === 'Receive') runningBalance += amount;
+                else runningBalance -= amount;
+                // Keep the last balance of each month
+                monthly.set(monthKey, runningBalance);
+            });
+
+            const sortedMonths = [...monthly.entries()].sort(([a], [b]) => a.localeCompare(b));
+            const labels = sortedMonths.map(([key]) => reportMonthLabel(key));
+            const balanceData = sortedMonths.map(([, bal]) => bal);
+
+            // Also compute monthly net change for secondary chart
+            const monthlyNet = new Map();
+            chartTransactions.forEach(tx => {
+                const date = reportNormalizeDate(tx.date);
+                if (!date) return;
+                const monthKey = date.slice(0, 7);
+                const amount = Number(tx.amount || 0);
+                const net = tx.type === 'Receive' ? amount : -amount;
+                monthlyNet.set(monthKey, (monthlyNet.get(monthKey) || 0) + net);
+            });
+            const netLabels = [...monthlyNet.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key]) => reportMonthLabel(key));
+            const netData = [...monthlyNet.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v);
+
+            document.getElementById('report-primary-title').textContent = 'Net Worth Trend (Cumulative Balance)';
+            document.getElementById('report-primary-subtitle').textContent = 'Running balance over time. Green = positive, red = negative.';
+            document.getElementById('report-secondary-title').textContent = 'Monthly Net Change';
+            document.getElementById('report-secondary-subtitle').textContent = 'Income minus expenses per month.';
+
+            if (sortedMonths.length && typeof Chart !== 'undefined') {
+                const colors = reportChartColors();
+                // Primary: Line chart with area fill
+                reportPrimaryChart = new Chart(document.getElementById('report-primary-chart'), {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Balance',
+                            data: balanceData,
+                            borderColor: balanceData[balanceData.length - 1] >= 0 ? '#10b981' : '#f43f5e',
+                            backgroundColor: balanceData[balanceData.length - 1] >= 0 ? 'rgba(16,185,129,0.15)' : 'rgba(244,63,94,0.15)',
+                            fill: true,
+                            tension: 0.3,
+                            pointRadius: 4,
+                            pointHoverRadius: 7,
+                            pointHitRadius: 14,
+                            borderWidth: 2
+                        }]
+                    },
+                    options: { ...reportChartOptions(), plugins: { ...reportChartOptions().plugins, tooltip: { ...reportChartOptions().plugins.tooltip, callbacks: { label: ctx => `Balance: ${formatCurrency(ctx.parsed.y)}` } } } }
+                });
+
+                // Secondary: Bar chart for monthly net change
+                reportSecondaryChart = new Chart(document.getElementById('report-secondary-chart'), {
+                    type: 'bar',
+                    data: {
+                        labels: netLabels,
+                        datasets: [{
+                            label: 'Monthly Net',
+                            data: netData,
+                            backgroundColor: netData.map(v => v >= 0 ? '#10b981' : '#f43f5e'),
+                            borderWidth: 1
+                        }]
+                    },
+                    options: { ...reportChartOptions() }
+                });
+            }
+
+            // Detail table
+            const rows = sortedMonths.map(([key, bal], idx) => {
+                const net = netData[idx] || 0;
+                const opening = idx > 0 ? balanceData[idx - 1] : (balanceData[0] - net);
+                return [reportMonthLabel(key), formatCurrency(opening), formatCurrency(idx < netData.length ? netData[idx] + (idx > 0 ? netData[idx - 1] : 0) : 0), formatCurrency(bal), formatCurrency(net)];
+            });
+            renderReportDetails('Net Worth Trend', rows, ['Month', 'Opening Balance', 'Income', 'Closing Balance', 'Net Change']);
+            setReportEmpty('report-primary-empty', sortedMonths.length === 0);
+            setReportEmpty('report-secondary-empty', sortedMonths.length === 0);
+            ['report-primary-chart', 'report-secondary-chart'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', sortedMonths.length === 0));
+        }
+
+        // ==========================================================
+        // FEATURE 13: Top Payees/Merchants
+        // ==========================================================
+        function extractMerchant(description) {
+            const raw = String(description || '').trim();
+            if (!raw) return 'Unknown';
+            // Split by common separators and take first segment
+            const parts = raw.split(/[-\|@#]/);
+            let merchant = parts[0].trim();
+            // Remove trailing numbers/references
+            merchant = merchant.replace(/\s+\d+.*$/, '');
+            // Normalize whitespace
+            merchant = merchant.replace(/\s{2,}/g, ' ').trim();
+            return merchant || 'Unknown';
+        }
+
+        function renderReportTopPayees(data) {
+            // Only expenses (payments)
+            const expenses = data.filter(t => t.type !== 'Receive');
+            const payeeMap = new Map();
+            expenses.forEach(tx => {
+                const merchant = extractMerchant(tx.description);
+                const amount = Number(tx.amount || 0);
+                if (!payeeMap.has(merchant)) payeeMap.set(merchant, { total: 0, count: 0, categories: new Set() });
+                const p = payeeMap.get(merchant);
+                p.total += amount;
+                p.count += 1;
+                if (tx.category) p.categories.add(tx.category);
+            });
+
+            const sortedByAmount = [...payeeMap.entries()].sort((a, b) => b[1].total - a[1].total).slice(0, 10);
+            const sortedByCount = [...payeeMap.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, 10);
+
+            document.getElementById('report-primary-title').textContent = 'Top Payees by Amount';
+            document.getElementById('report-primary-subtitle').textContent = 'Top 10 merchants by total spending.';
+            document.getElementById('report-secondary-title').textContent = 'Top Payees by Frequency';
+            document.getElementById('report-secondary-subtitle').textContent = 'Top 10 merchants by transaction count.';
+
+            if (sortedByAmount.length && typeof Chart !== 'undefined') {
+                reportPrimaryChart = new Chart(document.getElementById('report-primary-chart'), {
+                    type: 'bar',
+                    data: {
+                        labels: sortedByAmount.map(([name]) => name),
+                        datasets: [{ label: 'Total Amount', data: sortedByAmount.map(([, v]) => v.total), borderWidth: 1 }]
+                    },
+                    options: { ...reportChartOptions(), indexAxis: 'y' }
+                });
+            }
+            if (sortedByCount.length && typeof Chart !== 'undefined') {
+                reportSecondaryChart = new Chart(document.getElementById('report-secondary-chart'), {
+                    type: 'bar',
+                    data: {
+                        labels: sortedByCount.map(([name]) => name),
+                        datasets: [{ label: 'Transaction Count', data: sortedByCount.map(([, v]) => v.count), borderWidth: 1 }]
+                    },
+                    options: { ...reportChartOptions(), indexAxis: 'y' }
+                });
+            }
+
+            const rows = sortedByAmount.map(([name, v]) => [name, v.count, formatCurrency(v.total), formatCurrency(v.count ? v.total / v.count : 0), [...v.categories].join(', ') || '—']);
+            renderReportDetails('Top Payees by Spending', rows, ['Payee', 'Transactions', 'Total Amount', 'Avg Amount', 'Categories']);
+            setReportEmpty('report-primary-empty', sortedByAmount.length === 0);
+            setReportEmpty('report-secondary-empty', sortedByCount.length === 0);
+            ['report-primary-chart', 'report-secondary-chart'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', sortedByAmount.length === 0));
+        }
+
         const reportMetricAnimationTokens = new WeakMap();
         function animateReportMetric(element, target, formatter, duration = 1600) {
             if (!element) return;
@@ -9503,6 +10068,9 @@ async function adoptCloudProfiles(
             else if (activeReportType === 'cash-flow') renderReportCashFlow(data);
             else if (activeReportType === 'categories') renderReportCategories(data);
             else if (activeReportType === 'top-transactions') renderReportTopTransactions(data);
+            else if (activeReportType === 'month-over-month') renderReportMonthOverMonth(data);
+            else if (activeReportType === 'net-worth') renderReportNetWorth(data);
+            else if (activeReportType === 'top-payees') renderReportTopPayees(data);
             else renderReportOverview(data);
             setReportTypeButtonOnly();
         }
@@ -10914,6 +11482,472 @@ async function adoptCloudProfiles(
             event.target.value = '';
         }
 
+        // Full report export: choose all transactions or an inclusive date range.
+        function openFullReportExportDialog(defaultFormat) {
+            document.getElementById('lf-full-export-dialog')?.remove();
+
+            const wrap = document.createElement('div');
+            wrap.id = 'lf-full-export-dialog';
+            wrap.className = 'lf-export-overlay';
+
+            wrap.innerHTML = `
+            <div class="lf-export-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="lf-export-heading">
+
+                <h3 id="lf-export-heading" class="lf-export-heading">
+                Export Full Financial Report
+                </h3>
+
+                <p class="lf-export-description">
+                Includes all report sections, graphs and summary tables.
+                No transaction ledger.
+                </p>
+
+                <div class="lf-export-field">
+                <label for="lf-export-scope">
+                    Report period
+                </label>
+
+                <select
+                    id="lf-export-scope"
+                    class="lf-select lf-export-select"
+                    onchange="document.getElementById('lf-export-dates').classList.toggle('hidden', this.value !== 'range')"
+                >
+                    <option value="all">Export everything (all dates)</option>
+                    <option value="range">Select date range</option>
+                </select>
+                </div>
+
+                <div id="lf-export-dates" class="hidden lf-export-date-grid">
+
+                <div class="lf-export-field">
+                    <label for="lf-export-from">From</label>
+                    <input
+                    id="lf-export-from"
+                    type="date"
+                    class="lf-input lf-export-date-input"
+                    >
+                </div>
+
+                <div class="lf-export-field">
+                    <label for="lf-export-to">To</label>
+                    <input
+                    id="lf-export-to"
+                    type="date"
+                    class="lf-input lf-export-date-input"
+                    >
+                </div>
+
+                </div>
+
+                <div class="lf-export-actions">
+                <button
+                    type="button"
+                    class="lf-export-cancel"
+                    onclick="document.getElementById('lf-full-export-dialog').remove()"
+                >
+                    Cancel
+                </button>
+
+                <button
+                    type="button"
+                    class="lf-export-submit"
+                    onclick="runFullReportExport()"
+                >
+                    Export Report
+                </button>
+                </div>
+
+            </div>
+            `;
+
+            wrap.addEventListener('click', e => {
+                if (e.target === wrap) wrap.remove();
+            });
+
+            document.body.appendChild(wrap);
+
+            if (typeof window.lfEnhanceExportScope === 'function') {
+                window.lfEnhanceExportScope();
+            }
+        }
+        function runFullReportExport() {
+
+            const scope = document.getElementById('lf-export-scope').value;
+            const from = document.getElementById('lf-export-from').value;
+            const to = document.getElementById('lf-export-to').value;
+            if (scope === 'range' && (!from || !to || from > to)) {
+                showModal('error','Invalid date range','Choose valid From and To dates.');
+                return;
+            }
+            const data = state.transactions.filter(tx => {
+                const date = reportNormalizeDate(tx.date);
+                return !!date && (scope === 'all' || (date >= from && date <= to));
+            }).sort((a,b) => reportNormalizeDate(a.date).localeCompare(reportNormalizeDate(b.date)));
+            if (!data.length) { showModal('error','No Transactions','No transactions match this export period.'); return; }
+            const label = scope === 'all' ? 'All dates' : `${from} to ${to}`;
+            document.getElementById('lf-full-export-dialog').remove();
+            exportVisualFinancialReportPDF(data, label, scope, from, to);
+        }
+        function exportFullReportImage(data, label, format) {
+            // Draw the complete report, including summary, both charts, and all transaction rows.
+            const width = 1200, margin = 54, rowHeight = 37;
+            const charts = buildPDFReportCharts(data);
+            const totalHeight = 440 + charts.length * 390 + data.length * rowHeight + 110;
+            if (totalHeight > 32000) {
+                showModal('error','Report too large','This report exceeds the browser image size limit. Export as PDF or choose a shorter date range.');
+                return;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width; canvas.height = totalHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,totalHeight);
+            const money = n => 'INR ' + Number(n || 0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+            const income=data.filter(t=>t.type==='Receive').reduce((s,t)=>s+(Number(t.amount)||0),0);
+            const expenses=data.filter(t=>t.type==='Payment').reduce((s,t)=>s+(Number(t.amount)||0),0);
+            ctx.fillStyle='#047857';ctx.font='bold 38px Arial';ctx.fillText('LedgerFlow Financial Report',margin,78);
+            ctx.fillStyle='#64748b';ctx.font='20px Arial';ctx.fillText(label,margin,112);
+            const summary=[['INCOME',income],['EXPENSES',expenses],['NET BALANCE',income-expenses]];
+            summary.forEach(([name,value],i)=>{
+                const x=margin+i*370;ctx.fillStyle='#f1f5f9';ctx.fillRect(x,150,350,112);
+                ctx.fillStyle='#475569';ctx.font='bold 16px Arial';ctx.fillText(name,x+16,185);
+                ctx.fillStyle=i===1?'#e11d48':'#059669';ctx.font='bold 26px Arial';ctx.fillText(money(value),x+16,229);
+            });
+            let y=300;
+            const loadImage=url=>new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=url;});
+            Promise.all(charts.map(loadImage)).then(images=>{
+                images.forEach(im=>{ctx.drawImage(im,margin,y,width-2*margin,350);y+=390;});
+                ctx.fillStyle='#0f172a';ctx.font='bold 25px Arial';ctx.fillText('Transactions ('+data.length+')',margin,y+10);y+=44;
+                ctx.fillStyle='#e2e8f0';ctx.fillRect(margin,y,width-2*margin,38);
+                ctx.fillStyle='#334155';ctx.font='bold 16px Arial';
+                ctx.fillText('Date',margin+10,y+25);ctx.fillText('Type',margin+170,y+25);
+                ctx.fillText('Description',margin+325,y+25);ctx.fillText('Amount',width-210,y+25);
+                y+=38;
+                data.forEach((tx,i)=>{
+                    if(i%2===0){ctx.fillStyle='#f8fafc';ctx.fillRect(margin,y,width-2*margin,rowHeight);}
+                    ctx.fillStyle='#334155';ctx.font='15px Arial';
+                    ctx.fillText(reportNormalizeDate(tx.date),margin+10,y+24);
+                    ctx.fillText(tx.type==='Receive'?'Income':'Expense',margin+170,y+24);
+                    let description=String(tx.description||'');
+                    while(description.length && ctx.measureText(description).width>470) description=description.slice(0,-1);
+                    ctx.fillText(description,margin+325,y+24);
+                    ctx.fillStyle=tx.type==='Receive'?'#059669':'#e11d48';
+                    ctx.fillText(money(tx.amount),width-210,y+24);
+                    y+=rowHeight;
+                });
+                const link=document.createElement('a');
+                link.href=canvas.toDataURL(format==='jpeg'?'image/jpeg':'image/png',0.92);
+                link.download='LedgerFlow_Full_Report_'+new Date().toISOString().slice(0,10)+(format==='jpeg'?'.jpg':'.png');
+                document.body.appendChild(link);link.click();link.remove();
+            }).catch(error=>{console.error(error);showModal('error','Export Failed','Unable to generate report image. Try PDF export.');});
+        }
+
+
+
+        // Capture the real Chart.js visuals and formatted detail tables from EVERY report tab.
+        // The full transaction history is never exported.
+        function exportVisualFinancialReportPDF(data, label, scope, from, to) {
+            const previous = {
+                type:activeReportType, mode:reportFilterMode, month:reportMonth,
+                year:reportYear, from:reportFromDate, to:reportToDate
+            };
+            const sections = [
+                ['overview','Overview'],
+                ['income-expense','Income & Expenses'],
+                ['categories','Spending Categories'],
+                ['top-transactions','Top Transactions'],
+                ['month-over-month','Month-over-Month'],
+                ['net-worth','Net Worth Trend'],
+                ['top-payees','Top Payees']
+            ];
+            const captured = [];
+            const escape = value => escapeHTML(String(value??''));
+            try {
+                if (scope === 'range') {
+                    reportFilterMode='range';reportFromDate=from;reportToDate=to;
+                } else {
+                    reportFilterMode='month';reportMonth='all';reportYear='';
+                    reportFromDate='';reportToDate='';
+                }
+                for (const [key,name] of sections) {
+                    activeReportType=key;
+                    renderReportsAnalytics();
+                    const cards = [];
+                    for (const [canvasId,titleId,subtitleId] of [
+                        ['report-primary-chart','report-primary-title','report-primary-subtitle'],
+                        ['report-secondary-chart','report-secondary-title','report-secondary-subtitle']
+                    ]) {
+                        const canvas=document.getElementById(canvasId);
+                        const chart=typeof Chart!=='undefined' && canvas ? Chart.getChart(canvas) : null;
+                        if(chart) {
+                            chart.stop();
+                            chart.update('none');
+                        }
+                        let image='';
+                        try {if(chart && canvas.width && canvas.height) image=canvas.toDataURL('image/png');}
+                        catch(err){console.warn('Report chart capture:',err);}
+                        cards.push({
+                            title:document.getElementById(titleId)?.textContent||'',
+                            subtitle:document.getElementById(subtitleId)?.textContent||'',
+                            image
+                        });
+                    }
+                    const details=document.getElementById('report-detail-table');
+                    captured.push({
+                        name,cards,
+                        detailTitle:document.getElementById('report-detail-title')?.textContent||'',
+                        table:details?.querySelector('table')?.outerHTML||''
+                    });
+                }
+            } catch(error) {
+                console.error('Visual report capture failed',error);
+                showModal('error','Export Failed','Unable to capture all report charts.');
+                return;
+            } finally {
+                activeReportType=previous.type;reportFilterMode=previous.mode;
+                reportMonth=previous.month;reportYear=previous.year;
+                reportFromDate=previous.from;reportToDate=previous.to;
+                renderReportsAnalytics();
+            }
+            const income=data.filter(t=>t.type==='Receive').reduce((a,t)=>a+Number(t.amount||0),0);
+            const expense=data.filter(t=>t.type!=='Receive').reduce((a,t)=>a+Number(t.amount||0),0);
+            const net=income-expense;
+            const kpis=[
+                ['Income',formatCurrency(income)],
+                ['Expenses',formatCurrency(expense)],
+                ['Net Cash Flow',formatCurrency(net)],
+                ['Savings Rate',income?(net/income*100).toFixed(1)+'%':'0.0%'],
+                ['Transaction Count',data.length]
+            ];
+            const reportHTML=`<!doctype html><html><head><meta charset="utf-8">
+                <title>LedgerFlow Visual Financial Report</title><style>
+                @page{size:A4 landscape;margin:12mm}
+                *{box-sizing:border-box}body{font:12px Arial,sans-serif;background:#fff;color:#17243a;margin:0}
+                header{border-bottom:3px solid #10b981;padding:0 0 18px;margin-bottom:20px}
+                h1{font-size:27px;color:#047857;margin:0 0 8px}
+                .period{color:#64748b;font-size:13px}
+                h2{font-size:20px;color:#064e3b;border-bottom:1px solid #a7f3d0;padding-bottom:9px}
+                h3{font-size:14px;color:#0f172a;margin:0 0 5px}
+                p{margin:0 0 12px;color:#64748b;font-size:11px}
+                .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:24px}
+                .kpi{border:1px solid #cbd5e1;border-radius:9px;padding:13px;background:#f8fafc}
+                .kpi small{display:block;color:#64748b;font-weight:bold;text-transform:uppercase;margin-bottom:7px}
+                .kpi strong{font-size:18px;color:#047857}
+                section{break-before:page}
+                section:first-of-type{break-before:auto}
+                .charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+                .chart{border:1px solid #cbd5e1;border-radius:10px;padding:14px;break-inside:avoid;background:#f8fafc}
+                .chart img{display:block;width:100%;height:auto;max-height:290px;object-fit:contain;background:#0f172a;border-radius:6px}
+                .detail{margin-top:18px;break-inside:auto}
+                table{border-collapse:collapse;width:100%;font-size:11px;table-layout:auto}
+                th{background:#e2e8f0;color:#334155;text-transform:uppercase}
+                td,th{border-bottom:1px solid #cbd5e1;padding:8px 9px;text-align:left;overflow-wrap:anywhere}
+                tr{break-inside:avoid}
+                .detail h3{margin-bottom:10px}
+                footer{margin-top:24px;color:#64748b;font-size:10px}
+                @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+                </style></head><body>
+                <header><h1>LedgerFlow Financial Report</h1>
+                <div class="period">${escape(label)} · ${new Date().toLocaleDateString('en-IN')}</div></header>
+                <div class="kpis">${kpis.map(([name,value])=>`<div class="kpi"><small>${escape(name)}</small><strong>${escape(value)}</strong></div>`).join('')}</div>
+                ${captured.map(section=>`<section><h2>${escape(section.name)}</h2>
+                    <div class="charts">${section.cards.map(c=>`<div class="chart"><h3>${escape(c.title)}</h3><p>${escape(c.subtitle)}</p>
+                    ${c.image?`<img src="${c.image}" alt="${escape(c.title)}">`:'<p>No chart data for this period.</p>'}</div>`).join('')}</div>
+                    ${section.table?`<div class="detail"><h3>${escape(section.detailTitle)}</h3>${section.table}</div>`:''}
+                    </section>`).join('')}
+                <footer>Financial analysis and selected top-item summaries only. Full transaction history is excluded.</footer>
+                <script>window.addEventListener('load',()=>{Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r}))).then(()=>setTimeout(()=>window.print(),350));});<\/script>
+                </body></html>`;
+            // Print only once, after the embedded chart images finish loading.
+            const native=typeof getLedgerFlowExportPlugin==='function'?getLedgerFlowExportPlugin():null;
+            if(native?.printHtml) native.printHtml({html:reportHTML,title:'LedgerFlow Visual Financial Report'}).catch(()=>openVisualReportPrintWindow(reportHTML));
+            else openVisualReportPrintWindow(reportHTML);
+        }
+        function openVisualReportPrintWindow(reportHTML) {
+            const popup=window.open('','_blank');
+            if(!popup){showModal('error','Popup Blocked','Allow pop-ups to export the report PDF.');return;}
+            popup.document.open();popup.document.write(reportHTML);popup.document.close();
+        }
+
+        // Full analytics PDF, independent of the currently selected report tab.
+        // Individual transaction records are intentionally NEVER printed.
+        function exportComprehensiveReportPDF(data, rangeLabel) {
+            const money = n => '₹' + Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+            const esc = v => escapeHTML(String(v??''));
+            const months=new Map(), categories=new Map(), payees=new Map();
+            const topIncome=[],topExpense=[];
+            let income=0,expense=0;
+            const ordered=[...data].sort((a,b)=>reportNormalizeDate(a.date).localeCompare(reportNormalizeDate(b.date)));
+            for(const t of ordered){
+                const d=reportNormalizeDate(t.date),amt=Number(t.amount)||0;
+                if(!d || !Number.isFinite(amt))continue;
+                const key=d.slice(0,7),m=months.get(key)||{income:0,expense:0,count:0,categories:new Map()};
+                m.count++;
+                if(t.type==='Receive'){income+=amt;m.income+=amt;topIncome.push(t);}
+                else{
+                    expense+=amt;m.expense+=amt;topExpense.push(t);
+                    const cat=reportCategory(t);
+                    categories.set(cat,(categories.get(cat)||0)+amt);
+                    m.categories.set(cat,(m.categories.get(cat)||0)+amt);
+                    const payee=String(t.description||'Unknown').trim()||'Unknown';
+                    const p=payees.get(payee)||{amount:0,count:0};
+                    p.amount+=amt;p.count++;payees.set(payee,p);
+                }
+                months.set(key,m);
+            }
+            const mm=[...months].sort((a,b)=>a[0].localeCompare(b[0]));
+            const cats=[...categories].sort((a,b)=>b[1]-a[1]);
+            const merchants=[...payees].sort((a,b)=>b[1].amount-a[1].amount);
+            const byFreq=[...payees].sort((a,b)=>b[1].count-a[1].count);
+            const totals=[...mm].map(([key,m])=>({key,...m,net:m.income-m.expense}));
+            let balance=0;
+            const cumulative=totals.map(m=>[m.key,(balance+=m.net)]);
+            const table=(headers,rows)=>`<table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${headers.length}">No data for this period</td></tr>`}</tbody></table>`;
+            const bar=(title,rows)=> {
+                const list=rows.slice(0,14),max=Math.max(1,...list.map(x=>Math.abs(x[1])));
+                return `<h3>${esc(title)}</h3>${list.length?list.map(([name,value])=>`<div class="barrow"><span>${esc(name)}</span><div class="bartrack"><div class="barfill" style="width:${Math.max(0,Math.abs(value)/max*100)}%"></div></div><b>${money(value)}</b></div>`).join(''):'<p>No data for this period</p>'}`;
+            };
+            const sec=(name,content)=>`<section><h2>${esc(name)}</h2>${content}</section>`;
+            const monthlyRows=totals.map(m=>[m.key,money(m.income),money(m.expense),money(m.net)]);
+            const topRows=items=>items.sort((a,b)=>Number(b.amount)-Number(a.amount)).slice(0,10).map(t=>[reportNormalizeDate(t.date),String(t.description||''),money(t.amount)]);
+            const categoryRows=cats.map(([name,v])=>[name,money(v),expense?(v/expense*100).toFixed(1)+'%':'0%']);
+            const payeeRows=merchants.map(([name,v])=>[name,money(v.amount),v.count]);
+            const monthlyCategoryRows=totals.flatMap(m=>[...m.categories].sort((a,b)=>b[1]-a[1]).map(([name,v])=>[m.key,name,money(v)]));
+            const summary=`<div class="summary">${[['Income',money(income)],['Expenses',money(expense)],['Net',money(income-expense)],['Transactions analyzed',data.length],['Savings rate',income?((income-expense)/income*100).toFixed(1)+'%':'0%']].map(([a,b])=>`<div class="stat"><small>${esc(a)}</small><strong>${esc(b)}</strong></div>`).join('')}</div>`;
+            const sections=[
+              sec('Overview',summary),
+              sec('Monthly Cash Flow (Graph)',bar('Monthly income',totals.map(m=>[m.key,m.income]))+bar('Monthly expenses',totals.map(m=>[m.key,m.expense]))),
+              sec('Monthly Transaction Volume',table(['Month','Transactions'],totals.map(m=>[m.key,m.count]))),
+              sec('Monthly Cash Flow',table(['Month','Income','Expenses','Net'],monthlyRows)),
+              sec('Income vs Expenses',bar('Income vs Expenses',[['Income',income],['Expenses',expense]])),
+              sec('Transaction Mix',table(['Type','Count'],[['Income',topIncome.length],['Expenses',topExpense.length]])),
+              sec('Income & Expense Breakdown',table(['Type','Amount','Share'],[['Income',money(income),(income+expense)?(income/(income+expense)*100).toFixed(1)+'%':'0%'],['Expenses',money(expense),(income+expense)?(expense/(income+expense)*100).toFixed(1)+'%':'0%']])),
+              sec('Spending by Category',bar('Category spending',cats)),
+              sec('Spending Categories',table(['Category','Amount','Share of expenses'],categoryRows)),
+              sec('Category Breakdown',table(['Category','Amount','Share of expenses'],categoryRows)),
+              sec('Largest Expenses',table(['Date','Description','Amount'],topRows([...topExpense]))),
+              sec('Largest Income',table(['Date','Description','Amount'],topRows([...topIncome]))),
+              sec('Top Expenses',bar('Largest expense amounts',[...topExpense].sort((a,b)=>b.amount-a.amount).slice(0,10).map(t=>[t.description||'Expense',Number(t.amount)]))),
+              sec('Monthly Income, Expenses & Net',table(['Month','Income','Expenses','Net'],monthlyRows)),
+              sec('Monthly Spending by Category',table(['Month','Category','Amount'],monthlyCategoryRows)),
+              sec('Month-over-Month Breakdown',table(['Month','Income','Expenses','Net'],monthlyRows)),
+              sec('Net Worth Trend (Cumulative Balance)',bar('Cumulative balance',cumulative)),
+              sec('Monthly Net Change',bar('Net monthly movement',totals.map(m=>[m.key,m.net]))),
+              sec('Net Worth Trend',table(['Month','Cumulative balance'],cumulative.map(([k,v])=>[k,money(v)]))),
+              sec('Top Payees by Amount',bar('Payees by amount',merchants.map(([k,v])=>[k,v.amount]))),
+              sec('Top Payees by Frequency',table(['Payee','Transactions','Amount'],byFreq.map(([k,v])=>[k,v.count,money(v.amount)]))),
+              sec('Top Payees by Spending',table(['Payee','Spending','Transactions'],payeeRows)),
+              sec('Top Transactions',table(['Type','Date','Description','Amount'],[...ordered].sort((a,b)=>Number(b.amount)-Number(a.amount)).slice(0,10).map(t=>[t.type==='Receive'?'Income':'Expense',reportNormalizeDate(t.date),t.description||'',money(t.amount)])))
+            ];
+            const html=`<!doctype html><html><head><meta charset="utf-8"><title>LedgerFlow Complete Report</title><style>
+            @page{size:A4;margin:15mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#1e293b;background:white}
+            h1{color:#059669;font-size:26px}h2{color:#047857;font-size:17px;border-bottom:2px solid #d1fae5;padding-bottom:7px}h3{font-size:13px;color:#334155}
+            .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{border:1px solid #e2e8f0;padding:14px;border-radius:8px}
+            .stat small{display:block;color:#64748b;margin-bottom:6px}.stat strong{font-size:17px}
+            section{margin:24px 0;break-inside:auto}table{border-collapse:collapse;width:100%;margin:10px 0 18px}
+            th,td{border-bottom:1px solid #e2e8f0;padding:7px;text-align:left;overflow-wrap:anywhere}
+            th{background:#f1f5f9}tr{break-inside:avoid}
+            .barrow{display:grid;grid-template-columns:24% 52% 24%;gap:7px;align-items:center;margin:9px 0;break-inside:avoid}
+            .barrow span{overflow-wrap:anywhere}.barrow b{text-align:right;font-size:10px}
+            .bartrack{height:17px;background:#ecfdf5;border-radius:4px}.barfill{height:100%;background:#059669;border-radius:4px}
+            @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+            </style></head><body><h1>LedgerFlow — Complete Financial Report</h1><p>${esc(rangeLabel)} · Generated ${new Date().toLocaleDateString('en-IN')}</p>
+            ${sections.join('')}<footer>Aggregated financial analysis only. Individual transaction ledger not exported.</footer></body></html>`;
+            const native=getLedgerFlowExportPlugin();
+            if(native?.printHtml) native.printHtml({html,title:'LedgerFlow Complete Financial Report'}).catch(()=>openBrowserPrintPreview(html));
+            else openBrowserPrintPreview(html);
+        }
+
+        // Feature 13: chart downloads and filter-aware PDF charts.
+        function reportChartDownload(canvas, filename) {
+            if (!canvas || !canvas.width || !canvas.height) return false;
+            const output = document.createElement('canvas');
+            output.width = canvas.width;
+            output.height = canvas.height;
+            const ctx = output.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, output.width, output.height);
+            ctx.drawImage(canvas, 0, 0);
+            const link = document.createElement('a');
+            link.href = output.toDataURL('image/png');
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            return true;
+        }
+
+        function exportReportChartsPNG() {
+            const slug = String(activeReportType || 'overview').replace(/[^a-z0-9-]/gi, '-');
+            let count = 0;
+            ['report-primary-chart', 'report-secondary-chart'].forEach((id, index) => {
+                const canvas = document.getElementById(id);
+                if (canvas && !canvas.classList.contains('hidden') &&
+                    (index === 0 ? reportPrimaryChart : reportSecondaryChart)) {
+                    if (reportChartDownload(canvas, `LedgerFlow_${slug}_${index ? 'secondary' : 'primary'}.png`)) count++;
+                }
+            });
+            if (!count) showModal('error', 'No Charts', 'No charts are available for the current report filters.');
+        }
+
+        function exportFilteredReportPDF() {
+            const data = getFilteredReportTransactions();
+            if (!data.length) {
+                showModal('error', 'No Transactions', 'No transactions match the current report filters.');
+                return;
+            }
+            exportPDF(data, `Reports · ${activeReportType.replace(/-/g, ' ')} · ${reportFilterMode === 'range' ?
+                `${document.getElementById('report-filter-from-date')?.value || ''} to ${document.getElementById('report-filter-to-date')?.value || ''}` :
+                `${reportMonth || 'all'} / ${reportYear || 'all years'}`}`);
+        }
+
+        // Render self-contained chart images from the exact PDF transaction set.
+        // No dependency on the currently visible report view or its active canvas.
+        function buildPDFReportCharts(data) {
+            const months = new Map();
+            const categories = new Map();
+            data.forEach(tx => {
+                const date = reportNormalizeDate(tx.date);
+                const amount = Number(tx.amount) || 0;
+                if (!date || !Number.isFinite(amount)) return;
+                const key = date.slice(0, 7);
+                const entry = months.get(key) || { income: 0, expense: 0 };
+                if (tx.type === 'Receive') entry.income += amount;
+                else {
+                    entry.expense += amount;
+                    const category = reportCategory(tx);
+                    categories.set(category, (categories.get(category) || 0) + amount);
+                }
+                months.set(key, entry);
+            });
+            const sorted = [...months].sort((a,b) => a[0].localeCompare(b[0]));
+            function draw(title, rows, palette) {
+                if (!rows.length) return '';
+                const canvas = document.createElement('canvas');
+                canvas.width = 1100; canvas.height = Math.max(300, 100 + rows.length * 48);
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#0f172a'; ctx.font = 'bold 28px Arial'; ctx.fillText(title, 28, 44);
+                const max = Math.max(1, ...rows.map(row => Math.abs(row[1])));
+                rows.forEach(([label, value], i) => {
+                    const y = 85 + i * 48;
+                    ctx.fillStyle = '#334155'; ctx.font = '17px Arial';
+                    ctx.fillText(String(label).slice(0, 24), 28, y + 20);
+                    ctx.fillStyle = palette[i % palette.length];
+                    ctx.fillRect(260, y, Math.max(1, Math.abs(value) / max * 620), 27);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillText(Number(value).toLocaleString('en-IN', {maximumFractionDigits: 2}), 895, y + 20);
+                });
+                return canvas.toDataURL('image/png');
+            }
+            const monthlyNet = sorted.map(([key, m]) => [key, m.income - m.expense]);
+            const topCategories = [...categories].sort((a,b) => b[1]-a[1]).slice(0, 8);
+            return [draw('Monthly net movement', monthlyNet, ['#059669','#0d9488']),
+                draw('Top expense categories', topCategories, ['#0d9488','#2563eb','#7c3aed'])].filter(Boolean);
+        }
+
         // Export PDF — opens a print-ready report so the user can choose
         // "Save as PDF" on desktop/mobile browsers without sending data anywhere.
         function exportPDF(data = state.transactions, rangeLabel = "All Transactions") {
@@ -10959,6 +11993,9 @@ async function adoptCloudProfiles(
                 month: "long",
                 year: "numeric"
             });
+
+            const pdfCharts = buildPDFReportCharts(sorted);
+            const pdfChartHTML = pdfCharts.map((url, index) => `<section style="page-break-inside:avoid;margin:22px 0"><img src="${url}" alt="Financial report chart ${index + 1}" style="display:block;width:100%;height:auto;max-height:420px;object-fit:contain" /></section>`).join('');
 
             const reportHTML = `<!DOCTYPE html>
 <html lang="en">
@@ -11037,6 +12074,7 @@ async function adoptCloudProfiles(
         </div>
     </div>
 
+    ${pdfChartHTML}
     <table>
         <thead>
             <tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Description</th><th scope="col" style="text-align:right">Amount</th></tr>
@@ -14890,8 +15928,8 @@ function archiveProfile(
             const box=document.getElementById('import-preview'); if(!box)return;
             window.__importOriginalDraft=importDraft.map(x=>({...x}));
             const profiles=getActiveProfiles();
-            const rows=importDraft.map((tx,i)=>`<tr class="border-t border-slate-100 dark:border-slate-800 align-top"><td class="p-2 text-center"><input type="checkbox" data-import-index="${i}" checked></td><td class="p-2"><input value="${escapeImport(tx.date)}" onchange="updateImportDraftField(${i},'date',this.value)" class="w-28 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"></td><td class="p-2"><input value="${escapeImport(tx.description)}" onchange="updateImportDraftField(${i},'description',this.value)" class="w-full min-w-40 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"></td><td class="p-2"><select onchange="updateImportDraftField(${i},'type',this.value)" class="rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"><option value="Receive" ${tx.type==='Receive'?'selected':''}>Receive</option><option value="Payment" ${tx.type!=='Receive'?'selected':''}>Payment</option></select></td><td class="p-2"><input type="number" step="0.01" min="0" value="${Number(tx.amount)||0}" onchange="updateImportDraftField(${i},'amount',this.value)" class="w-28 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs text-right"></td></tr>`).join('');
-            box.innerHTML=`<div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 dark:bg-slate-800 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between"><div><div class="font-bold text-sm text-slate-900 dark:text-white">Review and edit ${importDraft.length} detected transaction${importDraft.length===1?'':'s'}</div><div class="text-xs text-slate-500 mt-1">You can correct any field before importing. Corrections are saved locally and used to improve future import decisions for this device/profile.</div></div><select id="import-profile-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">${profiles.map(p=>`<option value="${p.id}" ${p.id===state.activeProfileId?'selected':''}>${escapeImport(p.name)}</option>`).join('')}</select></div><div class="max-h-72 overflow-auto"><table class="w-full min-w-[760px]"><thead class="sticky top-0 bg-white dark:bg-slate-900 text-xs text-slate-500"><tr><th scope="col" class="p-2">✓</th><th scope="col" class="p-2 text-left">Date</th><th scope="col" class="p-2 text-left">Description</th><th scope="col" class="p-2 text-left">Type</th><th scope="col" class="p-2 text-right">Amount</th></tr></thead><tbody>${rows}</tbody></table></div><div class="p-3 border-t border-slate-200 dark:border-slate-700 flex justify-end"><button type="button" onclick="applyImportEditsAndLearn();commitImportedTransactions()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Import Selected</button></div></div>`;
+            const rows=importDraft.map((tx,i)=>`<tr class="border-t border-slate-100 dark:border-slate-800 align-top"><td class="p-2 text-center"><input type="checkbox" data-import-index="${i}" checked></td><td class="p-2"><input value="${escapeImport(tx.date)}" onchange="updateImportDraftField(${i},'date',this.value)" class="w-28 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"></td><td class="p-2"><input value="${escapeImport(tx.description)}" onchange="updateImportDraftField(${i},'description',this.value)" class="w-full min-w-40 rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"></td><td class="p-2"><select onchange="updateImportDraftField(${i},'type',this.value)" class="rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs"><option value="Receive" ${tx.type==='Receive'?'selected':''}>Receive</option><option value="Payment" ${tx.type!=='Receive'?'selected':''}>Payment</option></select></td><td class="p-2 text-right" style="width:152px;min-width:152px;padding-right:16px"><input type="number" step="0.01" min="0" value="${Number(tx.amount)||0}" onchange="updateImportDraftField(${i},'amount',this.value)" class="w-full box-border rounded border border-slate-200 dark:border-slate-700 bg-transparent p-1 text-xs text-right tabular-nums"></td></tr>`).join('');
+            box.innerHTML=`<div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 dark:bg-slate-800 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between"><div><div class="font-bold text-sm text-slate-900 dark:text-white">Review and edit ${importDraft.length} detected transaction${importDraft.length===1?'':'s'}</div><div class="text-xs text-slate-500 mt-1">You can correct any field before importing. Corrections are saved locally and used to improve future import decisions for this device/profile.</div></div><select id="import-profile-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">${profiles.map(p=>`<option value="${p.id}" ${p.id===state.activeProfileId?'selected':''}>${escapeImport(p.name)}</option>`).join('')}</select></div><div class="max-h-72 overflow-auto"><table class="w-full min-w-[760px]"><thead class="sticky top-0 bg-white dark:bg-slate-900 text-xs text-slate-500"><tr><th scope="col" class="p-2">✓</th><th scope="col" class="p-2 text-left">Date</th><th scope="col" class="p-2 text-left">Description</th><th scope="col" class="p-2 text-left">Type</th><th scope="col" class="p-2 text-right" style="width:152px;min-width:152px;padding-right:16px">Amount</th></tr></thead><tbody>${rows}</tbody></table></div><div class="p-3 border-t border-slate-200 dark:border-slate-700 flex justify-end"><button type="button" onclick="applyImportEditsAndLearn();commitImportedTransactions()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Import Selected</button></div></div>`;
             box.classList.remove('hidden');
         }
         const IMPORT_HISTORY_KEY = 'ledgerflow_import_history_v2';
@@ -15975,7 +17013,7 @@ function archiveProfile(
 
 <script id="ledgerflow-custom-period-dropdowns">
 (function installLedgerFlowCustomPeriodDropdowns(){
- const ids=['filter-month','filter-year','report-filter-month','report-filter-year','tx-recurring-frequency','lf-feature-category','ledger-reconcile-filter'];
+ const ids=['filter-month','filter-year','report-filter-month','report-filter-year','tx-recurring-frequency','lf-feature-category','ledger-reconcile-filter','lf-export-scope'];
  const styleId='ledgerflow-period-dropdown-and-readable-type-fix';
  if(!document.getElementById(styleId)) return;
  function enhance(select){
@@ -16022,6 +17060,7 @@ function archiveProfile(
   refresh();
  }
  window.lfEnhanceFeatureCategory=()=>enhance(document.getElementById('lf-feature-category'));
+ window.lfEnhanceExportScope=()=>enhance(document.getElementById('lf-export-scope'));
  function run(){ids.forEach(id=>enhance(document.getElementById(id)));ids.forEach(id=>{const select=document.getElementById(id);if(select&&select._lfRefreshCustomSelect)select._lfRefreshCustomSelect()})}
  window.refreshLedgerFlowPeriodSelects=()=>ids.forEach(id=>{const select=document.getElementById(id);if(select&&select._lfRefreshCustomSelect)select._lfRefreshCustomSelect()});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();

@@ -3777,6 +3777,38 @@
             event.target.value = '';
         }
 
+    // Capture visible report charts as PNG data URLs for PDF export
+    function captureReportCharts() {
+        const images = [];
+        const canvases = [
+            { id: 'reports-ratio-chart', title: 'Income vs Payments Ratio' },
+            { id: 'report-primary-chart', title: null },
+            { id: 'report-secondary-chart', title: null }
+        ];
+
+        canvases.forEach(({ id, title }) => {
+            const canvas = document.getElementById(id);
+            if (canvas && !canvas.classList.contains('hidden')) {
+                try {
+                    const dataUrl = canvas.toDataURL('image/png', 1.0);
+                    let chartTitle = title;
+                    if (!chartTitle) {
+                        const card = canvas.closest('.lf-card, .rounded-2xl');
+                        if (card) {
+                            const h4 = card.querySelector('h4');
+                            if (h4) chartTitle = h4.textContent.trim();
+                        }
+                    }
+                    if (!chartTitle) chartTitle = 'Chart';
+                    images.push({ title: chartTitle, dataUrl });
+                } catch (e) {
+                    console.warn('Failed to capture chart', id, e);
+                }
+            }
+        });
+        return images;
+    }
+
         // Export PDF — opens a print-ready report so the user can choose
         // "Save as PDF" on desktop/mobile browsers without sending data anywhere.
         function exportPDF(data = state.transactions, rangeLabel = "All Transactions") {
@@ -3822,6 +3854,18 @@
                 month: "long",
                 year: "numeric"
             });
+
+            // Capture chart images as PNG data URLs
+            const chartImages = captureReportCharts();
+
+            const chartHtml = chartImages.length > 0 ? `
+    <div class="charts-section" style="margin: 22px 0;">
+        ${chartImages.map(img => `
+        <div class="chart-container" style="margin-bottom: 20px; page-break-inside: avoid;">
+            <h3 style="color: #059669; font-size: 16px; margin: 0 0 8px;">${escapeHTML(img.title)}</h3>
+            <img src="${img.dataUrl}" alt="${escapeHTML(img.title)}" style="max-width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
+        </div>`).join('')}
+    </div>` : '';
 
             const reportHTML = `<!DOCTYPE html>
 <html lang="en">
@@ -3878,6 +3922,8 @@
             <div class="value" style="color:${balance >= 0 ? "#059669" : "#e11d48"}">${formatMoney(balance)}</div>
         </div>
     </div>
+
+    ${chartHtml}
 
     <table>
         <thead>
