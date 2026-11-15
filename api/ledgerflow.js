@@ -5,7 +5,7 @@ const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DATABASE_MARKER_KEY = 'ledgerflow';
 const DATABASE_MARKER_VALUE = 'database-v1';
 const DEFAULT_DATABASE_NAME = 'LedgerFlow Database';
-const SYSTEM_SHEETS = new Set(['ProfileSettings', 'Renames', '__DeletedProfiles']);
+const SYSTEM_SHEETS = new Set(['ProfileSettings', 'Renames', '__DeletedProfiles', '__DeletedTransactions']);
 
 const GOOGLE_CLIENT_ID = '261151496388-ccojadon310gvm9q11vthdq1e10e919a.apps.googleusercontent.com';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -2097,6 +2097,50 @@ async function permanentlyDeleteProfile(token,database,recoveryId) {
   return {status:'success'};
 }
 
+// Cloud trash for transactions. Stored in the user's LedgerFlow Google spreadsheet.
+async function transactionRecoveryRows(token, database) {
+  const sheet = await getSpreadsheet(token, database.id);
+  if (!(sheet.sheets || []).some(s => s.properties?.title === '__DeletedTransactions')) {
+    await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`, {
+      token, method:'POST', body:{requests:[{addSheet:{properties:{title:'__DeletedTransactions',hidden:true}}}]}
+    });
+    await writeValues(token,database.id,"'__DeletedTransactions'!A1:D1",[['Recovery ID','Profile ID','Deleted At','Transaction JSON']]);
+  }
+  return readValues(token,database.id,"'__DeletedTransactions'!A1:D");
+}
+async function transactionRecoveryEntries(token,database) {
+  const rows=await transactionRecoveryRows(token,database);
+  return rows.slice(1).filter(r=>r[0]).map(r=>{
+    let transaction={}; try {transaction=JSON.parse(String(r[3]||'{}'));}catch{}
+    return {recoveryId:String(r[0]),profileId:String(r[1]||''),deletedAt:Number(r[2]),transaction};
+  });
+}
+async function rewriteTransactionRecovery(token,database,entries) {
+  await clearValues(token,database.id,"'__DeletedTransactions'!A1:D");
+  await writeValues(token,database.id,"'__DeletedTransactions'!A1:D",[['Recovery ID','Profile ID','Deleted At','Transaction JSON'],...entries.map(e=>[e.recoveryId,e.profileId,e.deletedAt,JSON.stringify(e.transaction)])]);
+}
+async function manageDeletedTransactions(token,database,action,body) {
+  const now=Date.now();
+  let entries=(await transactionRecoveryEntries(token,database)).filter(e=>e.deletedAt>0 && now-e.deletedAt<RECOVERY_DAYS*86400000);
+  if(action==='deleted-transactions') return {status:'success',items:entries};
+  if(action==='save-deleted-transactions') {
+    const incoming=Array.isArray(body.items)?body.items:[];
+    if(incoming.length>500)throw new Error('Too many recovery items in one request.');
+    for(const item of incoming){
+      if(!item?.recoveryId || !item?.profileId || !item?.transaction?.id)throw new Error('Invalid transaction recovery item.');
+      if(!entries.some(e=>e.recoveryId===item.recoveryId))entries.push({recoveryId:String(item.recoveryId),profileId:String(item.profileId),deletedAt:now,transaction:item.transaction});
+    }
+    await rewriteTransactionRecovery(token,database,entries);
+    return {status:'success',items:entries};
+  }
+  if(action==='remove-deleted-transactions') {
+    const ids=new Set((body.recoveryIds||[]).map(String));
+    await rewriteTransactionRecovery(token,database,entries.filter(e=>!ids.has(e.recoveryId)));
+    return {status:'success'};
+  }
+  throw new Error('Unsupported recovery operation.');
+}
+
 function createMobileAuthorizationUrl(request, returnUri) {
   const redirectUri = MOBILE_OAUTH_REDIRECT_URI;
   const state = encodeMobileState({ returnUri, mobile: true, expiresAt: Date.now() + MOBILE_OAUTH_STATE_TTL_MS });
@@ -2490,6 +2534,7 @@ async function handle(request) {
     );
   }
 
+  if (['deleted-transactions','save-deleted-transactions','remove-deleted-transactions'].includes(action)) return finish(json(await manageDeletedTransactions(token,database,action,body||{})),request,session);
   if (action === 'deleted-profiles') {
     const entries = await cleanupRecovery(token,database);
     return finish(json({status:'success',items:entries.map(({recoveryId,profileId,name,deletedAt})=>({recoveryId,profileId,name,deletedAt}))}),request,session);

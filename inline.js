@@ -44,6 +44,10 @@
             activeProfileId: null,
             filterFromDate: '',
             filterToDate: '',
+            // Feature 4: advanced filters (combinable, client-side only)
+            filterCategory: [],        // array of category names, empty = no filter
+            filterAmountMin: '',       // number string, empty = no lower bound
+            filterAmountMax: '',       // number string, empty = no upper bound
             selectedTx: []
         };
 
@@ -613,6 +617,9 @@
             state.selectedYear = String(now.getFullYear());
             state.yearUserSelected = false;
             state.typeFilter = 'all';
+            state.filterCategory = [];
+            state.filterAmountMin = '';
+            state.filterAmountMax = '';
             state.searchQuery = '';
             state.showUncheckedOnly = false;
             state.filterFromDate = '';
@@ -1030,6 +1037,56 @@
                 clearBtn.classList.add('hidden');
             }
 
+            renderApp();
+        }
+
+        // Clear all filters (type, category, amount range, date range, reconcile)
+        function clearFilters() {
+            // Reset all filter state
+            state.typeFilter = 'all';
+            state.filterCategory = [];
+            state.filterAmountMin = '';
+            state.filterAmountMax = '';
+            state.filterFromDate = '';
+            state.filterToDate = '';
+            state.searchQuery = '';
+            state.showUncheckedOnly = false;
+
+            // Reset type filter UI pills
+            ['all', 'receive', 'payment'].forEach(t => {
+                const btn = document.getElementById('filter-type-' + t);
+                if (!btn) return;
+                const isActive = state.typeFilter.toLowerCase() === t;
+                btn.classList.toggle('active-pill', isActive);
+                btn.setAttribute('aria-pressed', String(isActive));
+            });
+
+            // Reset search input
+            const searchInput = document.getElementById('search-tx');
+            const clearBtn = document.getElementById('search-clear-btn');
+            if (searchInput) {
+                searchInput.value = '';
+                searchInput.focus();
+            }
+            if (clearBtn) {
+                clearBtn.classList.add('hidden');
+            }
+
+            // Reset reconcile toggle
+            const uncheckedBtn = document.getElementById('unchecked-filter-btn');
+            const uncheckedDot = document.getElementById('unchecked-dot');
+            const uncheckedText = document.getElementById('unchecked-text');
+            if (uncheckedBtn) {
+                uncheckedBtn.className = "lf-toggle w-full sm:w-auto flex items-center justify-center space-x-2 border-2 border-slate-200 dark:border-slate-700 px-4 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:border-amber-500 hover:bg-amber-50/20 transition-all";
+            }
+            if (uncheckedDot) {
+                uncheckedDot.className = "w-2.5 h-2.5 rounded-full bg-slate-400";
+            }
+            if (uncheckedText) {
+                uncheckedText.innerText = "All Records";
+            }
+
+            // Render with no filters active
             renderApp();
         }
 
@@ -2166,7 +2223,18 @@
 
                 const matchesType = state.typeFilter === 'all' || state.typeFilter === tx.type;
 
-                // Search across description, date, and amount
+                // Feature 4: category filter (multi-select). Empty array = no filter.
+                const matchesCategory = state.filterCategory.length === 0 ||
+                    state.filterCategory.some(c => String(c).toLowerCase() === String(tx.category || '').toLowerCase());
+
+                // Feature 4: amount range filter (min/max bounds, inclusive).
+                const amt = Number(tx.amount || 0);
+                const minAmt = state.filterAmountMin !== '' ? parseFloat(state.filterAmountMin) : -Infinity;
+                const maxAmt = state.filterAmountMax !== '' ? parseFloat(state.filterAmountMax) : Infinity;
+                const matchesAmount = (!Number.isFinite(minAmt) || amt >= minAmt) &&
+                    (!Number.isFinite(maxAmt) || amt <= maxAmt);
+
+                // Search across description, date, amount, AND category
                 let matchesSearch = true;
                 if (state.searchQuery) {
                     const q = state.searchQuery;
@@ -2174,7 +2242,8 @@
                     const dateMatch = tx.date.includes(q) ||
                         new Date(tx.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).toLowerCase().includes(q);
                     const amtMatch = tx.amount.toString().includes(q) || formatCurrency(tx.amount).toLowerCase().includes(q);
-                    matchesSearch = descMatch || dateMatch || amtMatch;
+                    const catMatch = String(tx.category || '').toLowerCase().includes(q);
+                    matchesSearch = descMatch || dateMatch || amtMatch || catMatch;
                 }
 
                 let matchesAudit = true;
@@ -2182,8 +2251,55 @@
                     matchesAudit = tx.date > state.lastCheckedDate;
                 }
 
-                return matchesDate && matchesType && matchesSearch && matchesAudit;
+                return matchesDate && matchesType && matchesCategory && matchesAmount && matchesSearch && matchesAudit;
             });
+
+            // Update active filter chips display
+            const activeTypeChip = document.getElementById('active-type-chip');
+            const activeCategoryChip = document.getElementById('active-category-chip');
+            const activeAmountChip = document.getElementById('active-amount-chip');
+
+            if (activeTypeChip) {
+                activeTypeChip.innerText = state.typeFilter === 'all' ? 'All' :
+                    state.typeFilter === 'Receive' ? 'Income' : 'Expense';
+                activeTypeChip.className = "text-xs font-medium text-slate-600 dark:text-slate-400";
+            }
+
+            if (activeCategoryChip) {
+                if (state.filterCategory.length > 0) {
+                    activeCategoryChip.innerText = state.filterCategory[0];
+                    activeCategoryChip.className = "text-xs font-medium text-slate-600 dark:text-slate-400";
+                } else {
+                    activeCategoryChip.innerText = '—';
+                    activeCategoryChip.className = "text-xs font-medium text-slate-600 dark:text-slate-400";
+                }
+            }
+
+            if (activeAmountChip) {
+                if (state.filterAmountMin !== '' || state.filterAmountMax !== '') {
+                    const minStr = state.filterAmountMin !== '' ? `≥₹${Number(state.filterAmountMin).toLocaleString()}` : '';
+                    const maxStr = state.filterAmountMax !== '' ? `≤₹${Number(state.filterAmountMax).toLocaleString()}` : '';
+                    activeAmountChip.innerText = [minStr, maxStr].filter(s => s !== '').join(' / ') || '—';
+                    activeAmountChip.className = "text-xs font-medium text-slate-600 dark:text-slate-400";
+                } else {
+                    activeAmountChip.innerText = '—';
+                    activeAmountChip.className = "text-xs font-medium text-slate-600 dark:text-slate-400";
+                }
+            }
+
+            // Show/hide the chips container based on whether any filter is active
+            const chipsContainer = document.getElementById('active-filter-chips');
+            const hasActiveFilter = state.typeFilter !== 'all' ||
+                state.filterCategory.length > 0 ||
+                state.filterAmountMin !== '' ||
+                state.filterAmountMax !== '' ||
+                state.filterFromDate !== '' ||
+                state.filterToDate !== '' ||
+                state.searchQuery !== '' ||
+                state.showUncheckedOnly;
+            if (chipsContainer) {
+                chipsContainer.classList.toggle('hidden', !hasActiveFilter);
+            }
 
             // Carry Forward Calculations
             let carryoverBalance = 0;

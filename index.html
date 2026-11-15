@@ -2701,6 +2701,10 @@ html, body {
 
 <style id="ledgerflow-period-dropdown-and-readable-type-fix">
 /* Accessible custom period selectors avoid platform-native white popup surfaces and duplicate arrows. */
+#ledger-reconcile-filter + .lf-custom-select-trigger{width:100%}
+.lf-custom-select-host[data-select-id="ledger-reconcile-filter"]{display:flex;width:100%;margin-top:4px}
+#ledger-category-multi{display:flex;width:100%}
+#ledger-category-trigger{width:100%}
 .lf-custom-select-host{position:relative;display:inline-flex;vertical-align:middle;min-width:0;flex:0 1 auto}
 .lf-custom-select-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;left:-10000px!important;top:auto!important}
 .lf-custom-select-trigger{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:0;min-height:42px;padding:.5rem .75rem;border:1px solid #64748b;border-radius:.625rem;background:#334155;color:#f1f5f9;font-family:inherit;font-size:1rem;font-weight:600;line-height:1.35;cursor:pointer;white-space:nowrap}
@@ -3972,9 +3976,9 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
                 <!-- Right Side: Transaction Table -->
                 <div class="lg:col-span-8 flex flex-col gap-6">
                     <div class="lf-card bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-100 dark:border-slate-700  transition-colors duration-300">
-                        <div class="flex flex-col sm:flex-row gap-4 items-center justify-between">
+                        <div class="flex flex-col xl:flex-row gap-4 items-stretch xl:items-center justify-between">
                             <!-- Search Bar - Enhanced to search date, description, and amount -->
-                            <div class="relative w-full sm:w-72">
+                            <div class="relative w-full xl:w-72 xl:shrink-0">
                                 <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4.5 h-4.5"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.637 10.637Z"></path></svg>
                                 </span>
@@ -3985,14 +3989,7 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
                                     </svg>
                                 </button>
                             </div>
-                            <!-- All Records / Pending Only Toggle -->
-                            <div class="flex items-center w-full sm:w-auto">
-                                <button onclick="toggleUncheckedFilter()" id="unchecked-filter-btn" class="lf-toggle w-full sm:w-auto flex items-center justify-center space-x-2 border-2 border-slate-200 dark:border-slate-700 px-4 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:border-amber-500 hover:bg-amber-50/20 transition-all">
-                                    <span id="unchecked-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-                                    <span id="unchecked-text">All Records</span>
-                                </button>
-                            </div>
-                            <!-- Type quick-pill filters -->
+                            <!-- Transaction type filters -->
                             <div class="flex items-center space-x-2 bg-slate-100 dark:bg-slate-900 rounded-lg p-1 w-full sm:w-auto">
                                 <button onclick="changeTypeFilter('all')" id="filter-type-all" aria-pressed="true" class="lf-pill active-pill flex-1 sm:flex-initial px-4 py-1.5 text-xs font-semibold rounded-md transition-all">All</button>
                                 <button onclick="changeTypeFilter('Receive')" id="filter-type-receive" aria-pressed="false" class="lf-pill flex-1 sm:flex-initial px-4 py-1.5 text-xs font-semibold rounded-md transition-all">Income</button>
@@ -4000,6 +3997,29 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
                             </div>
                         </div>
                     </div>
+
+                    <!-- Feature 4: combinable ledger filters -->
+                    <div class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-4">
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+                            <label class="block min-w-0 text-xs font-semibold text-slate-600 dark:text-slate-300">Category
+                                <div id="ledger-category-multi" class="lf-custom-select-host mt-1 w-full" data-select-id="ledger-category-multi">
+                                    <button type="button" id="ledger-category-trigger" class="lf-custom-select-trigger w-full" aria-expanded="false" aria-haspopup="true" onclick="toggleLedgerCategoryMenu(event)"><span id="ledger-category-label">All categories</span><span class="lf-custom-select-chevron" aria-hidden="true"></span></button>
+                                    <div id="ledger-category-menu" class="lf-custom-select-menu w-full" role="group" aria-label="Filter categories"></div>
+                                </div>
+                            </label>
+                            <label class="block min-w-0 text-xs font-semibold text-slate-600 dark:text-slate-300">Reconciliation
+                                <select id="ledger-reconcile-filter" onchange="updateLedgerFilters()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-2 text-sm"><option value="">All statuses</option><option value="verified">Verified</option><option value="pending">Pending</option></select>
+                            </label>
+                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Minimum amount
+                                <input id="ledger-min-amount" type="number" min="0" step="any" placeholder="Any" oninput="scheduleLedgerFilter()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-2 text-sm">
+                            </label>
+                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Maximum amount
+                                <input id="ledger-max-amount" type="number" min="0" step="any" placeholder="Any" oninput="scheduleLedgerFilter()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-2 text-sm">
+                            </label>
+                        </div>
+                    </div>
+                    <!-- Active filter chips summary -->
+                    <div id="active-filter-chips" class="hidden flex flex-wrap gap-2 items-center text-xs" aria-live="polite"></div>
 
                     <!-- Ledger Table -->
                     <div class="lf-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700  overflow-hidden transition-colors duration-300">
@@ -6862,36 +6882,159 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
             renderReportsAnalytics();
         }
 
-        // Handle search input and show/hide clear button
+        // Feature 4 filters. Keep the input node in place while typing.
+        let ledgerSearchTimer;
+        let ledgerVisibleLimit = 250;
+        let ledgerSelectedCategories = new Set();
+        function scheduleLedgerFilter() {
+            clearTimeout(ledgerSearchTimer);
+            ledgerSearchTimer = setTimeout(() => { ledgerVisibleLimit = 250; renderApp(); }, 140);
+        }
         function handleSearchInput() {
-            const searchInput = document.getElementById('search-tx');
-            const clearBtn = document.getElementById('search-clear-btn');
-
-            if (searchInput && clearBtn) {
-                if (searchInput.value.trim().length > 0) {
-                    clearBtn.classList.remove('hidden');
-                } else {
-                    clearBtn.classList.add('hidden');
-                }
-            }
-
+            const input = document.getElementById('search-tx');
+            document.getElementById('search-clear-btn')?.classList.toggle('hidden', !input?.value);
+            scheduleLedgerFilter();
+        }
+        function clearSearch() {
+            const input = document.getElementById('search-tx');
+            if (input) { input.value = ''; input.focus(); }
+            document.getElementById('search-clear-btn')?.classList.add('hidden');
+            clearTimeout(ledgerSearchTimer);
+            ledgerVisibleLimit = 250;
             renderApp();
         }
-
-        // Clear search field
-        function clearSearch() {
-            const searchInput = document.getElementById('search-tx');
-            const clearBtn = document.getElementById('search-clear-btn');
-
-            if (searchInput) {
-                searchInput.value = '';
-                searchInput.focus();
-            }
-            if (clearBtn) {
-                clearBtn.classList.add('hidden');
-            }
-
+        function updateLedgerFilters() { ledgerVisibleLimit = 250; renderApp(); }
+        function clearFilters() {
+            clearTimeout(ledgerSearchTimer);
+            state.typeFilter = 'all';
+            state.showUncheckedOnly = false;
+            ['search-tx','ledger-min-amount','ledger-max-amount'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+            ledgerSelectedCategories.clear();
+            const reconcileSelect=document.getElementById('ledger-reconcile-filter'); if(reconcileSelect) {reconcileSelect.value='';reconcileSelect._lfRefreshCustomSelect?.();}
+            document.getElementById('search-clear-btn')?.classList.add('hidden');
+            ledgerVisibleLimit = 250;
             renderApp();
+        }
+        function positionLedgerCategoryMenu() {
+            const menu=document.getElementById('ledger-category-menu');
+            const trigger=document.getElementById('ledger-category-trigger');
+            if(!menu||!trigger)return;
+            const r=trigger.getBoundingClientRect(), pad=10, gap=6;
+            const available=Math.max(80,window.innerHeight-r.bottom-pad-gap);
+            const width=Math.min(r.width,window.innerWidth-2*pad);
+            menu.style.setProperty('left',Math.max(pad,Math.min(r.left,window.innerWidth-pad-width))+'px','important');
+            menu.style.setProperty('top',(r.bottom+gap)+'px','important');
+            menu.style.setProperty('width',width+'px','important');
+            menu.style.setProperty('max-height',Math.min(260,available)+'px','important');
+        }
+        function toggleLedgerCategoryMenu(event) {
+            event?.stopPropagation();
+            const host=document.getElementById('ledger-category-multi');
+            const menu=document.getElementById('ledger-category-menu');
+            if(!host||!menu)return;
+            const open=!host.classList.contains('lf-open');
+            document.querySelectorAll('.lf-custom-select-host.lf-open').forEach(el=>{
+                el.classList.remove('lf-open');
+                document.getElementById(el.dataset.selectId+'-custom-menu')?.classList.remove('lf-portal-open');
+                el.querySelector('.lf-custom-select-trigger')?.setAttribute('aria-expanded','false');
+            });
+            menu.classList.remove('lf-portal-open');
+            host.classList.toggle('lf-open',open);
+            if(open){
+                if(menu.parentNode!==document.body)document.body.appendChild(menu);
+                menu.classList.add('lf-recurring-repeat-portal');
+                menu.classList.toggle('lf-light',!document.documentElement.classList.contains('dark'));
+                menu.classList.add('lf-portal-open');
+                positionLedgerCategoryMenu();
+            }
+            document.getElementById('ledger-category-trigger')?.setAttribute('aria-expanded',String(open));
+        }
+        window.addEventListener('resize',()=>{if(document.getElementById('ledger-category-multi')?.classList.contains('lf-open'))positionLedgerCategoryMenu();});
+        window.addEventListener('scroll',event=>{
+            const menu=document.getElementById('ledger-category-menu');
+            if(menu&&(event.target===menu||menu.contains(event.target)))return;
+            if(document.getElementById('ledger-category-multi')?.classList.contains('lf-open'))positionLedgerCategoryMenu();
+        },true);
+        function renderLedgerCategoryOptions(names) {
+            const menu=document.getElementById('ledger-category-menu');
+            const label=document.getElementById('ledger-category-label');
+            const host=document.getElementById('ledger-category-multi');
+            if(!menu || !label || !host)return;
+            host.classList.toggle('lf-light',!document.documentElement.classList.contains('dark'));
+            menu.classList.toggle('lf-light',!document.documentElement.classList.contains('dark'));
+            label.textContent=ledgerSelectedCategories.size===0?'All categories':ledgerSelectedCategories.size===1?[...ledgerSelectedCategories][0]:ledgerSelectedCategories.size+' categories selected';
+            const signature=names.join('\\u0001')+'|'+[...ledgerSelectedCategories].sort().join('\\u0001');
+            if(menu.dataset.signature===signature)return;
+            menu.dataset.signature=signature;
+            menu.replaceChildren();
+            const all=document.createElement('button');all.type='button';all.className='lf-custom-select-option';
+            all.textContent='All categories';all.setAttribute('aria-selected',String(!ledgerSelectedCategories.size));
+            all.addEventListener('click',e=>{e.stopPropagation();ledgerSelectedCategories.clear();updateLedgerFilters();});
+            menu.appendChild(all);
+            names.forEach(name=>{
+                const btn=document.createElement('button');btn.type='button';btn.className='lf-custom-select-option';
+                btn.textContent=(ledgerSelectedCategories.has(name)?'☑ ':'☐ ')+name;
+                btn.setAttribute('aria-pressed',String(ledgerSelectedCategories.has(name)));
+                btn.addEventListener('click',e=>{e.stopPropagation();if(ledgerSelectedCategories.has(name))ledgerSelectedCategories.delete(name);else ledgerSelectedCategories.add(name);updateLedgerFilters();});
+                menu.appendChild(btn);
+            });
+        }
+        document.addEventListener('click',event=>{
+            const host=document.getElementById('ledger-category-multi');
+            if(host&&!host.contains(event.target)&&!document.getElementById('ledger-category-menu')?.contains(event.target)){host.classList.remove('lf-open');document.getElementById('ledger-category-menu')?.classList.remove('lf-portal-open');document.getElementById('ledger-category-trigger')?.setAttribute('aria-expanded','false');}
+        });
+        document.addEventListener('keydown',event=>{
+            if(event.key==='Escape'){document.getElementById('ledger-category-multi')?.classList.remove('lf-open');document.getElementById('ledger-category-menu')?.classList.remove('lf-portal-open');document.getElementById('ledger-category-trigger')?.setAttribute('aria-expanded','false');}
+        });
+        function syncLedgerFilterUI(filtered) {
+            const names = [...new Set([
+                ...(Array.isArray(state.categories) ? state.categories.map(c => String(c.name || '').trim()) : []),
+                ...state.transactions.map(t => String(t.category || '').trim())
+            ].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+            ledgerSelectedCategories.forEach(n => {if(!names.includes(n)) ledgerSelectedCategories.delete(n);});
+            renderLedgerCategoryOptions(names);
+            const categoriesEnabled = loadProfileData(state.activeProfileId).settings?.featureCategories !== false;
+            const categoryContainer = document.getElementById('ledger-category-multi')?.closest('label');
+            if (categoryContainer) categoryContainer.classList.toggle('hidden', !categoriesEnabled);
+            if (!categoriesEnabled) ledgerSelectedCategories.clear();
+            const reconciliationEnabled = state.reconcileEnabled !== false;
+            const reconciliationContainer = document.getElementById('ledger-reconcile-filter')?.closest('label');
+            if(reconciliationContainer) reconciliationContainer.classList.toggle('hidden',!reconciliationEnabled);
+            if(!reconciliationEnabled) {
+                const sel=document.getElementById('ledger-reconcile-filter');
+                if(sel && sel.value) {sel.value='';sel._lfRefreshCustomSelect?.();}
+            }
+            const search = document.getElementById('search-tx')?.value.trim() || '';
+            const min = document.getElementById('ledger-min-amount')?.value || '';
+            const max = document.getElementById('ledger-max-amount')?.value || '';
+            const reconciliation = document.getElementById('ledger-reconcile-filter')?.value || '';
+            const active = [];
+            if (search) active.push(['Search: ' + search, () => clearSearch()]);
+            if (state.typeFilter !== 'all') active.push([state.typeFilter === 'Receive' ? 'Income' : 'Expense', () => changeTypeFilter('all')]);
+            ledgerSelectedCategories.forEach(name => active.push(['Category: ' + name, () => {ledgerSelectedCategories.delete(name); updateLedgerFilters();}]));
+            if (min !== '') active.push(['Min: ' + min, () => {document.getElementById('ledger-min-amount').value=''; updateLedgerFilters();}]);
+            if (max !== '') active.push(['Max: ' + max, () => {document.getElementById('ledger-max-amount').value=''; updateLedgerFilters();}]);
+            if (reconciliationEnabled && reconciliation) active.push([reconciliation === 'verified' ? 'Verified' : 'Pending', () => {document.getElementById('ledger-reconcile-filter').value=''; updateLedgerFilters();}]);
+            const chips = document.getElementById('active-filter-chips');
+            if (chips) {
+                chips.replaceChildren();
+                chips.classList.toggle('hidden', active.length === 0);
+                active.forEach(([label,action]) => {
+                    const btn = document.createElement('button'); btn.type='button'; btn.className='rounded-full px-3 py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200';
+                    btn.textContent=label+' ×'; btn.setAttribute('aria-label','Remove '+label+' filter'); btn.addEventListener('click',action); chips.appendChild(btn);
+                });
+                if (active.length) {
+                    const clearBtn = document.createElement('button');
+                    clearBtn.type = 'button';
+                    clearBtn.id = 'clear-filters-btn';
+                    clearBtn.className = 'rounded-full px-3 py-1.5 border border-slate-500/40 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors';
+                    clearBtn.textContent = 'Clear all';
+                    clearBtn.addEventListener('click', clearFilters);
+                    chips.appendChild(clearBtn);
+                }
+            }
+            document.getElementById('search-clear-btn')?.classList.toggle('hidden', !search);
+            ['all','receive','payment'].forEach(t => { const btn=document.getElementById('filter-type-'+t); if(btn) {const selected=state.typeFilter.toLowerCase()===t;btn.classList.toggle('active-pill',selected);btn.setAttribute('aria-pressed',String(selected));} });
         }
 
         // Scroll the actual scrolling element (body is scrollable on some layouts).
@@ -7044,6 +7187,7 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
                 btn.classList.toggle('active-pill', isActive);
                 btn.setAttribute('aria-pressed', String(isActive));
             });
+            ledgerVisibleLimit = 250;
             renderApp();
         }
 
@@ -8259,16 +8403,26 @@ async function adoptCloudProfiles(
                 }
 
                 const matchesType = state.typeFilter === 'all' || state.typeFilter === tx.type;
+                const selectedCategories = ledgerSelectedCategories;
+                const minAmount = document.getElementById('ledger-min-amount')?.value || '';
+                const maxAmount = document.getElementById('ledger-max-amount')?.value || '';
+                const reconcileStatus = document.getElementById('ledger-reconcile-filter')?.value || '';
+                const amount = Number(tx.amount) || 0;
+                const matchesCategory = loadProfileData(state.activeProfileId).settings?.featureCategories === false || selectedCategories.size === 0 || selectedCategories.has(String(tx.category || '').trim());
+                const matchesAmount = (minAmount === '' || amount >= Number(minAmount)) && (maxAmount === '' || amount <= Number(maxAmount));
+                const verified = Boolean(state.lastCheckedDate && tx.date <= state.lastCheckedDate);
+                const matchesReconcile = state.reconcileEnabled === false || !reconcileStatus || (reconcileStatus === 'verified' ? verified : !verified);
 
                 // Search across description, date, and amount
                 let matchesSearch = true;
                 if (state.searchQuery) {
                     const q = state.searchQuery;
-                    const descMatch = tx.description.toLowerCase().includes(q);
+                    const descMatch = String(tx.description || '').toLowerCase().includes(q);
+                    const categoryMatch = String(tx.category || '').toLowerCase().includes(q);
                     const dateMatch = tx.date.includes(q) ||
                         new Date(tx.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).toLowerCase().includes(q);
                     const amtMatch = tx.amount.toString().includes(q) || formatCurrency(tx.amount).toLowerCase().includes(q);
-                    matchesSearch = descMatch || dateMatch || amtMatch;
+                    matchesSearch = descMatch || categoryMatch || dateMatch || amtMatch;
                 }
 
                 let matchesAudit = true;
@@ -8276,7 +8430,7 @@ async function adoptCloudProfiles(
                     matchesAudit = tx.date > state.lastCheckedDate;
                 }
 
-                return matchesDate && matchesType && matchesSearch && matchesAudit;
+                return matchesDate && matchesType && matchesCategory && matchesAmount && matchesReconcile && matchesSearch && matchesAudit;
             });
 
             // Carry Forward Calculations
@@ -8393,6 +8547,7 @@ async function adoptCloudProfiles(
                 // Drop selection ids that no longer exist (deleted elsewhere).
                 state.selectedTx = state.selectedTx.filter(id => state.transactions.some(t => t.id === id));
                 filtered.sort(compareForDisplay);
+                syncLedgerFilterUI(filtered);
                 const txCountElem = document.getElementById('tx-count');
                 if (txCountElem) txCountElem.innerText = `${filtered.length} Record${filtered.length !== 1 ? 's' : ''}`;
 
@@ -8411,7 +8566,7 @@ async function adoptCloudProfiles(
                     emptyState.classList.remove('hidden');
                 } else {
                     emptyState.classList.add('hidden');
-                    filtered.forEach((tx, i) => {
+                    filtered.slice(0, ledgerVisibleLimit).forEach((tx, i) => {
                         const isSelected = state.selectedTx.includes(tx.id);
                         const row = document.createElement('tr');
                         row.className = (isSelected ? "bg-amber-50/60 dark:bg-amber-950/20 " : "") + "lf-row lf-tx-row border-b border-slate-100 dark:border-slate-700 transition-colors duration-150";
@@ -8476,7 +8631,18 @@ async function adoptCloudProfiles(
                         });
                         tbody.appendChild(row);
                     });
+                    let more = document.getElementById('ledger-show-more');
+                    if (!more) {
+                        more = document.createElement('button'); more.id='ledger-show-more'; more.type='button';
+                        more.className='w-full p-3 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-900';
+                        tbody.parentElement?.parentElement?.appendChild(more);
+                    }
+                    more.classList.toggle('hidden', filtered.length <= ledgerVisibleLimit);
+                    more.textContent=`Show more (${Math.min(250,filtered.length-ledgerVisibleLimit)} of ${filtered.length-ledgerVisibleLimit} remaining)`;
+                    more.onclick=()=>{ledgerVisibleLimit+=250;renderApp();};
                 }
+                const moreButton=document.getElementById('ledger-show-more');
+                if(moreButton && filtered.length===0)moreButton.classList.add('hidden');
 
              requestAnimationFrame(() => {
                     updateTransactionAmountScrolling();
@@ -9529,12 +9695,34 @@ async function adoptCloudProfiles(
         function addToRecentlyDeleted(item) { addManyToRecentlyDeleted([item]); }
 
         function removeRecentlyDeleted(recoveryIds) {
+            if(getMasterUrl() && recoveryIds?.length) removeCloudDeletedTransactions(recoveryIds).catch(error=>console.warn('Could not clear cloud recovery after undo:',error));
             const ids = new Set(recoveryIds || []);
             saveRecentlyDeleted(getRecentlyDeleted().filter(item => !ids.has(item.recoveryId)));
             renderRecentlyDeletedSection();
         }
 
         let cloudDeletedProfiles = [];
+        let cloudDeletedTransactions = [];
+        async function saveCloudDeletedTransactions(items) {
+            if (!getMasterUrl()) throw new Error('Cloud sync must be connected to delete recoverable transactions across devices.');
+            const payload=items.map(item=>({recoveryId:item.recoveryId,profileId:item.profileId||state.activeProfileId,transaction:item.transaction||{id:item.id,date:item.date,type:item.txType,description:item.description,amount:item.amount,timestamp:item.timestamp}}));
+            const result=await recoveryCloudRequest('save-deleted-transactions',{items:payload});
+            cloudDeletedTransactions=result.items||[];
+            renderRecentlyDeletedSection();
+        }
+        async function refreshCloudDeletedTransactions() {
+            if(!getMasterUrl())return;
+            try {
+                const result=await recoveryCloudRequest('deleted-transactions');
+                cloudDeletedTransactions=result.items||[];
+                renderRecentlyDeletedSection();
+            } catch(error) { console.warn('Cloud transaction recovery unavailable:',error?.message); }
+        }
+        async function removeCloudDeletedTransactions(ids) {
+            await recoveryCloudRequest('remove-deleted-transactions',{recoveryIds:ids});
+            cloudDeletedTransactions=cloudDeletedTransactions.filter(item=>!ids.includes(item.recoveryId));
+            renderRecentlyDeletedSection();
+        }
         async function recoveryCloudRequest(action, body = null) {
             const request = window.apiRequest || window.ledgerFlowApiRequest;
             if (typeof request !== 'function') throw new Error('Sign in to Google to manage deleted profiles.');
@@ -9553,6 +9741,25 @@ async function adoptCloudProfiles(
             } catch (error) { console.warn('Cloud Recently Deleted unavailable:',error?.message); }
         }
         async function restoreRecentlyDeleted(recoveryId) {
+            const cloudTx=cloudDeletedTransactions.find(item=>item.recoveryId===recoveryId);
+            if(cloudTx) {
+                if(cloudTx.profileId!==state.activeProfileId) {
+                    showModal('error','Switch Profile','Switch to the profile where this transaction was deleted before restoring it.');
+                    return false;
+                }
+                if(state.transactions.some(tx=>tx.id===cloudTx.transaction.id)) {
+                    showModal('error','Already Restored','This transaction already exists.');return false;
+                }
+                try {
+                    state.transactions.push(cloudTx.transaction);
+                    saveState();renderApp();
+                    if(state.autoSync&&resolveSyncTarget())scheduleUpload();
+                    await removeCloudDeletedTransactions([recoveryId]);
+                    removeRecentlyDeleted([recoveryId]);
+                    showModal('success','Restored','Transaction restored. Sync your profile to make it available on your other devices.');
+                    return true;
+                }catch(error){showModal('error','Restore Failed',error.message);return false;}
+            }
             const cloudItem = cloudDeletedProfiles.find(item=>item.recoveryId===recoveryId);
             if (cloudItem) {
                 try {
@@ -9578,6 +9785,7 @@ async function adoptCloudProfiles(
         }
         function permanentlyDeleteRecentlyDeleted(recoveryId) {
             const cloudItem=cloudDeletedProfiles.find(item=>item.recoveryId===recoveryId);
+            const cloudTx=cloudDeletedTransactions.find(item=>item.recoveryId===recoveryId);
             showModal('confirm','Delete Forever?',cloudItem?'Permanently delete this profile and all its recovery data from Google Sheets on every device? This cannot be undone.':'Permanently remove this item from Recently Deleted?','Delete Forever',async()=>{
                 if (cloudItem) {
                     try {
@@ -9586,11 +9794,16 @@ async function adoptCloudProfiles(
                         renderRecentlyDeletedSection();
                         showModal('success','Permanently Deleted','The cloud recovery copy has been removed.');
                     } catch(error) { showModal('error','Delete Failed',error.message); }
+                } else if(cloudTx) {
+                    try { await removeCloudDeletedTransactions([recoveryId]);removeRecentlyDeleted([recoveryId]); }
+                    catch(error){showModal('error','Delete Failed',error.message);} 
                 } else removeRecentlyDeleted([recoveryId]);
             });
         }
 
         function toggleRecentlyDeleted() {
+            refreshCloudDeletedTransactions();
+            refreshCloudDeletedProfiles();
             lfToggleSettingsAccordion('recently-deleted-content', 'recently-deleted-toggle', 'recently-deleted-chevron', 'recently-deleted-collapsed');
         }
 
@@ -9598,7 +9811,8 @@ async function adoptCloudProfiles(
             const list = document.getElementById('recently-deleted-list');
             const count = document.getElementById('recently-deleted-count');
             if (!list) return;
-            const items = [...getRecentlyDeleted().filter(item=>item.type!=='profile'), ...cloudDeletedProfiles.map(item=>({...item,type:'profile',transactions:[]}))].sort((a, b) => b.deletedAt - a.deletedAt);
+            const cloudIds=new Set(cloudDeletedTransactions.map(item=>item.recoveryId));
+            const items = [...getRecentlyDeleted().filter(item=>item.type!=='profile'&&!cloudIds.has(item.recoveryId)), ...cloudDeletedTransactions.map(item=>({...item,type:'transaction',id:item.transaction.id,description:item.transaction.description,date:item.transaction.date,amount:item.transaction.amount})), ...cloudDeletedProfiles.map(item=>({...item,type:'profile',transactions:[]}))].sort((a, b) => b.deletedAt - a.deletedAt);
             if (count) count.textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
             if (!items.length) {
                 list.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-5 text-center text-sm text-slate-500 dark:text-slate-400">Nothing has been deleted recently. Deleted items will appear here for 30 days.</div>';
@@ -9653,6 +9867,7 @@ async function adoptCloudProfiles(
         document.addEventListener('DOMContentLoaded', renderRecentlyDeletedSection, { once: true });
         renderRecentlyDeletedSection();
         document.addEventListener('DOMContentLoaded', refreshCloudDeletedProfiles);
+        document.addEventListener('DOMContentLoaded', refreshCloudDeletedTransactions);
 
         // Ctrl/Cmd+Z undoes the last action (skips while typing in a field).
         window.addEventListener('keydown', (e) => {
@@ -9743,7 +9958,7 @@ async function adoptCloudProfiles(
         function deleteSelectedTx() {
             if (!state.selectedTx.length) return;
             const count = state.selectedTx.length;
-            showModal('confirm', 'Delete Selected', 'Delete ' + count + ' selected transaction' + (count === 1 ? '' : 's') + '?', 'Yes, Delete', () => {
+            showModal('confirm', 'Delete Selected', 'Delete ' + count + ' selected transaction' + (count === 1 ? '' : 's') + '?', 'Yes, Delete', async () => {
                 try {
                     if (typeof createLocalBackup === 'function') createLocalBackup(state.activeProfileId, 'before-bulk-delete');
                 } catch (backupError) {
@@ -9752,6 +9967,7 @@ async function adoptCloudProfiles(
                 }
                 const deleted = state.transactions.filter(tx => state.selectedTx.includes(tx.id));
                 const recoveryIds = deleted.map(() => crypto.randomUUID());
+                try { await saveCloudDeletedTransactions(deleted.map((tx,index)=>({recoveryId:recoveryIds[index],profileId:state.activeProfileId,transaction:tx}))); } catch(error) {showModal('error','Cloud Recovery Unavailable',error.message+' No transactions were deleted.');return;}
                 addManyToRecentlyDeleted(deleted.map((tx, index) => ({ recoveryId: recoveryIds[index], id: tx.id, type: 'transaction', date: tx.date, txType: tx.type, description: tx.description, amount: tx.amount, timestamp: tx.timestamp })));
                 pushUndo(count + ' transaction' + (count === 1 ? '' : 's') + ' deleted', () => { removeRecentlyDeleted(recoveryIds); state.transactions = [...state.transactions.filter(tx => !deleted.some(d => d.id === tx.id)), ...deleted]; state.selectedTx = deleted.map(tx => tx.id); saveState(); renderApp(); if (state.autoSync && resolveSyncTarget()) scheduleUpload(); });
                 state.transactions = state.transactions.filter(tx => !state.selectedTx.includes(tx.id));
@@ -9802,9 +10018,10 @@ async function adoptCloudProfiles(
 
         // Delete transaction
         function deleteTransaction(id) {
-            showModal('confirm', 'Confirm Deletion', 'Are you sure you want to delete this transaction?', 'Yes, Delete', () => {
+            showModal('confirm', 'Confirm Deletion', 'Are you sure you want to delete this transaction?', 'Yes, Delete', async () => {
                 const deletedTx = state.transactions.find(tx => tx.id === id);
                 const recoveryId = deletedTx ? crypto.randomUUID() : null;
+                if (deletedTx) {try {await saveCloudDeletedTransactions([{recoveryId,profileId:state.activeProfileId,transaction:deletedTx}]);}catch(error){showModal('error','Cloud Recovery Unavailable',error.message+' Transaction was not deleted.');return;}}
                 if (deletedTx) addToRecentlyDeleted({ recoveryId, id: deletedTx.id, type: 'transaction', date: deletedTx.date, txType: deletedTx.type, description: deletedTx.description, amount: deletedTx.amount, timestamp: deletedTx.timestamp });
                 pushUndo('Transaction deleted', () => { if (deletedTx) { removeRecentlyDeleted([recoveryId]); state.transactions.push(deletedTx); saveState(); renderApp(); if (state.autoSync && resolveSyncTarget()) scheduleUpload(); } });
                 state.transactions = state.transactions.filter(tx => tx.id !== id);
@@ -9857,6 +10074,7 @@ async function adoptCloudProfiles(
             state.reconcileEnabled = newValue;
         
             if (!newValue) {
+                const filter=document.getElementById('ledger-reconcile-filter');if(filter){filter.value='';filter._lfRefreshCustomSelect?.();}
                 state.showUncheckedOnly = false;
         
                 if (currentSort.key === 'status') {
@@ -14731,7 +14949,8 @@ function archiveProfile(
             document.getElementById('category-tags-fields')?.classList.toggle('hidden',!enabled);
             document.getElementById('category-management-section')?.classList.toggle('hidden',!enabled);
             document.getElementById('lf-mobile-category-trigger')?.classList.toggle('hidden',!enabled);
-            if(!enabled)lfCloseCategoryPicker();
+            if(!enabled){lfCloseCategoryPicker();ledgerSelectedCategories.clear();}
+            document.getElementById('ledger-category-multi')?.closest('label')?.classList.toggle('hidden',!enabled);
         }
         function lfSyncCategoryPicker(){
             const select=document.getElementById('tx-category'), trigger=document.getElementById('lf-mobile-category-trigger');
@@ -15722,7 +15941,7 @@ function archiveProfile(
 
 <script id="ledgerflow-custom-period-dropdowns">
 (function installLedgerFlowCustomPeriodDropdowns(){
- const ids=['filter-month','filter-year','report-filter-month','report-filter-year','tx-recurring-frequency','lf-feature-category'];
+ const ids=['filter-month','filter-year','report-filter-month','report-filter-year','tx-recurring-frequency','lf-feature-category','ledger-reconcile-filter'];
  const styleId='ledgerflow-period-dropdown-and-readable-type-fix';
  if(!document.getElementById(styleId)) return;
  function enhance(select){
@@ -15738,7 +15957,7 @@ function archiveProfile(
   const label=document.createElement('span');const chevron=document.createElement('span');chevron.className='lf-custom-select-chevron';chevron.setAttribute('aria-hidden','true');trigger.append(label,chevron);
   const menu=document.createElement('div');menu.className='lf-custom-select-menu';menu.id=select.id+'-custom-menu';menu.setAttribute('role','listbox');trigger.setAttribute('aria-controls',menu.id);
   const isRecurring=select.id==='tx-recurring-frequency';
-  const isPortal=isRecurring||select.id==='lf-feature-category';
+  const isPortal=isRecurring||select.id==='lf-feature-category'||select.id==='ledger-reconcile-filter';
   if(isPortal){menu.classList.add('lf-recurring-repeat-portal');document.body.appendChild(menu)}else host.append(trigger,menu);
   if(isPortal)host.appendChild(trigger);
   function positionRecurringMenu(){
@@ -15746,7 +15965,7 @@ function archiveProfile(
    const r=trigger.getBoundingClientRect(),pad=10,gap=6;
    const above=Math.max(0,r.top-pad-gap),below=Math.max(0,innerHeight-r.bottom-pad-gap);
    const want=Math.min(select.id==='lf-feature-category'?280:220,menu.scrollHeight||176);
-   const openAbove=select.id==='lf-feature-category'?false:(above>=Math.min(want,below)||above>below);
+   const openAbove=(select.id==='lf-feature-category'||select.id==='ledger-reconcile-filter')?false:(above>=Math.min(want,below)||above>below);
    const available=openAbove?above:below;
    const height=Math.max(0,Math.min(want,available));
    const width=Math.min(r.width,innerWidth-2*pad);
@@ -15759,7 +15978,7 @@ function archiveProfile(
   }
   function close(){host.classList.remove('lf-open');if(isPortal)menu.classList.remove('lf-portal-open');trigger.setAttribute('aria-expanded','false')}
   function refresh(){const selected=Array.from(select.options).find(o=>o.value===select.value)||select.options[0];label.textContent=selected?selected.textContent.trim():'';menu.replaceChildren();Array.from(select.options).forEach(option=>{const item=document.createElement('button');item.type='button';item.className='lf-custom-select-option';item.setAttribute('role','option');item.setAttribute('aria-selected',String(option.value===select.value));item.textContent=option.textContent.trim();item.disabled=option.disabled;item.addEventListener('click',()=>{if(select.value!==option.value){select.value=option.value;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}refresh();close();trigger.focus({preventScroll:true});});menu.appendChild(item)});}
-  trigger.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const willOpen=!host.classList.contains('lf-open');document.querySelectorAll('.lf-custom-select-host.lf-open').forEach(openHost=>{openHost.classList.remove('lf-open');document.getElementById(openHost.dataset.selectId+'-custom-menu')?.classList.remove('lf-portal-open');openHost.querySelector('.lf-custom-select-trigger')?.setAttribute('aria-expanded','false')});if(willOpen){refresh();host.classList.add('lf-open');if(isPortal){menu.classList.toggle('lf-light',!document.documentElement.classList.contains('dark'));menu.classList.add('lf-portal-open');positionRecurringMenu();}trigger.setAttribute('aria-expanded','true');}});
+  trigger.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const categoryHost=document.getElementById('ledger-category-multi');const categoryMenu=document.getElementById('ledger-category-menu');if(categoryHost?.classList.contains('lf-open')){categoryHost.classList.remove('lf-open');categoryMenu?.classList.remove('lf-portal-open');document.getElementById('ledger-category-trigger')?.setAttribute('aria-expanded','false');}const willOpen=!host.classList.contains('lf-open');document.querySelectorAll('.lf-custom-select-host.lf-open').forEach(openHost=>{openHost.classList.remove('lf-open');document.getElementById(openHost.dataset.selectId+'-custom-menu')?.classList.remove('lf-portal-open');openHost.querySelector('.lf-custom-select-trigger')?.setAttribute('aria-expanded','false')});if(willOpen){refresh();host.classList.add('lf-open');if(isPortal){menu.classList.toggle('lf-light',!document.documentElement.classList.contains('dark'));menu.classList.add('lf-portal-open');positionRecurringMenu();}trigger.setAttribute('aria-expanded','true');}});
   select._lfRefreshCustomSelect=refresh;select.addEventListener('change',refresh);select.addEventListener('input',refresh);
   document.addEventListener('click',event=>{if(!host.contains(event.target)&&!menu.contains(event.target))close()});
   document.addEventListener('keydown',event=>{if(event.key==='Escape')close();if(host.classList.contains('lf-open')&&event.key==='ArrowDown'){event.preventDefault();menu.querySelector('[aria-selected="true"]')?.focus()}});
