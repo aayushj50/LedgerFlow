@@ -2003,7 +2003,15 @@ async function startupSync() {
 
         const failedProfileSyncs = profileSyncResults.filter(result => !result?.synced);
         window.__ledgerFlowSyncFailedProfiles = failedProfileSyncs;
+        // Expose profile-level failures for diagnostics without including transaction data.
+        window.__ledgerFlowLastCloudError = failedProfileSyncs.length
+          ? failedProfileSyncs.map(result => `${result.name || result.id}: ${result.reason || 'Sync failed'}`).join(' | ')
+          : undefined;
         if (failedProfileSyncs.length) {
+          console.warn('LedgerFlow profile sync failed:', failedProfileSyncs.map(result => ({
+            profile: result.name || result.id,
+            reason: result.reason || 'Sync failed'
+          })));
           const activeFailed = failedProfileSyncs.some(result => result.id === state.activeProfileId);
           updateStatus(
             activeFailed ? 'failed' : 'failed',

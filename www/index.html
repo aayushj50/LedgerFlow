@@ -2937,6 +2937,14 @@ html:not(.dark) .lf-mobile-category-head button{color:#64748b!important;backgrou
 #scroll-to-top-btn.lf-scroll-visible { transform: scale(1); opacity: 1; visibility: visible; pointer-events: auto; transition: transform 220ms cubic-bezier(.2,1.35,.4,1), opacity 180ms ease, visibility 0s; }
 @media (prefers-reduced-motion: reduce) { #scroll-to-top-btn { transition: none !important; } }
 </style>
+<style id="lf-mobile-viewport-footer-repair">
+html { height: auto !important; min-height: 100% !important; width: 100% !important; }
+body { height: auto !important; min-height: 100vh !important; min-height: 100dvh !important; width: 100% !important; max-width: none !important; display: flex !important; flex-direction: column !important; margin: 0 !important; }
+#main-workspace { flex: 1 0 auto !important; min-width: 0; width: 100% !important; box-sizing: border-box; }
+body > footer { display: block !important; flex: 0 0 auto !important; align-self: stretch !important; width: 100% !important; max-width: none !important; margin: auto 0 0 !important; box-sizing: border-box !important; }
+body > footer > div { width: 100% !important; max-width: none !important; box-sizing: border-box !important; }
+@media (max-width: 639px) { body > footer > div { padding-left: 16px !important; padding-right: 16px !important; } }
+</style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
 
