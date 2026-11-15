@@ -7558,6 +7558,7 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
             const body = {
                 action: "write",
                 uid: getUserId(),
+                profileId: state.activeProfileId,
                 data: {
                     transactions: state.transactions,
                     settings: {
@@ -7666,12 +7667,14 @@ body > footer { position: relative !important; left: 0 !important; right: 0 !imp
                 if (result.data.settings && result.data.settings.reconcileEnabled !== undefined && result.data.settings.reconcileEnabled !== '') {
                     blob.reconcileEnabled = normalizeBooleanSetting(result.data.settings.reconcileEnabled, blob.reconcileEnabled !== false);
                 }
-                const merged = mergeWithCloud(blob.transactions || [], cloudList);
+                await refreshTransactionTombstones();
+                const merged = applyCloudTransactionDeletions(mergeWithCloud(blob.transactions || [], cloudList),profile.id);
                 blob.transactions = merged;
 
                                 const body = {
                     action: "write",
                     uid: getUserId(),
+                    profileId: profile.id,
                     data: {
                         transactions: merged,
                         settings: {
@@ -8180,7 +8183,8 @@ async function adoptCloudProfiles(
 
                 const cloudTransactions = result.data.transactions || [];
                 const cloudSettings = result.data.settings || {};
-                state.transactions = mergeWithCloud(state.transactions, cloudTransactions.map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() })));
+                await refreshTransactionTombstones();
+                state.transactions = applyCloudTransactionDeletions(mergeWithCloud(state.transactions, cloudTransactions.map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() }))));
                 state.lastSyncTimestamp = Date.now();
                 saveState();
 
@@ -8295,10 +8299,11 @@ async function adoptCloudProfiles(
                  * manual sync must not download the old cloud value and overwrite
                  * that local change before it is uploaded.
                  */
-                state.transactions = mergeWithCloud(
+                await refreshTransactionTombstones();
+                state.transactions = applyCloudTransactionDeletions(mergeWithCloud(
                     state.transactions,
                     cloudList
-                );
+                ));
                 
                 state.reconcileEnabled = normalizeBooleanSetting(
                     state.reconcileEnabled,
@@ -9703,11 +9708,36 @@ async function adoptCloudProfiles(
 
         let cloudDeletedProfiles = [];
         let cloudDeletedTransactions = [];
+<<<<<<< HEAD
         async function saveCloudDeletedTransactions(items) {
             if (!getMasterUrl()) throw new Error('Cloud sync must be connected to delete recoverable transactions across devices.');
             const payload=items.map(item=>({recoveryId:item.recoveryId,profileId:item.profileId||state.activeProfileId,transaction:item.transaction||{id:item.id,date:item.date,type:item.txType,description:item.description,amount:item.amount,timestamp:item.timestamp}}));
             const result=await recoveryCloudRequest('save-deleted-transactions',{items:payload});
             cloudDeletedTransactions=result.items||[];
+=======
+        let cloudTransactionTombstones = [];
+        function applyCloudTransactionDeletions(list,profileId=state.activeProfileId){
+            const deleted=new Set(cloudTransactionTombstones.filter(item=>String(item.profileId)===String(profileId)).map(item=>String(item.id)));
+            return (list||[]).filter(tx=>!deleted.has(String(tx.id)));
+        }
+        async function refreshTransactionTombstones(){
+            if(!getMasterUrl())return;
+            const result=await recoveryCloudRequest('deleted-transactions');
+            cloudDeletedTransactions=result.items||[];
+            cloudTransactionTombstones=result.tombstones||[];
+            if(state.activeProfileId){
+                const filtered=applyCloudTransactionDeletions(state.transactions);
+                if(filtered.length!==state.transactions.length){state.transactions=filtered;saveState();renderApp();}
+            }
+        }
+
+        async function saveCloudDeletedTransactions(items) {
+            if (!getMasterUrl()) throw new Error('Cloud sync must be connected to delete recoverable transactions across devices.');
+            const payload=items.map(item=>({recoveryId:item.recoveryId,profileId:item.profileId||state.activeProfileId,tab:item.tab||state.tabName||loadProfileData(item.profileId||state.activeProfileId)?.tabName,transaction:item.transaction||{id:item.id,date:item.date,type:item.txType,description:item.description,amount:item.amount,timestamp:item.timestamp}}));
+            const result=await recoveryCloudRequest('save-deleted-transactions',{items:payload});
+            cloudDeletedTransactions=result.items||[];
+            cloudTransactionTombstones=result.tombstones||cloudTransactionTombstones;
+>>>>>>> 3399172 (Release LedgerFlow v2.3.33)
             renderRecentlyDeletedSection();
         }
         async function refreshCloudDeletedTransactions() {
@@ -9715,6 +9745,10 @@ async function adoptCloudProfiles(
             try {
                 const result=await recoveryCloudRequest('deleted-transactions');
                 cloudDeletedTransactions=result.items||[];
+<<<<<<< HEAD
+=======
+                cloudTransactionTombstones=result.tombstones||[];
+>>>>>>> 3399172 (Release LedgerFlow v2.3.33)
                 renderRecentlyDeletedSection();
             } catch(error) { console.warn('Cloud transaction recovery unavailable:',error?.message); }
         }
@@ -9751,12 +9785,24 @@ async function adoptCloudProfiles(
                     showModal('error','Already Restored','This transaction already exists.');return false;
                 }
                 try {
+<<<<<<< HEAD
                     state.transactions.push(cloudTx.transaction);
                     saveState();renderApp();
                     if(state.autoSync&&resolveSyncTarget())scheduleUpload();
                     await removeCloudDeletedTransactions([recoveryId]);
                     removeRecentlyDeleted([recoveryId]);
                     showModal('success','Restored','Transaction restored. Sync your profile to make it available on your other devices.');
+=======
+                    const result=await recoveryCloudRequest('restore-deleted-transaction',{
+                        recoveryId,tab:state.tabName||loadProfileData(state.activeProfileId)?.tabName
+                    });
+                    cloudTransactionTombstones=cloudTransactionTombstones.filter(item=>!(item.profileId===cloudTx.profileId&&item.id===cloudTx.transaction.id));
+                    state.transactions.push(cloudTx.transaction);
+                    cloudDeletedTransactions=cloudDeletedTransactions.filter(item=>item.recoveryId!==recoveryId);
+                    removeRecentlyDeleted([recoveryId]);
+                    saveState();renderApp();
+                    showModal('success','Restored','Transaction restored in Google Sheets. Other devices will receive it on sync.');
+>>>>>>> 3399172 (Release LedgerFlow v2.3.33)
                     return true;
                 }catch(error){showModal('error','Restore Failed',error.message);return false;}
             }
@@ -9969,7 +10015,7 @@ async function adoptCloudProfiles(
                 const recoveryIds = deleted.map(() => crypto.randomUUID());
                 try { await saveCloudDeletedTransactions(deleted.map((tx,index)=>({recoveryId:recoveryIds[index],profileId:state.activeProfileId,transaction:tx}))); } catch(error) {showModal('error','Cloud Recovery Unavailable',error.message+' No transactions were deleted.');return;}
                 addManyToRecentlyDeleted(deleted.map((tx, index) => ({ recoveryId: recoveryIds[index], id: tx.id, type: 'transaction', date: tx.date, txType: tx.type, description: tx.description, amount: tx.amount, timestamp: tx.timestamp })));
-                pushUndo(count + ' transaction' + (count === 1 ? '' : 's') + ' deleted', () => { removeRecentlyDeleted(recoveryIds); state.transactions = [...state.transactions.filter(tx => !deleted.some(d => d.id === tx.id)), ...deleted]; state.selectedTx = deleted.map(tx => tx.id); saveState(); renderApp(); if (state.autoSync && resolveSyncTarget()) scheduleUpload(); });
+                // Use Recently Deleted > Restore to reverse a cloud deletion.
                 state.transactions = state.transactions.filter(tx => !state.selectedTx.includes(tx.id));
                 state.selectedTx = [];
                 saveState();
@@ -10023,7 +10069,7 @@ async function adoptCloudProfiles(
                 const recoveryId = deletedTx ? crypto.randomUUID() : null;
                 if (deletedTx) {try {await saveCloudDeletedTransactions([{recoveryId,profileId:state.activeProfileId,transaction:deletedTx}]);}catch(error){showModal('error','Cloud Recovery Unavailable',error.message+' Transaction was not deleted.');return;}}
                 if (deletedTx) addToRecentlyDeleted({ recoveryId, id: deletedTx.id, type: 'transaction', date: deletedTx.date, txType: deletedTx.type, description: deletedTx.description, amount: deletedTx.amount, timestamp: deletedTx.timestamp });
-                pushUndo('Transaction deleted', () => { if (deletedTx) { removeRecentlyDeleted([recoveryId]); state.transactions.push(deletedTx); saveState(); renderApp(); if (state.autoSync && resolveSyncTarget()) scheduleUpload(); } });
+                // Use Recently Deleted > Restore to reverse a cloud deletion.
                 state.transactions = state.transactions.filter(tx => tx.id !== id);
                 saveState();
                 if (state.autoSync && resolveSyncTarget()) { renderApp(); scheduleUpload(); } else { renderApp(); }

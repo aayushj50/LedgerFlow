@@ -5,7 +5,11 @@ const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DATABASE_MARKER_KEY = 'ledgerflow';
 const DATABASE_MARKER_VALUE = 'database-v1';
 const DEFAULT_DATABASE_NAME = 'LedgerFlow Database';
+<<<<<<< HEAD
 const SYSTEM_SHEETS = new Set(['ProfileSettings', 'Renames', '__DeletedProfiles', '__DeletedTransactions']);
+=======
+const SYSTEM_SHEETS = new Set(['ProfileSettings', 'Renames', '__DeletedProfiles', '__DeletedTransactions', '__TransactionTombstones']);
+>>>>>>> 3399172 (Release LedgerFlow v2.3.33)
 
 const GOOGLE_CLIENT_ID = '261151496388-ccojadon310gvm9q11vthdq1e10e919a.apps.googleusercontent.com';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -1648,6 +1652,10 @@ async function writeProfile(
     };
   }
 
+  const deletedIds=new Set((await transactionTombstones(token,database))
+    .filter(e=>e.profileId===String(profileId||'')).map(e=>e.id));
+  data={...data,transactions:(Array.isArray(data?.transactions)?data.transactions:[])
+    .filter(tx=>tx?.id&&!deletedIds.has(String(tx.id)))};
   const rows = [
     [
       'ID',
@@ -2097,6 +2105,35 @@ async function permanentlyDeleteProfile(token,database,recoveryId) {
   return {status:'success'};
 }
 
+<<<<<<< HEAD
+=======
+// Durable markers prevent stale devices from resurrecting deleted entries.
+async function transactionTombstones(token,database) {
+  const sheet=await getSpreadsheet(token,database.id);
+  if(!(sheet.sheets||[]).some(s=>s.properties?.title==='__TransactionTombstones')) {
+    await googleRequest(`${GOOGLE_SHEETS_API}/spreadsheets/${encodeURIComponent(database.id)}:batchUpdate`,{
+      token,method:'POST',body:{requests:[{addSheet:{properties:{title:'__TransactionTombstones',hidden:true}}}]}
+    });
+    await writeValues(token,database.id,"'__TransactionTombstones'!A1:C1",[['Profile ID','Transaction ID','Deleted At']]);
+  }
+  const rows=await readValues(token,database.id,"'__TransactionTombstones'!A1:C");
+  return rows.slice(1).filter(r=>r[0]&&r[1]).map(r=>({profileId:String(r[0]),id:String(r[1]),deletedAt:Number(r[2])||0}));
+}
+async function rewriteTransactionTombstones(token,database,items) {
+  await clearValues(token,database.id,"'__TransactionTombstones'!A1:C");
+  await writeValues(token,database.id,"'__TransactionTombstones'!A1:C",[['Profile ID','Transaction ID','Deleted At'],...items.map(e=>[e.profileId,e.id,e.deletedAt])]);
+}
+async function addTransactionTombstones(token,database,items) {
+  const existing=await transactionTombstones(token,database);
+  const seen=new Set(existing.map(e=>e.profileId+':'+e.id));
+  for(const item of items){const key=item.profileId+':'+item.id;if(!seen.has(key)){existing.push({...item,deletedAt:Date.now()});seen.add(key);}}
+  await rewriteTransactionTombstones(token,database,existing);
+}
+async function removeTransactionTombstones(token,database,items) {
+  const remove=new Set(items.map(e=>e.profileId+':'+e.id));
+  await rewriteTransactionTombstones(token,database,(await transactionTombstones(token,database)).filter(e=>!remove.has(e.profileId+':'+e.id)));
+}
+>>>>>>> 3399172 (Release LedgerFlow v2.3.33)
 // Cloud trash for transactions. Stored in the user's LedgerFlow Google spreadsheet.
 async function transactionRecoveryRows(token, database) {
   const sheet = await getSpreadsheet(token, database.id);
@@ -2122,7 +2159,11 @@ async function rewriteTransactionRecovery(token,database,entries) {
 async function manageDeletedTransactions(token,database,action,body) {
   const now=Date.now();
   let entries=(await transactionRecoveryEntries(token,database)).filter(e=>e.deletedAt>0 && now-e.deletedAt<RECOVERY_DAYS*86400000);
+<<<<<<< HEAD
   if(action==='deleted-transactions') return {status:'success',items:entries};
+=======
+  if(action==='deleted-transactions') return {status:'success',items:entries,tombstones:await transactionTombstones(token,database)};
+>>>>>>> 3399172 (Release LedgerFlow v2.3.33)
   if(action==='save-deleted-transactions') {
     const incoming=Array.isArray(body.items)?body.items:[];
     if(incoming.length>500)throw new Error('Too many recovery items in one request.');
@@ -2130,8 +2171,43 @@ async function manageDeletedTransactions(token,database,action,body) {
       if(!item?.recoveryId || !item?.profileId || !item?.transaction?.id)throw new Error('Invalid transaction recovery item.');
       if(!entries.some(e=>e.recoveryId===item.recoveryId))entries.push({recoveryId:String(item.recoveryId),profileId:String(item.profileId),deletedAt:now,transaction:item.transaction});
     }
+<<<<<<< HEAD
     await rewriteTransactionRecovery(token,database,entries);
     return {status:'success',items:entries};
+=======
+    await addTransactionTombstones(token,database,incoming.map(item=>({profileId:String(item.profileId),id:String(item.transaction.id)})));
+    await rewriteTransactionRecovery(token,database,entries);
+    // Immediately remove deleted rows from the active cloud profile, rather
+    // than waiting for an optional autosync on the deleting device.
+    const grouped=new Map();
+    for(const item of incoming){
+      const tab=String(item.tab||'');
+      if(!tab)throw new Error('Missing profile tab for cloud deletion.');
+      const key=String(item.profileId)+'|'+tab;
+      if(!grouped.has(key))grouped.set(key,{profileId:String(item.profileId),tab,ids:new Set()});
+      grouped.get(key).ids.add(String(item.transaction.id));
+    }
+    for(const group of grouped.values()){
+      const cloud=await readProfile(token,database,group.tab,group.profileId,'');
+      await writeProfile(token,database,group.tab,{
+        transactions:(cloud.transactions||[]).filter(tx=>!group.ids.has(String(tx.id))),settings:cloud.settings
+      },group.profileId);
+    }
+    return {status:'success',items:entries,tombstones:await transactionTombstones(token,database)};
+  }
+  if(action==='restore-deleted-transaction') {
+    const item=entries.find(e=>e.recoveryId===String(body.recoveryId||''));
+    if(!item)throw new Error('Deleted transaction not found.');
+    const tab=String(body.tab||'');
+    if(!tab)throw new Error('Profile tab required for restore.');
+    const cloud=await readProfile(token,database,tab,item.profileId,'');
+    const transactions=cloud.transactions||[];
+    if(!transactions.some(tx=>tx.id===item.transaction.id))transactions.push(item.transaction);
+    await removeTransactionTombstones(token,database,[{profileId:item.profileId,id:item.transaction.id}]);
+    await writeProfile(token,database,tab,{transactions,settings:cloud.settings},item.profileId);
+    await rewriteTransactionRecovery(token,database,entries.filter(e=>e.recoveryId!==item.recoveryId));
+    return {status:'success'};
+>>>>>>> 3399172 (Release LedgerFlow v2.3.33)
   }
   if(action==='remove-deleted-transactions') {
     const ids=new Set((body.recoveryIds||[]).map(String));
@@ -2534,7 +2610,11 @@ async function handle(request) {
     );
   }
 
+<<<<<<< HEAD
   if (['deleted-transactions','save-deleted-transactions','remove-deleted-transactions'].includes(action)) return finish(json(await manageDeletedTransactions(token,database,action,body||{})),request,session);
+=======
+  if (['deleted-transactions','save-deleted-transactions','remove-deleted-transactions','restore-deleted-transaction'].includes(action)) return finish(json(await manageDeletedTransactions(token,database,action,body||{})),request,session);
+>>>>>>> 3399172 (Release LedgerFlow v2.3.33)
   if (action === 'deleted-profiles') {
     const entries = await cleanupRecovery(token,database);
     return finish(json({status:'success',items:entries.map(({recoveryId,profileId,name,deletedAt})=>({recoveryId,profileId,name,deletedAt}))}),request,session);
