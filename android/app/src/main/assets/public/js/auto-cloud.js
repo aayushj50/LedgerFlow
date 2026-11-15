@@ -1,6 +1,9 @@
 (() => {
   'use strict';
 
+  // Register click handlers before potentially failing startup initialization.
+  window.startGoogleSignIn = (...args) => startGoogleSignIn(...args);
+  window.openLedgerFlowSheet = (...args) => openLedgerFlowSheet(...args);
   const config = window.LEDGERFLOW_CONFIG || {};
   const API_PATH = config.apiPath || '/api/ledgerflow';
   const GOOGLE_CLIENT_ID = config.googleClientId || '';
@@ -25,7 +28,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '42';
+  window.__ledgerFlowCloudScriptVersion = '43';
 
 
   function getAccount() {
@@ -314,7 +317,7 @@ async function refreshAccountFromServer() {
     }
     const connected = await establishGoogleSession({ interactive: true });
     if (connected) { sessionReadyUntil = Date.now() + SESSION_CACHE_MS; window.__ledgerFlowStartupSyncPromise = null; await startupSync(); return true; }
-    if (!document.getElementById('auth-gate')?.classList.contains('flex')) {
+    if (true) {
       showModal('error', 'Google Sign-In Failed', window.__ledgerFlowLastCloudError || 'Google sign-in could not be completed. Please allow pop-ups and try again.');
     }
     return false;
@@ -2424,33 +2427,35 @@ window.toggleOptionalFeaturesIfClosed = function () {
     if (diagTime && (result.lastSyncTime || state?.lastSyncTime)) diagTime.textContent = result.lastSyncTime || state.lastSyncTime;
   }
 
-  function openLedgerFlowSheet() {
+  async function openLedgerFlowSheet() {
+    // Do not use a cached URL as proof of Google authentication.
+    const verified = await refreshAccountFromServer();
+    if (!verified) {
+      showModal('info', 'Sign in required', 'Continue with Google before opening your LedgerFlow spreadsheet.');
+      return false;
+    }
     const cachedUrl = localStorage.getItem('lf_sheet_url') || state?.sheetUrl || '';
     const cachedId = localStorage.getItem('lf_database_id') || state?.sheetId || '';
     let url = '';
     try {
       if (cachedUrl) {
         const parsed = new URL(cachedUrl);
-        if (parsed.protocol === 'https:' && (parsed.hostname === 'docs.google.com' || parsed.hostname === 'drive.google.com')) url = parsed.href;
+        if (parsed.protocol === 'https:' && ['docs.google.com', 'drive.google.com'].includes(parsed.hostname)) url = parsed.href;
       }
-      if (!url && /^[a-zA-Z0-9_-]{20,}$/.test(cachedId)) {
-        url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(cachedId)}/edit`;
-      }
+      if (!url && /^[a-zA-Z0-9_-]{20,}$/.test(cachedId)) url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(cachedId)}/edit`;
     } catch (_) {}
     if (!url) {
-      showModal('info', 'Sheet Not Ready', 'No Google Sheet link is saved yet. Connect Google and synchronize to discover your database.');
-      return;
+      showModal('info', 'Sheet not ready', 'Synchronize Google first to discover your spreadsheet.');
+      return false;
     }
-    // This runs synchronously from the click handler so mobile popup blockers
-    // do not reject a window opened after an asynchronous network request.
-    if (window.Capacitor?.Plugins?.ExternalBrowser?.open) {
-      window.Capacitor.Plugins.ExternalBrowser.open({ url }).catch(error => {
-        showModal('error', 'Cannot Open Google Sheet', error?.message || 'Could not open your browser.');
-      });
-      return;
+    try {
+      if (window.Capacitor?.Plugins?.ExternalBrowser?.open) await window.Capacitor.Plugins.ExternalBrowser.open({ url });
+      else window.location.assign(url);
+      return true;
+    } catch (error) {
+      showModal('error', 'Cannot open sheet', error?.message || 'Unable to open Google Sheets.');
+      return false;
     }
-    const opened = window.open(url, '_blank');
-    if (!opened) window.location.assign(url);
   }
 
   // ============================================================
