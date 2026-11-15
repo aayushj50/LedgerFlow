@@ -12,13 +12,21 @@
   const nativeGoogleAuth = window.Capacitor?.Plugins?.GoogleAuth || null;
   let nativeAuthListenerReady = false;
 
+  // Declare the schema version before any startup or sync path can access it.
+
   // Available before startup synchronization and profile serialization.
-  const CURRENT_SCHEMA_VERSION = 1;
+  const CURRENT_SCHEMA_VERSION = 2;
   const SESSION_CACHE_MS = 30000;
   let sessionReadyUntil = 0;
   let sessionCheckPromise = null;
   const provisionPromises = new Map();
   let uploadPromise = null;
+
+  // Register the inline Retry Sync handler immediately. A later startup error
+  // must not leave the Settings button pointing at an undefined function.
+  window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
+  window.__ledgerFlowCloudScriptVersion = '38';
+
 
   function getAccount() {
     try {
@@ -346,10 +354,8 @@ async function refreshAccountFromServer() {
 
     if (!allowInteractive) {
       updateStatus(
-        'offline',
-        getAccount()
-          ? 'Using cached data'
-          : 'Offline'
+        navigator.onLine === false ? 'pending' : 'pending',
+        navigator.onLine === false ? 'Waiting for network connection' : 'Google session not ready — use Sync Now to reconnect'
       );
 
       return false;
@@ -941,6 +947,18 @@ async function apiRequest(
               Number(
                 tx.timestamp ||
                 0
+              ),
+
+            category:
+              String(
+                tx.category ||
+                ''
+              ),
+
+            tags:
+              String(
+                tx.tags ||
+                ''
               )
           })
         )
@@ -1613,15 +1631,18 @@ async function startupSync() {
           )
       );
 
+      if (navigator.onLine === false) {
+        updateStatus('offline', 'Offline — cloud connection unavailable');
+        return;
+      }
+      updateStatus('checking', 'Checking cloud connection…');
       const connected =
         await ensureGoogleSession();
 
       if (!connected) {
         updateStatus(
-          'offline',
-          hasCachedData
-            ? 'Using cached data'
-            : 'Offline'
+          navigator.onLine === false ? 'pending' : 'pending',
+          navigator.onLine === false ? 'Waiting for network connection' : 'Google session not ready — use Sync Now to reconnect'
         );
 
         return;
@@ -2059,10 +2080,8 @@ async function startupSync() {
         };
 
         updateStatus(
-          'offline',
-          hasCachedData
-            ? 'Using cached data'
-            : 'Cloud unavailable'
+          navigator.onLine === false ? 'pending' : 'failed',
+          error?.message || 'Cloud sync failed — tap Sync to retry'
         );
       }
     })();
@@ -2097,6 +2116,51 @@ async function startupSync() {
       blob
     );
   }
+
+// Expose cloud functions to window for inline script access
+window.markProfileDirty = markProfileDirty;
+window.resolveSyncTarget = resolveSyncTarget;
+window.apiRequest = apiRequest;
+window.scheduleUpload = scheduleUpload;
+window.autoUpload = autoUpload;
+window.discoverAndAdopt = discoverAndAdopt;
+window.ensureUserWorkspace = ensureUserWorkspace;
+window.ensureProvisioned = ensureProvisioned;
+window.triggerImmediateSync = triggerImmediateSync;
+window.isSignedIn = isSignedIn;
+window.getAccount = getAccount;
+window.saveAccount = saveAccount;
+window.saveProfileData = saveProfileData;
+window.loadProfileData = loadProfileData;
+window.getProfiles = getProfiles;
+window.switchProfile = switchProfile;
+window.createLocalBackup = createLocalBackup;
+window.normalizeBooleanSetting = normalizeBooleanSetting;
+window.updateStatus = updateStatus;
+window.safeParseJSON = safeParseJSON;
+window.handleMissingTab = handleMissingTab;
+window.startLedgerFlowCloudOnce = startLedgerFlowCloudOnce;
+window.getMasterUrl = getMasterUrl;
+window.setMasterUrl = setMasterUrl;
+window.getUserId = getUserId;
+window.saveState = saveState;
+window.loadActiveProfileIntoState = loadActiveProfileIntoState;
+window.populateSyncSettingsUI = populateSyncSettingsUI;
+window.renderOptionalFeatures = renderOptionalFeatures;
+window.lfRefreshFeaturePanels = lfRefreshFeaturePanels;
+window.lfApplyCategoryVisibility = lfApplyCategoryVisibility;
+window.initCategories = initCategories;
+window.renderApp = renderApp;
+window.switchTab = switchTab;
+window.populateAccountUI = populateAccountUI;
+window.renderProfileSwitcher = renderProfileSwitcher;
+window.renderRecentlyDeletedSection = renderRecentlyDeletedSection;
+window.renderProfileManager = renderProfileManager;
+window.showModal = showModal;
+window.updateReconcileUI = updateReconcileUI;
+window.toggleReconcileFeature = toggleReconcileFeature;
+window.toggleOptionalFeatures = toggleOptionalFeatures;
+window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
 
   async function autoUpload() {
     if (uploadPromise) {
@@ -2321,7 +2385,10 @@ async function startupSync() {
   }
 
   async function triggerImmediateSync() {
-    if (!(await ensureGoogleSession({ allowInteractive: true }))) return;
+    if (!(await ensureGoogleSession({ allowInteractive: true }))) {
+      showModal('error', 'Google Connection Required', window.__ledgerFlowLastCloudError || 'Reconnect your Google account in Settings and try again.');
+      return;
+    }
     updateStatus('syncing', 'Syncing…');
     window.__ledgerFlowLastCloudError = '';
     try {
@@ -2331,7 +2398,7 @@ async function startupSync() {
       showModal('success', 'Synchronization Successful', 'All LedgerFlow profiles are synchronized with your Google Sheet.');
     } catch (error) {
       console.error('Manual synchronization failed:', error);
-      showModal('error', 'Synchronization Failed', error.message || 'Could not synchronize the database.');
+      showModal('error', 'Synchronization Failed', /invalid authentication credentials|oauth 2 access token|authorization expired|google authorization required/i.test(error?.message || '') ? 'Google access has expired or been revoked. Go to Settings → Google Account → Continue with Google to reconnect, then tap Sync Now. Your local data has not been deleted.' : (error.message || 'Could not synchronize the database.'));
     }
   }
 
@@ -2367,9 +2434,14 @@ async function startupSync() {
     }
     // This runs synchronously from the click handler so mobile popup blockers
     // do not reject a window opened after an asynchronous network request.
-    const opened = window.open(url, '_blank');
-    if (opened) opened.opener = null;
-    else if (window.confirm('Your browser blocked the new tab. Open your Google Sheet in this tab?')) window.location.assign(url);
+    if (isNativeAndroid && window.Capacitor?.Plugins?.ExternalBrowser?.open) {
+      window.Capacitor.Plugins.ExternalBrowser.open({ url }).catch(error => {
+        showModal('error', 'Cannot Open Google Sheet', error?.message || 'Could not open your browser.');
+      });
+      return;
+    }
+    const opened = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!opened && !isNativeAndroid) window.location.assign(url);
   }
 
   // ============================================================
@@ -2385,6 +2457,7 @@ const SYNC_STATUS = {
 };
 
 const CRITICAL_FIELDS = ['amount', 'type', 'date'];
+const NON_CRITICAL_FIELDS = ['description', 'category', 'tags', 'notes', 'attachments'];
 function normalizeTransactionRecords(records) {
   const now = Date.now();
   const source = typeof sanitizeTransactions === 'function'
@@ -2399,7 +2472,9 @@ function normalizeTransactionRecords(records) {
       id: String(tx.id || crypto.randomUUID()),
       createdAt: Number(tx.createdAt || timestamp),
       updatedAt: Number(tx.updatedAt || timestamp),
-      timestamp
+      timestamp,
+      category: String(tx.category || ''),
+      tags: String(tx.tags || '')
     };
   });
 }
@@ -2844,26 +2919,6 @@ async function resolveConflict(profileId, conflict, resolution) {
   return writeResult;
 }
 
-// Fetch sync log from server
-async function fetchSyncLog(profileId) {
-  const profile = getProfiles().find(p => p.id === profileId);
-  if (!profile) return [];
-
-  const blob = loadProfileData(profileId);
-  const tab = blob.tabName;
-  if (!tab) return [];
-
-  try {
-    const result = await apiRequest('sync-log', {
-      query: { tab, profileId }
-    });
-    return result.log || [];
-  } catch (err) {
-    console.warn('Failed to fetch sync log:', err);
-    return [];
-  }
-}
-
 // Create automatic local backup
 function createLocalBackup(profileId, reason = 'manual') {
   const blob = loadProfileData(profileId);
@@ -2929,10 +2984,14 @@ async function runMigration(profileId, fromVersion = 0, toVersion = CURRENT_SCHE
 async function retryLedgerFlowSync() {
   window.__ledgerFlowSyncDiagnostics = { checkedAt: new Date().toISOString(), status: 'retrying' };
   updateStatus(SYNC_STATUS.SYNCING, 'Retrying synchronization…');
+  // A manual retry must recheck the session and not inherit a previous failed sync.
+  sessionReadyUntil = 0;
+  window.__ledgerFlowStartupSyncPromise = null;
   try {
     const connected = await ensureGoogleSession({ allowInteractive: true });
     if (!connected) {
-      updateStatus(SYNC_STATUS.FAILED, 'Sign in to Google to retry synchronization.');
+      window.__ledgerFlowLastCloudError = 'Google session unavailable. Please sign in again to restore cloud access.';
+      updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
       return false;
     }
 
@@ -2954,7 +3013,9 @@ async function retryLedgerFlowSync() {
     updateStatus(SYNC_STATUS.CONNECTED, 'Synced');
     return true;
   } catch (error) {
-    updateStatus(SYNC_STATUS.FAILED, error?.message || 'Synchronization failed.');
+    window.__ledgerFlowLastCloudError = error?.message || 'Synchronization failed.';
+    console.error('LedgerFlow manual retry failed:', error);
+    updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
     return false;
   }
 }
@@ -3020,7 +3081,6 @@ Object.assign(window, {
   getPendingCount,
   updateSyncStatus,
   resolveConflict,
-  fetchSyncLog,
   createLocalBackup,
   createLocalBackupsForAllProfiles,
   runMigration,
@@ -3031,6 +3091,10 @@ Object.assign(window, {
 // ONLINE/OFFLINE EVENT HANDLERS
 // ============================================================
 window.addEventListener('online', () => {
+  // Network restoration is not proof of a working Google connection.
+  updateStatus('checking', 'Checking cloud connection…');
+  window.__ledgerFlowStartupSyncPromise = null;
+  void startupSync().catch(error => updateStatus('failed', error?.message || 'Cloud connection check failed'));
   // When coming back online, flush offline queues for all profiles
   const profiles = getProfiles();
   for (const profile of profiles) {
@@ -3065,6 +3129,9 @@ function startLedgerFlowCloudOnce() {
     true;
 
   setupNativeAuthListener();
+
+  updateStatus(navigator.onLine === false ? 'offline' : 'checking',
+    navigator.onLine === false ? 'Offline — cloud connection unavailable' : 'Checking cloud connection…');
 
   populateAccountUI();
 

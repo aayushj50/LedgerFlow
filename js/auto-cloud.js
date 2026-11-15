@@ -25,7 +25,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '37';
+  window.__ledgerFlowCloudScriptVersion = '38';
 
 
   function getAccount() {
@@ -2385,7 +2385,10 @@ window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
   }
 
   async function triggerImmediateSync() {
-    if (!(await ensureGoogleSession({ allowInteractive: true }))) return;
+    if (!(await ensureGoogleSession({ allowInteractive: true }))) {
+      showModal('error', 'Google Connection Required', window.__ledgerFlowLastCloudError || 'Reconnect your Google account in Settings and try again.');
+      return;
+    }
     updateStatus('syncing', 'Syncing…');
     window.__ledgerFlowLastCloudError = '';
     try {
@@ -2395,7 +2398,7 @@ window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
       showModal('success', 'Synchronization Successful', 'All LedgerFlow profiles are synchronized with your Google Sheet.');
     } catch (error) {
       console.error('Manual synchronization failed:', error);
-      showModal('error', 'Synchronization Failed', error.message || 'Could not synchronize the database.');
+      showModal('error', 'Synchronization Failed', /invalid authentication credentials|oauth 2 access token|authorization expired|google authorization required/i.test(error?.message || '') ? 'Google access has expired or been revoked. Go to Settings → Google Account → Continue with Google to reconnect, then tap Sync Now. Your local data has not been deleted.' : (error.message || 'Could not synchronize the database.'));
     }
   }
 
@@ -2431,9 +2434,14 @@ window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
     }
     // This runs synchronously from the click handler so mobile popup blockers
     // do not reject a window opened after an asynchronous network request.
-    const opened = window.open(url, '_blank');
-    if (opened) opened.opener = null;
-    else if (window.confirm('Your browser blocked the new tab. Open your Google Sheet in this tab?')) window.location.assign(url);
+    if (isNativeAndroid && window.Capacitor?.Plugins?.ExternalBrowser?.open) {
+      window.Capacitor.Plugins.ExternalBrowser.open({ url }).catch(error => {
+        showModal('error', 'Cannot Open Google Sheet', error?.message || 'Could not open your browser.');
+      });
+      return;
+    }
+    const opened = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!opened && !isNativeAndroid) window.location.assign(url);
   }
 
   // ============================================================

@@ -3462,6 +3462,15 @@ body > footer > div > div { display: flex !important; flex-direction: column !im
 body > footer > div > div > * { margin: 0 !important; text-align: center !important; }
 @media (min-width: 640px) { body > footer > div > div { flex-direction: row !important; flex-wrap: wrap !important; } }
 </style>
+<style id="lf-mobile-final-viewport-fix">
+/* One viewport-height flex column; keep short Features pages full height. */
+html { height: 100% !important; min-height: 100% !important; scrollbar-gutter: auto !important; }
+html body:not(.lf-mobile-modal-open) { height: auto !important; min-height: 100vh !important; min-height: 100dvh !important; display: flex !important; flex-direction: column !important; overflow-x: hidden !important; }
+body > #main-workspace { flex: 1 0 auto !important; min-height: 0 !important; }
+body > footer { width: 100% !important; min-width: 100% !important; max-width: none !important; margin: auto 0 0 !important; align-self: stretch !important; }
+body > footer > div, body > footer > div > div { justify-content: center !important; align-items: center !important; text-align: center !important; }
+@media (max-width: 639px) { body > footer { padding-inline: 0 !important; } body > footer > div { padding-inline: 16px !important; } }
+</style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
 
