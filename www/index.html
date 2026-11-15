@@ -2945,6 +2945,20 @@ body > footer { display: block !important; flex: 0 0 auto !important; align-self
 body > footer > div { width: 100% !important; max-width: none !important; box-sizing: border-box !important; }
 @media (max-width: 639px) { body > footer > div { padding-left: 16px !important; padding-right: 16px !important; } }
 </style>
+
+<style id="lf-mobile-viewport-footer-final">
+/* One document scroller; short workspaces stretch to the visual viewport. */
+html { height: auto !important; min-height: 100% !important; width: 100% !important; overflow-x: clip !important; overflow-y: auto !important; }
+body:not(.lf-mobile-modal-open) { height: auto !important; min-height: 100vh !important; min-height: 100dvh !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; overflow-x: clip !important; overflow-y: visible !important; display: flex !important; flex-direction: column !important; }
+body > #app-header, body > #workspace-tabs-bar { flex: 0 0 auto !important; }
+body > #main-workspace { flex: 1 0 auto !important; min-height: 0 !important; align-self: stretch !important; box-sizing: border-box !important; }
+body > footer { flex: 0 0 auto !important; align-self: stretch !important; box-sizing: border-box !important; width: 100% !important; min-width: 100% !important; max-width: none !important; margin: auto 0 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+body > footer > div { width: 100% !important; max-width: none !important; box-sizing: border-box !important; }
+@media (max-width: 639px) {
+ body > footer > div { justify-content: flex-end !important; text-align: right !important; padding-right: 16px !important; }
+ body > footer > div > div { align-items: flex-end !important; justify-content: flex-end !important; text-align: right !important; }
+}
+</style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
 
@@ -3957,7 +3971,6 @@ body > footer > div { width: 100% !important; max-width: none !important; box-si
                 </div>
                 <div class="mt-4 flex flex-col sm:flex-row gap-2">
                     <button onclick="showSyncLogModal(state.activeProfileId)" class="lf-cta flex-1 bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">View Sync Log</button>
-                    <button onclick="window.retryLedgerFlowSync ? window.retryLedgerFlowSync() : alert('Cloud sync script is not ready. Please reload the app and check the Console for errors.')" class="lf-cta flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm">Retry Sync</button>
                 </div>
             </div>
 
@@ -14869,7 +14882,7 @@ function archiveProfile(
 
 </script>
 
-        <script src="./js/auto-cloud.js?v=34"></script>
+        <script src="./js/auto-cloud.js?v=36"></script>
 
     <!-- Service Worker Registration -->
     <script>

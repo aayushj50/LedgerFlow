@@ -12,6 +12,10 @@
   const nativeGoogleAuth = window.Capacitor?.Plugins?.GoogleAuth || null;
   let nativeAuthListenerReady = false;
 
+  // Declare the schema version before any startup or sync path can access it.
+
+  // Available before startup synchronization and profile serialization.
+  const CURRENT_SCHEMA_VERSION = 2;
   const SESSION_CACHE_MS = 30000;
   let sessionReadyUntil = 0;
   let sessionCheckPromise = null;
@@ -21,7 +25,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '34';
+  window.__ledgerFlowCloudScriptVersion = '36';
 
 
   function getAccount() {
@@ -2030,6 +2034,12 @@ async function startupSync() {
         window.__ledgerFlowLastCloudError = failedProfileSyncs.length
           ? failedProfileSyncs.map(result => `${result.name || result.id}: ${result.reason || 'Sync failed'}`).join(' | ')
           : undefined;
+        window.__ledgerFlowSyncDiagnostics = {
+          checkedAt: new Date().toISOString(),
+          status: failedProfileSyncs.length ? 'failed' : 'connected',
+          totalProfiles: profiles.length,
+          failedProfiles: failedProfileSyncs.map(result => ({ name: result.name, reason: result.reason || 'Sync failed' }))
+        };
         if (failedProfileSyncs.length) {
           console.warn('LedgerFlow profile sync failed:', failedProfileSyncs.map(result => ({
             profile: result.name || result.id,
@@ -2064,6 +2074,11 @@ async function startupSync() {
         window.__ledgerFlowLastCloudError =
           error?.message ||
           'Cloud synchronization failed.';
+        window.__ledgerFlowSyncDiagnostics = {
+          checkedAt: new Date().toISOString(),
+          status: 'failed',
+          reason: window.__ledgerFlowLastCloudError
+        };
 
         updateStatus(
           'offline',
@@ -2422,8 +2437,6 @@ const SYNC_STATUS = {
 
 const CRITICAL_FIELDS = ['amount', 'type', 'date'];
 const NON_CRITICAL_FIELDS = ['description', 'category', 'tags', 'notes', 'attachments'];
-const CURRENT_SCHEMA_VERSION = 2;
-
 function normalizeTransactionRecords(records) {
   const now = Date.now();
   const source = typeof sanitizeTransactions === 'function'
@@ -2948,6 +2961,7 @@ async function runMigration(profileId, fromVersion = 0, toVersion = CURRENT_SCHE
 }
 
 async function retryLedgerFlowSync() {
+  window.__ledgerFlowSyncDiagnostics = { checkedAt: new Date().toISOString(), status: 'retrying' };
   updateStatus(SYNC_STATUS.SYNCING, 'Retrying synchronization…');
   // A manual retry must recheck the session and not inherit a previous failed sync.
   sessionReadyUntil = 0;

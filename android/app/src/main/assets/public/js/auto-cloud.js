@@ -12,6 +12,8 @@
   const nativeGoogleAuth = window.Capacitor?.Plugins?.GoogleAuth || null;
   let nativeAuthListenerReady = false;
 
+  // Available before startup synchronization and profile serialization.
+  const CURRENT_SCHEMA_VERSION = 1;
   const SESSION_CACHE_MS = 30000;
   let sessionReadyUntil = 0;
   let sessionCheckPromise = null;
@@ -2007,6 +2009,12 @@ async function startupSync() {
         window.__ledgerFlowLastCloudError = failedProfileSyncs.length
           ? failedProfileSyncs.map(result => `${result.name || result.id}: ${result.reason || 'Sync failed'}`).join(' | ')
           : undefined;
+        window.__ledgerFlowSyncDiagnostics = {
+          checkedAt: new Date().toISOString(),
+          status: failedProfileSyncs.length ? 'failed' : 'connected',
+          totalProfiles: profiles.length,
+          failedProfiles: failedProfileSyncs.map(result => ({ name: result.name, reason: result.reason || 'Sync failed' }))
+        };
         if (failedProfileSyncs.length) {
           console.warn('LedgerFlow profile sync failed:', failedProfileSyncs.map(result => ({
             profile: result.name || result.id,
@@ -2041,6 +2049,11 @@ async function startupSync() {
         window.__ledgerFlowLastCloudError =
           error?.message ||
           'Cloud synchronization failed.';
+        window.__ledgerFlowSyncDiagnostics = {
+          checkedAt: new Date().toISOString(),
+          status: 'failed',
+          reason: window.__ledgerFlowLastCloudError
+        };
 
         updateStatus(
           'offline',
@@ -2353,8 +2366,6 @@ const SYNC_STATUS = {
 };
 
 const CRITICAL_FIELDS = ['amount', 'type', 'date'];
-const CURRENT_SCHEMA_VERSION = 1;
-
 function normalizeTransactionRecords(records) {
   const now = Date.now();
   const source = typeof sanitizeTransactions === 'function'
@@ -2897,6 +2908,7 @@ async function runMigration(profileId, fromVersion = 0, toVersion = CURRENT_SCHE
 }
 
 async function retryLedgerFlowSync() {
+  window.__ledgerFlowSyncDiagnostics = { checkedAt: new Date().toISOString(), status: 'retrying' };
   updateStatus(SYNC_STATUS.SYNCING, 'Retrying synchronization…');
   try {
     const connected = await ensureGoogleSession({ allowInteractive: true });
