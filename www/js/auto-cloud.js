@@ -2054,6 +2054,7 @@ async function startupSync() {
           failedProfiles: failedProfileSyncs.map(result => ({ name: result.name, reason: result.reason || 'Sync failed' }))
         };
         if (failedProfileSyncs.length) {
+          scheduleCloudRecovery();
           console.warn('LedgerFlow profile sync failed:', failedProfileSyncs.map(result => ({
             profile: result.name || result.id,
             reason: result.reason || 'Sync failed'
@@ -2079,6 +2080,7 @@ async function startupSync() {
             state.lastSyncTime
         });
       } catch (error) {
+        scheduleCloudRecovery();
         console.warn(
           'Automatic cloud sync failed:',
           error
@@ -3125,22 +3127,6 @@ Object.assign(window, {
 // ============================================================
 // ONLINE/OFFLINE EVENT HANDLERS
 // ============================================================
-window.addEventListener('online', () => {
-  // Network restoration is not proof of a working Google connection.
-  updateStatus('checking', 'Checking cloud connection…');
-  window.__ledgerFlowStartupSyncPromise = null;
-  void startupSync().catch(error => updateStatus('failed', error?.message || 'Cloud connection check failed'));
-  // When coming back online, flush offline queues for all profiles
-  const profiles = getProfiles();
-  for (const profile of profiles) {
-    const pendingCount = getPendingCount(profile.id);
-    if (pendingCount > 0) {
-      updateSyncStatus(SYNC_STATUS.SYNCING, `Syncing ${pendingCount} pending change${pendingCount > 1 ? 's' : ''}...`);
-      flushOfflineQueue(profile.id, { force: true });
-    }
-  }
-});
-
 window.addEventListener('offline', () => {
   const profiles = getProfiles();
   const pending = profiles.some(profile => {
@@ -3155,31 +3141,28 @@ window.addEventListener('offline', () => {
   );
 });
 
+// Startup-only retry: never restart sync on tab focus/visibility changes.
 let cloudRecoveryTimer = null;
 let cloudRecoveryAttempts = 0;
 function scheduleCloudRecovery() {
-  if (cloudRecoveryTimer || cloudRecoveryAttempts >= 8) return;
-  const delay = Math.min(60000, 2500 * Math.pow(1.65, cloudRecoveryAttempts++));
+  if (cloudRecoveryTimer || cloudRecoveryAttempts >= 5 || navigator.onLine === false) return;
+  const delay = Math.min(30000, 1500 * Math.pow(2, cloudRecoveryAttempts++));
   cloudRecoveryTimer = window.setTimeout(async () => {
     cloudRecoveryTimer = null;
-    if (navigator.onLine === false || document.visibilityState === 'hidden') { scheduleCloudRecovery(); return; }
-    window.__ledgerFlowStartupSyncPromise = null;
-    try { await startupSync(); } catch (error) { console.warn('Automatic cloud recovery:', error); scheduleCloudRecovery(); }
+    if (navigator.onLine === false) return;
+    // Do not race an already running startup sync.
+    if (window.__ledgerFlowStartupSyncPromise) { scheduleCloudRecovery(); return; }
+    try {
+      await startupSync();
+      if (window.__ledgerFlowSyncDiagnostics?.status === 'failed' ||
+          (window.__ledgerFlowSyncFailedProfiles || []).length) scheduleCloudRecovery();
+      else cloudRecoveryAttempts = 0;
+    } catch (error) {
+      console.warn('Startup cloud retry failed:', error);
+      scheduleCloudRecovery();
+    }
   }, delay);
 }
-window.addEventListener('online', () => {
-  cloudRecoveryAttempts = 0;
-  if (cloudRecoveryTimer) { clearTimeout(cloudRecoveryTimer); cloudRecoveryTimer = null; }
-  window.__ledgerFlowStartupSyncPromise = null;
-  void startupSync();
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && navigator.onLine !== false) {
-    window.__ledgerFlowStartupSyncPromise = null;
-    void startupSync();
-  }
-});
-
 function startLedgerFlowCloudOnce() {
   if (window.__ledgerFlowCloudStartupStarted) {
     return;
