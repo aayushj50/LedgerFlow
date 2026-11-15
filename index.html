@@ -9708,13 +9708,6 @@ async function adoptCloudProfiles(
 
         let cloudDeletedProfiles = [];
         let cloudDeletedTransactions = [];
-<<<<<<< HEAD
-        async function saveCloudDeletedTransactions(items) {
-            if (!getMasterUrl()) throw new Error('Cloud sync must be connected to delete recoverable transactions across devices.');
-            const payload=items.map(item=>({recoveryId:item.recoveryId,profileId:item.profileId||state.activeProfileId,transaction:item.transaction||{id:item.id,date:item.date,type:item.txType,description:item.description,amount:item.amount,timestamp:item.timestamp}}));
-            const result=await recoveryCloudRequest('save-deleted-transactions',{items:payload});
-            cloudDeletedTransactions=result.items||[];
-=======
         let cloudTransactionTombstones = [];
         function applyCloudTransactionDeletions(list,profileId=state.activeProfileId){
             const deleted=new Set(cloudTransactionTombstones.filter(item=>String(item.profileId)===String(profileId)).map(item=>String(item.id)));
@@ -9737,7 +9730,6 @@ async function adoptCloudProfiles(
             const result=await recoveryCloudRequest('save-deleted-transactions',{items:payload});
             cloudDeletedTransactions=result.items||[];
             cloudTransactionTombstones=result.tombstones||cloudTransactionTombstones;
->>>>>>> 3399172 (Release LedgerFlow v2.3.33)
             renderRecentlyDeletedSection();
         }
         async function refreshCloudDeletedTransactions() {
@@ -9745,10 +9737,7 @@ async function adoptCloudProfiles(
             try {
                 const result=await recoveryCloudRequest('deleted-transactions');
                 cloudDeletedTransactions=result.items||[];
-<<<<<<< HEAD
-=======
                 cloudTransactionTombstones=result.tombstones||[];
->>>>>>> 3399172 (Release LedgerFlow v2.3.33)
                 renderRecentlyDeletedSection();
             } catch(error) { console.warn('Cloud transaction recovery unavailable:',error?.message); }
         }
@@ -9785,14 +9774,12 @@ async function adoptCloudProfiles(
                     showModal('error','Already Restored','This transaction already exists.');return false;
                 }
                 try {
-<<<<<<< HEAD
                     state.transactions.push(cloudTx.transaction);
                     saveState();renderApp();
                     if(state.autoSync&&resolveSyncTarget())scheduleUpload();
                     await removeCloudDeletedTransactions([recoveryId]);
                     removeRecentlyDeleted([recoveryId]);
                     showModal('success','Restored','Transaction restored. Sync your profile to make it available on your other devices.');
-=======
                     const result=await recoveryCloudRequest('restore-deleted-transaction',{
                         recoveryId,tab:state.tabName||loadProfileData(state.activeProfileId)?.tabName
                     });
@@ -9802,7 +9789,6 @@ async function adoptCloudProfiles(
                     removeRecentlyDeleted([recoveryId]);
                     saveState();renderApp();
                     showModal('success','Restored','Transaction restored in Google Sheets. Other devices will receive it on sync.');
->>>>>>> 3399172 (Release LedgerFlow v2.3.33)
                     return true;
                 }catch(error){showModal('error','Restore Failed',error.message);return false;}
             }
@@ -12440,11 +12426,13 @@ function archiveProfile(
             if ((anchor && anchor.contains(event.target)) || (exportPanel && exportPanel.contains(event.target)) || (importPanel && importPanel.contains(event.target))) return;
             const exportToggle = document.getElementById('backup-export-toggle');
             const importToggle = document.getElementById('backup-import-toggle');
-            exportPanel.classList.add('hidden');
-            importPanel.classList.add('hidden');
-            exportToggle.setAttribute('aria-expanded', 'false');
-            importToggle.setAttribute('aria-expanded', 'false');
-            hideBackupImportWarning();
+            // Backup panels can be absent during partial renders or feature changes.
+            // Never let a global click listener throw and disrupt the rest of the UI.
+            exportPanel?.classList.add('hidden');
+            importPanel?.classList.add('hidden');
+            exportToggle?.setAttribute('aria-expanded', 'false');
+            importToggle?.setAttribute('aria-expanded', 'false');
+            if (typeof hideBackupImportWarning === 'function') hideBackupImportWarning();
         });
 
         function closeBackupActionPanels() {

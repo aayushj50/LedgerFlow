@@ -5,11 +5,7 @@ const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DATABASE_MARKER_KEY = 'ledgerflow';
 const DATABASE_MARKER_VALUE = 'database-v1';
 const DEFAULT_DATABASE_NAME = 'LedgerFlow Database';
-<<<<<<< HEAD
-const SYSTEM_SHEETS = new Set(['ProfileSettings', 'Renames', '__DeletedProfiles', '__DeletedTransactions']);
-=======
 const SYSTEM_SHEETS = new Set(['ProfileSettings', 'Renames', '__DeletedProfiles', '__DeletedTransactions', '__TransactionTombstones']);
->>>>>>> 3399172 (Release LedgerFlow v2.3.33)
 
 const GOOGLE_CLIENT_ID = '261151496388-ccojadon310gvm9q11vthdq1e10e919a.apps.googleusercontent.com';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -2105,8 +2101,6 @@ async function permanentlyDeleteProfile(token,database,recoveryId) {
   return {status:'success'};
 }
 
-<<<<<<< HEAD
-=======
 // Durable markers prevent stale devices from resurrecting deleted entries.
 async function transactionTombstones(token,database) {
   const sheet=await getSpreadsheet(token,database.id);
@@ -2133,7 +2127,6 @@ async function removeTransactionTombstones(token,database,items) {
   const remove=new Set(items.map(e=>e.profileId+':'+e.id));
   await rewriteTransactionTombstones(token,database,(await transactionTombstones(token,database)).filter(e=>!remove.has(e.profileId+':'+e.id)));
 }
->>>>>>> 3399172 (Release LedgerFlow v2.3.33)
 // Cloud trash for transactions. Stored in the user's LedgerFlow Google spreadsheet.
 async function transactionRecoveryRows(token, database) {
   const sheet = await getSpreadsheet(token, database.id);
@@ -2159,11 +2152,7 @@ async function rewriteTransactionRecovery(token,database,entries) {
 async function manageDeletedTransactions(token,database,action,body) {
   const now=Date.now();
   let entries=(await transactionRecoveryEntries(token,database)).filter(e=>e.deletedAt>0 && now-e.deletedAt<RECOVERY_DAYS*86400000);
-<<<<<<< HEAD
-  if(action==='deleted-transactions') return {status:'success',items:entries};
-=======
   if(action==='deleted-transactions') return {status:'success',items:entries,tombstones:await transactionTombstones(token,database)};
->>>>>>> 3399172 (Release LedgerFlow v2.3.33)
   if(action==='save-deleted-transactions') {
     const incoming=Array.isArray(body.items)?body.items:[];
     if(incoming.length>500)throw new Error('Too many recovery items in one request.');
@@ -2171,10 +2160,8 @@ async function manageDeletedTransactions(token,database,action,body) {
       if(!item?.recoveryId || !item?.profileId || !item?.transaction?.id)throw new Error('Invalid transaction recovery item.');
       if(!entries.some(e=>e.recoveryId===item.recoveryId))entries.push({recoveryId:String(item.recoveryId),profileId:String(item.profileId),deletedAt:now,transaction:item.transaction});
     }
-<<<<<<< HEAD
     await rewriteTransactionRecovery(token,database,entries);
     return {status:'success',items:entries};
-=======
     await addTransactionTombstones(token,database,incoming.map(item=>({profileId:String(item.profileId),id:String(item.transaction.id)})));
     await rewriteTransactionRecovery(token,database,entries);
     // Immediately remove deleted rows from the active cloud profile, rather
@@ -2207,7 +2194,6 @@ async function manageDeletedTransactions(token,database,action,body) {
     await writeProfile(token,database,tab,{transactions,settings:cloud.settings},item.profileId);
     await rewriteTransactionRecovery(token,database,entries.filter(e=>e.recoveryId!==item.recoveryId));
     return {status:'success'};
->>>>>>> 3399172 (Release LedgerFlow v2.3.33)
   }
   if(action==='remove-deleted-transactions') {
     const ids=new Set((body.recoveryIds||[]).map(String));
@@ -2610,11 +2596,7 @@ async function handle(request) {
     );
   }
 
-<<<<<<< HEAD
-  if (['deleted-transactions','save-deleted-transactions','remove-deleted-transactions'].includes(action)) return finish(json(await manageDeletedTransactions(token,database,action,body||{})),request,session);
-=======
   if (['deleted-transactions','save-deleted-transactions','remove-deleted-transactions','restore-deleted-transaction'].includes(action)) return finish(json(await manageDeletedTransactions(token,database,action,body||{})),request,session);
->>>>>>> 3399172 (Release LedgerFlow v2.3.33)
   if (action === 'deleted-profiles') {
     const entries = await cleanupRecovery(token,database);
     return finish(json({status:'success',items:entries.map(({recoveryId,profileId,name,deletedAt})=>({recoveryId,profileId,name,deletedAt}))}),request,session);
