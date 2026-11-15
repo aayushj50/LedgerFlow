@@ -25,7 +25,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '38';
+  window.__ledgerFlowCloudScriptVersion = '39';
 
 
   function getAccount() {
@@ -222,7 +222,7 @@ async function refreshAccountFromServer() {
 }
 
   async function requestAuthorizationCode() {
-    if (isNativeAndroid) {
+    if (isNativeAndroid && nativeGoogleAuth) {
       setupNativeAuthListener();
       if (!nativeGoogleAuth) throw new Error('Native Google authentication is unavailable in this Android build.');
       const startResponse = await originalFetch(`${API_PATH}?action=mobile-oauth-start`, {
@@ -313,7 +313,7 @@ async function refreshAccountFromServer() {
       return false;
     }
     const connected = await establishGoogleSession({ interactive: true });
-    if (connected) { window.__ledgerFlowStartupSyncPromise = null; await startupSync(); return true; }
+    if (connected) { sessionReadyUntil = Date.now() + SESSION_CACHE_MS; window.__ledgerFlowStartupSyncPromise = null; await startupSync(); return true; }
     if (!document.getElementById('auth-gate')?.classList.contains('flex')) {
       showModal('error', 'Google Sign-In Failed', window.__ledgerFlowLastCloudError || 'Google sign-in could not be completed. Please allow pop-ups and try again.');
     }
@@ -1640,6 +1640,7 @@ async function startupSync() {
         await ensureGoogleSession();
 
       if (!connected) {
+        scheduleCloudRecovery();
         updateStatus(
           navigator.onLine === false ? 'pending' : 'pending',
           navigator.onLine === false ? 'Waiting for network connection' : 'Google session not ready — use Sync Now to reconnect'
@@ -2429,19 +2430,19 @@ window.toggleOptionalFeaturesIfClosed = toggleOptionalFeaturesIfClosed;
       }
     } catch (_) {}
     if (!url) {
-      showModal('info', 'Sheet Not Ready', 'No Google Sheet link is saved yet. Use Sync Now to discover your database, then try again.');
+      showModal('info', 'Sheet Not Ready', 'No Google Sheet link is saved yet. Connect Google and synchronize to discover your database.');
       return;
     }
     // This runs synchronously from the click handler so mobile popup blockers
     // do not reject a window opened after an asynchronous network request.
-    if (isNativeAndroid && window.Capacitor?.Plugins?.ExternalBrowser?.open) {
+    if (window.Capacitor?.Plugins?.ExternalBrowser?.open) {
       window.Capacitor.Plugins.ExternalBrowser.open({ url }).catch(error => {
         showModal('error', 'Cannot Open Google Sheet', error?.message || 'Could not open your browser.');
       });
       return;
     }
-    const opened = window.open(url, '_blank', 'noopener,noreferrer');
-    if (!opened && !isNativeAndroid) window.location.assign(url);
+    const opened = window.open(url, '_blank');
+    if (!opened) window.location.assign(url);
   }
 
   // ============================================================
@@ -3118,6 +3119,31 @@ window.addEventListener('offline', () => {
       ? 'Pending (offline): local changes will sync when online.'
       : 'Offline. No unsynchronized changes are waiting.'
   );
+});
+
+let cloudRecoveryTimer = null;
+let cloudRecoveryAttempts = 0;
+function scheduleCloudRecovery() {
+  if (cloudRecoveryTimer || cloudRecoveryAttempts >= 8) return;
+  const delay = Math.min(60000, 2500 * Math.pow(1.65, cloudRecoveryAttempts++));
+  cloudRecoveryTimer = window.setTimeout(async () => {
+    cloudRecoveryTimer = null;
+    if (navigator.onLine === false || document.visibilityState === 'hidden') { scheduleCloudRecovery(); return; }
+    window.__ledgerFlowStartupSyncPromise = null;
+    try { await startupSync(); } catch (error) { console.warn('Automatic cloud recovery:', error); scheduleCloudRecovery(); }
+  }, delay);
+}
+window.addEventListener('online', () => {
+  cloudRecoveryAttempts = 0;
+  if (cloudRecoveryTimer) { clearTimeout(cloudRecoveryTimer); cloudRecoveryTimer = null; }
+  window.__ledgerFlowStartupSyncPromise = null;
+  void startupSync();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && navigator.onLine !== false) {
+    window.__ledgerFlowStartupSyncPromise = null;
+    void startupSync();
+  }
 });
 
 function startLedgerFlowCloudOnce() {

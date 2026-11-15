@@ -2970,6 +2970,14 @@ body > footer > div > div { display: flex !important; flex-direction: column !im
 body > footer > div > div > * { margin: 0 !important; text-align: center !important; }
 @media (min-width: 640px) { body > footer > div > div { flex-direction: row !important; flex-wrap: wrap !important; } }
 </style>
+<style id="lf-viewport-edge-repair-v39">
+html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; scrollbar-gutter: auto !important; }
+html { overflow-x: clip !important; overflow-y: auto !important; }
+body { min-height: 100dvh !important; display: flex !important; flex-direction: column !important; overflow-x: clip !important; }
+body > #main-workspace { flex: 1 0 auto !important; }
+body > footer { position: relative !important; left: 0 !important; right: 0 !important; width: 100% !important; min-width: 100% !important; max-width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; box-sizing: border-box !important; align-self: stretch !important; }
+@media(max-width:639px) { body > footer { padding-right: 0 !important; padding-left: 0 !important; } }
+</style>
 </head>    
 <body class="lf-splashing bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
 
@@ -14893,7 +14901,7 @@ function archiveProfile(
 
 </script>
 
-        <script src="./js/auto-cloud.js?v=37"></script>
+        <script src="./js/auto-cloud.js?v=39"></script>
 
     <!-- Service Worker Registration -->
     <script>
