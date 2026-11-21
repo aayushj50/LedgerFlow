@@ -1006,6 +1006,35 @@ async function refreshAccountFromServer() {
     }
   }
 
+  // One verified sync snapshot drives both the header and Settings panel.
+  // This is UI-only: it makes no additional Google Sheets API calls.
+  function publishVerifiedSyncMetadata(results, cloudProfileCount) {
+    const successful = results.filter(item => item && item.synced === true);
+    const active = successful.find(item => item.id === state.activeProfileId);
+    const activeBlob = state.activeProfileId ? loadProfileData(state.activeProfileId) : {};
+    const databaseId = String(active?.sheetId || activeBlob.sheetId || state.sheetId || localStorage.getItem('lf_database_id') || '');
+    const databaseUrl = String(active?.sheetUrl || activeBlob.sheetUrl || state.sheetUrl || localStorage.getItem('lf_sheet_url') || '');
+    const timestamp = Date.now();
+    const snapshot = {
+      databaseId, databaseUrl,
+      profileCount: Number.isInteger(cloudProfileCount) ? cloudProfileCount : getProfiles().length,
+      checkedProfileCount: successful.length,
+      timestamp,
+      complete: true
+    };
+    window.__ledgerFlowVerifiedSyncMetadata = snapshot;
+    try {
+      localStorage.setItem('lf_verified_sync_metadata', JSON.stringify(snapshot));
+      if (databaseId) localStorage.setItem('lf_database_id', databaseId);
+      if (databaseUrl) localStorage.setItem('lf_sheet_url', databaseUrl);
+    } catch (_) {}
+    if (activeBlob && state.activeProfileId) {
+      state.lastSyncTimestamp = timestamp;
+      state.lastSyncTime = new Date(timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ', Today';
+    }
+    window.ledgerFlowRefreshSyncMetadata?.();
+  }
+
   async function startupSync() {
     if (quotaRemainingMs() > 0) {
       updateStatus(SYNC_STATUS.PENDING, quotaWaitMessage());
@@ -1037,8 +1066,13 @@ async function refreshAccountFromServer() {
         }
 
         window.__ledgerFlowSyncDiagnostics.stage = 'discover-profiles';
+        // Fresh discovery on each independent sync; never trust a stale
+        // in-memory list after a profile was created or removed elsewhere.
+        profileDiscoveryCache = null;
         const adopted = await discoverAndAdopt();
+        const cloudProfileCount = Array.isArray(profileDiscoveryCache) ? profileDiscoveryCache.length : null;
         const failures = [];
+        const verifiedResults = [];
         // Read the selected profile once on startup. Other profiles retain their
         // cached view and are read when selected; only locally dirty profiles
         // need an immediate write attempt. This prevents an N-profile read storm.
@@ -1048,6 +1082,7 @@ async function refreshAccountFromServer() {
           window.__ledgerFlowSyncDiagnostics.stage = 'sync-profile';
           window.__ledgerFlowSyncDiagnostics.activeProfile = profile.name || profile.id;
           const result = await syncProfile(profile);
+          verifiedResults.push(result);
           window.__ledgerFlowSyncDiagnostics.profiles.push({ id: profile.id, name: profile.name || profile.id, synced: result?.synced === true, reason: result?.reason || null });
           if (!result?.synced) failures.push({ profile: profile.name || profile.id, reason: result?.error || result?.reason || 'Unknown synchronization error' });
         }
@@ -1070,7 +1105,17 @@ async function refreshAccountFromServer() {
           window.__ledgerFlowSyncDiagnostics.error = window.__ledgerFlowLastCloudError;
           updateStatus(SYNC_STATUS.PENDING, `${pending} change(s) pending`);
         } else {
+          publishVerifiedSyncMetadata(verifiedResults, cloudProfileCount);
           updateStatus(SYNC_STATUS.CONNECTED, 'Synced');
+          // Update the currently displayed ledger after its verified cloud read.
+          // The initial cached render remains visible until this point.
+          try {
+            loadActiveProfileIntoState();
+            if (typeof buildCalendarSelectors === 'function') buildCalendarSelectors();
+            if (typeof renderProfileSwitcher === 'function') renderProfileSwitcher();
+            if (typeof renderProfileManager === 'function') renderProfileManager();
+            if (typeof renderApp === 'function') renderApp();
+          } catch (renderError) { console.warn('Cloud refresh UI failed:', renderError); }
         }
         window.__ledgerFlowSyncDiagnostics.stage = pending > 0 ? 'pending' : 'completed';
         return pending === 0;
@@ -1284,6 +1329,10 @@ async function refreshAccountFromServer() {
 
   function updateStatus(status, message) {
     // The inline app owns the visual renderer. Never overwrite its DOM structure.
+    if (status === SYNC_STATUS.CONNECTED && !window.__ledgerFlowVerifiedSyncMetadata) {
+      status = SYNC_STATUS.PENDING;
+      message = 'Waiting for verified Google Sheets synchronization';
+    }
     if (typeof window.ledgerFlowSetSyncStatus === 'function') {
       window.ledgerFlowSetSyncStatus(status, message);
       return;

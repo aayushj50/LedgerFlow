@@ -6856,8 +6856,26 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
             return true;
         }
 
+        function refreshVerifiedSyncMetadata() {
+            const meta = window.__ledgerFlowVerifiedSyncMetadata;
+            const db = document.getElementById('sheet-name-status');
+            const count = document.getElementById('sheet-profile-count');
+            const last = document.getElementById('sheet-last-sync');
+            let saved = null;
+            try { saved = JSON.parse(localStorage.getItem('lf_verified_sync_metadata') || 'null'); } catch (_) {}
+            const display = meta || saved;
+            if (db) db.textContent = display?.databaseId ? 'Google Sheets connected' :
+                (display?.databaseUrl ? 'Google Sheets connected' : 'Waiting for cloud verification');
+            if (count) count.textContent = Number.isInteger(display?.profileCount) ?
+                `${display.profileCount} cloud profiles` : 'Not checked yet';
+            if (last) last.textContent = display?.timestamp ?
+                `${new Date(display.timestamp).toLocaleString()}${meta ? '' : ' (last verified on this device)'}` : 'Not synced yet';
+        }
+        window.ledgerFlowRefreshSyncMetadata = refreshVerifiedSyncMetadata;
+
         // Keep the settings form fields in sync with the active profile
         function populateSyncSettingsUI() {
+            refreshVerifiedSyncMetadata();
             const masterUrlInput = document.getElementById('master-url-input');
             if (masterUrlInput) masterUrlInput.value = getMasterUrl();
             const autoSyncCheck = document.getElementById('auto-sync-check');
@@ -8525,6 +8543,10 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
 
         // Dynamic status badge updates
         function updateStatus(status, textString) {
+            if (status === 'connected' && !window.__ledgerFlowVerifiedSyncMetadata) {
+                status = 'pending';
+                textString = 'Waiting for verified Google Sheets synchronization';
+            }
             // A cached successful sync does not mean the cloud is reachable now.
             if (navigator.onLine === false && (status === 'connected' || status === 'syncing')) {
                 status = 'offline';
