@@ -1509,12 +1509,21 @@ async function refreshAccountFromServer() {
     // A manual retry must recheck the session and not inherit a previous failed sync.
     sessionReadyUntil = 0;
     if (window.__ledgerFlowStartupSyncPromise) {
-      await window.__ledgerFlowStartupSyncPromise;
+      // Reuse the in-flight operation, but never leave manual retry unresponsive.
+      const completed = await Promise.race([
+        window.__ledgerFlowStartupSyncPromise.then(value => ({ done: true, value }), error => ({ done: true, error })),
+        new Promise(resolve => setTimeout(() => resolve({ done: false }), 12000))
+      ]);
+      if (!completed.done) {
+        window.__ledgerFlowLastCloudError = 'A background sync is still running. Please wait a moment before retrying.';
+        updateStatus(SYNC_STATUS.PENDING, window.__ledgerFlowLastCloudError);
+        return false;
+      }
     }
     try {
-      const connected = await ensureGoogleSession({ allowInteractive: true });
+      const connected = await ensureGoogleSession({ allowInteractive: false });
       if (!connected) {
-        window.__ledgerFlowLastCloudError = 'Google session unavailable. Please sign in again to restore cloud access.';
+        window.__ledgerFlowLastCloudError = 'Google session expired in this browser. Tap Continue with Google to reconnect, then tap Sync Now.';
         updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
           quotaRemainingMs() > 0 ? quotaWaitMessage() : window.__ledgerFlowLastCloudError);
         return false;
