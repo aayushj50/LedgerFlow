@@ -43,7 +43,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '47';
+  window.__ledgerFlowCloudScriptVersion = '48';
 
 
   function getAccount() {
@@ -210,11 +210,13 @@ async function refreshAccountFromServer() {
         }
 
         const data = await response.json().catch(() => ({}));
-        if (!data?.account) return null;
+        if (!(data?.account || data?.user)) return null;
 
-        saveAccount(data.account);
-        saveMobileSession(data.mobileSession || '');
-        return data.account;
+        saveAccount(data.account || data.user);
+        // A session check normally does not return a new native bearer token.
+        // Never erase the token that authenticated this request.
+        if (data.mobileSession) saveMobileSession(data.mobileSession);
+        return data.account || data.user;
     } catch (error) {
         console.warn('LedgerFlow: Could not refresh account from server:', error);
         return null;
@@ -222,10 +224,13 @@ async function refreshAccountFromServer() {
   }
 
   async function establishGoogleSession({ allowInteractive = true } = {}) {
+    // A cached account identifies the user but does not prove the server session
+    // is valid. In particular Android needs its persisted bearer token.
     const existing = getAccount();
-    if (existing) return existing;
+    if (existing && Date.now() < sessionReadyUntil && (!isNativeAndroid || getMobileSession())) return existing;
 
     const refreshed = await refreshAccountFromServer();
+    if (refreshed) sessionReadyUntil = Date.now() + SESSION_CACHE_MS;
     if (refreshed) return refreshed;
 
     if (!allowInteractive) return null;
@@ -251,10 +256,13 @@ async function refreshAccountFromServer() {
         body: JSON.stringify({ returnUri: 'com.ledgerflow.app://oauth/callback' })
       });
       const startData = await startResponse.json().catch(() => ({}));
-      if (!startResponse.ok || !startData?.authUrl) throw new Error(startData?.message || 'Failed to start OAuth flow.');
+      const authorizationUrl = startData?.authorizationUrl || startData?.authUrl;
+      if (!startResponse.ok || !authorizationUrl) throw new Error(startData?.message || 'Failed to start OAuth flow.');
+      if (!nativeGoogleAuth) throw new Error('Android GoogleAuth plugin is unavailable.');
 
       try {
-        await nativeGoogleAuth.openAuthUrl({ url: startData.authUrl });
+        if (typeof nativeGoogleAuth.open === 'function') await nativeGoogleAuth.open({ url: authorizationUrl });
+        else await nativeGoogleAuth.openAuthUrl({ url: authorizationUrl });
       } catch (err) {
         throw new Error('Could not open Google sign-in. ' + (err?.message || ''));
       }
@@ -264,7 +272,9 @@ async function refreshAccountFromServer() {
       if (!pending?.session) throw new Error('No session returned from Google.');
 
       saveMobileSession(pending.session);
-      return { code: pending.session, state: 'mobile' };
+      // Android callback already contains the backend-issued session, not a
+      // Google authorization code. Do not send it to oauth-exchange.
+      return { mobileSession: pending.session, state: 'mobile' };
     }
 
     await waitForGoogleIdentity();
@@ -296,17 +306,17 @@ async function refreshAccountFromServer() {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
-      headers: applyMobileAuthorization(new Headers({ 'Content-Type': 'application/json', 'Accept': 'application/json' })),
+      headers: applyMobileAuthorization(new Headers({ 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' })),
       body: JSON.stringify({ code, state })
     });
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data?.message || 'Failed to exchange authorization code.');
-    if (!data?.account) throw new Error('No account returned from server.');
+    if (!(data?.account || data?.user)) throw new Error('No account returned from server.');
 
-    saveAccount(data.account);
+    saveAccount(data.account || data.user);
     saveMobileSession(data.mobileSession || '');
-    return data.account;
+    return data.account || data.user;
   }
 
   async function startGoogleSignIn({ interactive = true } = {}) {
@@ -314,8 +324,12 @@ async function refreshAccountFromServer() {
       setAuthBusy(true);
       updateAuthStatus('Connecting to Google…');
 
-      const { code, state } = await requestAuthorizationCode({ interactive });
-      const account = await exchangeAuthorizationCode(code, state);
+      const authorization = await requestAuthorizationCode({ interactive });
+      const account = authorization.mobileSession
+        ? await refreshAccountFromServer()
+        : await exchangeAuthorizationCode(authorization.code, authorization.state);
+      if (!account) throw new Error('Google session could not be verified after sign-in.');
+      sessionReadyUntil = Date.now() + SESSION_CACHE_MS;
 
       updateAuthStatus('Connected!');
       setAuthBusy(false);
@@ -622,6 +636,7 @@ async function refreshAccountFromServer() {
 
   async function discoverAndAdopt() {
     const profiles = await discoverCloudProfiles();
+    if (!Array.isArray(profiles)) throw new Error('Invalid cloud profile response.');
     const localProfiles = getProfiles();
     const adopted = [];
 
@@ -649,8 +664,33 @@ async function refreshAccountFromServer() {
       }
     }
 
+    // The cloud profile list is authoritative after a successful discovery.
+    // Hide stale clean cached profiles, but retain their localStorage data as
+    // a recoverable backup. Unsynced local-only profiles must not be discarded.
+    const cloudIds = new Set(profiles.map(p => String(p.id || '')));
+    const cloudTabs = new Set(profiles.map(p => String(p.tab || p.tabName || '').trim().toLowerCase()).filter(Boolean));
+    const cloudNames = new Set(profiles.map(p => String(p.name || '').trim().toLowerCase()).filter(Boolean));
+    const reconciled = localProfiles.filter(p => {
+      if (cloudIds.has(String(p.id))) return true;
+      const blob = loadProfileData(p.id);
+      if (blob.cloudDirty === true || getPendingCount(p.id) > 0) return true;
+      const tab = String(blob.tabName || '').trim().toLowerCase();
+      const name = String(p.name || '').trim().toLowerCase();
+      // A duplicate cached profile matched by name or tab must not be shown.
+      if ((tab && cloudTabs.has(tab)) || (name && cloudNames.has(name))) return false;
+      // A previously synced profile absent from Sheets is stale.
+      if (tab || blob.lastSyncTimestamp) return false;
+      // Keep a genuinely new local profile until it can be provisioned.
+      return true;
+    });
+    if (reconciled.length !== localProfiles.length || adopted.length > 0) {
+      saveProfiles(reconciled);
+      if (!reconciled.some(p => p.id === state.activeProfileId) && reconciled.length) {
+        state.activeProfileId = reconciled.find(p => !p.archived)?.id || reconciled[0].id;
+        localStorage.setItem('lf_active_profile', state.activeProfileId);
+      }
+    }
     if (adopted.length > 0) {
-      saveProfiles(localProfiles);
       for (const p of adopted) {
         const blob = { tabName: p.tabName, sheetId: p.sheetId, sheetUrl: p.sheetUrl };
         saveProfileData(p.id, blob);
@@ -979,6 +1019,7 @@ async function refreshAccountFromServer() {
     if (window.__ledgerFlowStartupSyncPromise) return window.__ledgerFlowStartupSyncPromise;
 
     window.__ledgerFlowStartupSyncPromise = (async () => {
+      profileDiscoveryCache = null; // Re-fetch the authoritative profile list on each sync.
       window.__ledgerFlowSyncDiagnostics = { stage: 'session', startedAt: new Date().toISOString(), profiles: [] };
       window.__ledgerFlowLastCloudError = null;
       window.__ledgerFlowSyncFailedProfiles = [];
@@ -1004,11 +1045,9 @@ async function refreshAccountFromServer() {
         window.__ledgerFlowSyncDiagnostics.stage = 'discover-profiles';
         const adopted = await discoverAndAdopt();
         const failures = [];
-        // Read the selected profile once on startup. Other profiles retain their
-        // cached view and are read when selected; only locally dirty profiles
-        // need an immediate write attempt. This prevents an N-profile read storm.
-        const profilesToSync = getProfiles().filter(profile =>
-          profile.id === state?.activeProfileId || loadProfileData(profile.id).cloudDirty === true || getPendingCount(profile.id) > 0);
+        // Refresh every cloud profile so cached data is replaced by Sheets data.
+        // Sequential reads avoid concurrent Google Sheets quota spikes.
+        const profilesToSync = getProfiles();
         for (const profile of profilesToSync) {
           window.__ledgerFlowSyncDiagnostics.stage = 'sync-profile';
           window.__ledgerFlowSyncDiagnostics.activeProfile = profile.name || profile.id;
@@ -1017,6 +1056,13 @@ async function refreshAccountFromServer() {
           if (!result?.synced) failures.push({ profile: profile.name || profile.id, reason: result?.error || result?.reason || 'Unknown synchronization error' });
         }
         window.__ledgerFlowSyncFailedProfiles = failures;
+        // The UI initially displays cache; repaint only after cloud reads end.
+        try {
+          if (typeof loadActiveProfileIntoState === 'function') loadActiveProfileIntoState();
+          if (typeof renderProfileSwitcher === 'function') renderProfileSwitcher();
+          if (typeof renderProfileManager === 'function') renderProfileManager();
+          if (typeof renderApp === 'function') renderApp();
+        } catch (renderError) { console.warn('Cloud refresh render failed:', renderError); }
         if (failures.length) {
           const details = failures.map(f => `${f.profile}: ${f.reason}`).join('; ');
           window.__ledgerFlowLastCloudError = details;
@@ -1487,7 +1533,7 @@ async function refreshAccountFromServer() {
     startupSync,
     autoUpload,
     scheduleUpload,
-    triggerImmediateSync,
+    triggerImmediateSync: (...args) => retryLedgerFlowSync(...args),
     apiRequest,
     openLedgerFlowSheet,
     handleAuthFailure: () => true,
