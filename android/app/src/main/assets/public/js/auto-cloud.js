@@ -4,7 +4,6 @@
   // Publish handlers before initialization; later initialization failures must not
   // leave inline buttons pointing at missing global functions.
   window.startGoogleSignIn = (...args) => startGoogleSignIn(...args);
-  window.openLedgerFlowSheet = (...args) => openLedgerFlowSheet(...args);
   window.addEventListener('error', event => {
     if (event?.filename?.includes('auto-cloud.js')) {
       console.error('[LedgerFlow] Cloud initialization error:', event.message);
@@ -431,11 +430,17 @@ async function refreshAccountFromServer() {
   function markProfileDirty(profileId) {
     const blob = loadProfileData(profileId);
     blob.cloudDirty = true;
+    // Monotonic local mutation counter: a sync that started earlier must not
+    // clear a newer edit made while its network request was in flight.
+    blob.localMutationRevision = (Number(blob.localMutationRevision) || 0) + 1;
     saveProfileData(profileId, blob);
   }
 
   function normalizeTransactionRecords(transactions) {
     return (transactions || []).map(tx => ({
+      // Preserve all application-defined fields (notes, attachments, recurrence,
+      // reconciliation, import metadata) rather than silently dropping them.
+      ...tx,
       id: tx.id || crypto.randomUUID(),
       date: tx.date || '',
       type: tx.type || 'Payment',
@@ -534,8 +539,7 @@ async function refreshAccountFromServer() {
   async function resolveSyncTarget() {
     const masterUrl = getMasterUrl();
     if (!masterUrl) return null;
-    const result = await apiRequest('resolve', { method: 'GET', query: { profileId: state?.activeProfileId } });
-    return result?.target || null;
+    return { databaseUrl: masterUrl, profileId: state?.activeProfileId || '' };
   }
 
   async function ensureProvisioned(target) {
@@ -545,7 +549,7 @@ async function refreshAccountFromServer() {
   }
 
   async function discoverCloudProfiles() {
-    const result = await apiRequest('discover', { method: 'GET' });
+    const result = await apiRequest('profiles', { method: 'GET' });
     return result?.profiles || [];
   }
 
@@ -588,6 +592,7 @@ async function refreshAccountFromServer() {
     const originalBlob = JSON.parse(JSON.stringify(blob));
     const originalTransactions = blob.transactions ? [...blob.transactions] : [];
     const localWasDirty = blob.cloudDirty === true;
+    const syncStartRevision = Number(blob.localMutationRevision) || 0;
 
     if (!blob.tabName) {
       try {
@@ -801,6 +806,12 @@ async function refreshAccountFromServer() {
     blob.transactions = normalizeTransactionRecords(blob.transactions);
     blob.schemaVersion = CURRENT_SCHEMA_VERSION;
     blob.lastSyncedIds = blob.transactions.map(tx => String(tx.id));
+    // A user edit may have happened during the asynchronous read/write.
+    // Never overwrite that edit with the older snapshot or mark it synced.
+    const latestBlob = loadProfileData(profile.id);
+    if ((Number(latestBlob.localMutationRevision) || 0) !== syncStartRevision) {
+      return { id: profile.id, name: profile.name, synced: false, reason: 'changed_during_sync' };
+    }
     blob.cloudDirty = false;
     blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
     blob.lastSyncTimestamp = Date.now();
@@ -907,7 +918,7 @@ async function refreshAccountFromServer() {
   }
 
   async function triggerImmediateSync() {
-    if (!resolveSyncTarget()) return false;
+    if (!getMasterUrl()) return false;
     const profile = getActiveProfile();
     if (!profile) return false;
     const result = await syncProfile(profile);
@@ -961,8 +972,8 @@ async function refreshAccountFromServer() {
         flushed++;
       } catch (err) {
         item.retryCount = (item.retryCount || 0) + 1;
-        if (item.retryCount < 5) remaining.push(item);
-        // else drop silently after max retries
+        // Never silently discard a user's unsynced financial changes.
+        remaining.push(item);
       }
     }
 
@@ -1161,6 +1172,18 @@ async function refreshAccountFromServer() {
 
     blob.cloudDirty = false;
     saveProfileData(profileId, blob);
+    return true;
+  }
+
+  function openLedgerFlowSheet() {
+    const profile = getActiveProfile();
+    const blob = profile ? loadProfileData(profile.id) : {};
+    const url = blob.sheetUrl || (blob.sheetId ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(blob.sheetId)}/edit` : '');
+    if (!/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(url)) {
+      if (typeof showModal === 'function') showModal('error', 'Sheet unavailable', 'Sync your profile first to locate its Google Sheet.');
+      return false;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
     return true;
   }
 
