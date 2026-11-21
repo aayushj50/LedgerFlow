@@ -883,9 +883,21 @@ async function refreshAccountFromServer() {
       window.__ledgerFlowSyncFailedProfiles = [];
       try {
         const connected = await ensureGoogleSession({ allowInteractive: false });
+
         if (!connected) {
-          updateStatus(SYNC_STATUS.OFFLINE, 'Sign in to enable sync');
-          return;
+          window.__ledgerFlowLastCloudError =
+            'Google session unavailable. Please reconnect your account.';
+
+          window.__ledgerFlowSyncDiagnostics.stage = 'failed';
+          window.__ledgerFlowSyncDiagnostics.error =
+            window.__ledgerFlowLastCloudError;
+
+          updateStatus(
+            SYNC_STATUS.PENDING,
+            window.__ledgerFlowLastCloudError
+          );
+
+          return false;
         }
 
         window.__ledgerFlowSyncDiagnostics.stage = 'discover-profiles';
@@ -925,7 +937,15 @@ async function refreshAccountFromServer() {
       }
     })();
 
-    return window.__ledgerFlowStartupSyncPromise;
+    const runningSync = window.__ledgerFlowStartupSyncPromise;
+
+    try {
+      return await runningSync;
+    } finally {
+      if (window.__ledgerFlowStartupSyncPromise === runningSync) {
+        window.__ledgerFlowStartupSyncPromise = null;
+      }
+    }
   }
 
   function scheduleUpload() {
@@ -940,16 +960,87 @@ async function refreshAccountFromServer() {
   }
 
   async function triggerImmediateSync() {
-    if (!getMasterUrl()) return false;
-    const profile = getActiveProfile();
-    if (!profile) return false;
-    const result = await syncProfile(profile);
-    return result?.synced === true;
-  }
+    if (!getMasterUrl()) {
+      window.__ledgerFlowLastCloudError =
+        'Cloud API is not configured.';
+      return false;
+    }
 
+    try {
+      updateStatus(SYNC_STATUS.SYNCING, 'Synchronizing…');
+
+      const connected = await ensureGoogleSession({
+        allowInteractive: false
+      });
+
+      if (!connected) {
+        window.__ledgerFlowLastCloudError =
+          'Google session unavailable. Reconnect your account.';
+
+        updateStatus(
+          SYNC_STATUS.PENDING,
+          window.__ledgerFlowLastCloudError
+        );
+
+        return false;
+      }
+
+      return await startupSync() === true;
+
+    } catch (error) {
+      window.__ledgerFlowLastCloudError =
+        error?.message || 'Synchronization failed.';
+
+      console.error('LedgerFlow sync failed:', error);
+
+      updateStatus(
+        SYNC_STATUS.FAILED,
+        window.__ledgerFlowLastCloudError
+      );
+
+      return false;
+    }
+  }
   async function autoUpload() {
-    if (!state?.autoSync) return;
-    await triggerImmediateSync();
+    if (!state?.autoSync) return false;
+
+    try {
+      // Avoid competing with the initial cloud synchronization.
+      if (window.__ledgerFlowStartupSyncPromise) {
+        await window.__ledgerFlowStartupSyncPromise;
+      }
+
+      const profile = getActiveProfile();
+      if (!profile) return false;
+
+      const connected = await ensureGoogleSession({
+        allowInteractive: false
+      });
+
+      if (!connected) {
+        updateStatus(
+          SYNC_STATUS.PENDING,
+          'Changes saved locally. Cloud sync pending.'
+        );
+        return false;
+      }
+
+      const result = await syncProfile(profile);
+      return result?.synced === true;
+
+    } catch (error) {
+      window.__ledgerFlowLastCloudError =
+        error?.message || 'Automatic synchronization failed.';
+
+      console.error('LedgerFlow automatic sync failed:', error);
+
+      updateStatus(
+        SYNC_STATUS.FAILED,
+        window.__ledgerFlowLastCloudError
+      );
+
+      return false;
+    }
   }
 
   // ============================================================
@@ -1270,7 +1361,8 @@ async function refreshAccountFromServer() {
     return result;
   };
 
-  Object.assign(window, {
+    Object.assign(window, {
+    // Core account functions
     getAccount,
     saveAccount,
     isSignedIn,
@@ -1279,6 +1371,17 @@ async function refreshAccountFromServer() {
     setMasterUrl,
     authQuery,
     authFields,
+
+    // Profile and local data functions
+    getProfiles,
+    saveProfiles,
+    loadProfileData,
+    saveProfileData,
+    markProfileDirty,
+    normalizeBooleanSetting,
+    updateStatus,
+
+    // Authentication and UI
     populateAccountUI,
     startGoogleSignIn,
     logIn: startGoogleSignIn,
