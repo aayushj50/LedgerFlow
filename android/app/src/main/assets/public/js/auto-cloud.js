@@ -603,9 +603,18 @@ async function refreshAccountFromServer() {
     return result?.status === 'success';
   }
 
+  let profileDiscoveryPromise = null;
+  let profileDiscoveryCache = null;
   async function discoverCloudProfiles() {
-    const result = await apiRequest('profiles', { method: 'GET' });
-    return result?.profiles || [];
+    if (profileDiscoveryCache) return profileDiscoveryCache;
+    if (profileDiscoveryPromise) return profileDiscoveryPromise;
+    profileDiscoveryPromise = (async () => {
+      const result = await apiRequest('profiles', { method: 'GET' });
+      profileDiscoveryCache = result?.profiles || [];
+      return profileDiscoveryCache;
+    })();
+    try { return await profileDiscoveryPromise; }
+    finally { profileDiscoveryPromise = null; }
   }
 
   async function discoverAndAdopt() {
@@ -614,7 +623,12 @@ async function refreshAccountFromServer() {
     const adopted = [];
 
     for (const cloudProfile of profiles) {
-      const exists = localProfiles.some(p => p.id === cloudProfile.id);
+      // The main Personal profile is an identity, not a name to clone.
+      // Do not auto-adopt a second main Personal record with a different ID.
+      const sameMainPersonal = String(cloudProfile.name || '').trim().toLowerCase() === 'personal' &&
+        cloudProfile.isMainProfile === true && localProfiles.some(p =>
+          p.isMainProfile === true && String(p.name || '').trim().toLowerCase() === 'personal');
+      const exists = localProfiles.some(p => p.id === cloudProfile.id) || sameMainPersonal;
       if (!exists) {
         const newProfile = {
           id: cloudProfile.id,
@@ -967,7 +981,12 @@ async function refreshAccountFromServer() {
         window.__ledgerFlowSyncDiagnostics.stage = 'discover-profiles';
         const adopted = await discoverAndAdopt();
         const failures = [];
-        for (const profile of getProfiles()) {
+        // Read the selected profile once on startup. Other profiles retain their
+        // cached view and are read when selected; only locally dirty profiles
+        // need an immediate write attempt. This prevents an N-profile read storm.
+        const profilesToSync = getProfiles().filter(profile =>
+          profile.id === state?.activeProfileId || loadProfileData(profile.id).cloudDirty === true);
+        for (const profile of profilesToSync) {
           window.__ledgerFlowSyncDiagnostics.stage = 'sync-profile';
           window.__ledgerFlowSyncDiagnostics.activeProfile = profile.name || profile.id;
           const result = await syncProfile(profile);
