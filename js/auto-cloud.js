@@ -535,16 +535,27 @@ async function refreshAccountFromServer() {
     const profile = getProfiles().find(p => p.id === profileId);
     if (!profile) throw new Error('Profile not found.');
 
-    const result = await apiRequest('provision', { method: 'POST', body: { profileId, profileName: profile.name } });
-    if (result?.status === 'success' && result.tab) {
+    // Reuse the profile's known tab; never silently create a second Personal tab.
+    if (provisionPromises.has(profileId)) return provisionPromises.get(profileId);
+    const task = (async () => {
+    const existing = loadProfileData(profileId);
+    const result = await apiRequest('provision', { method: 'POST', body: {
+      profileId, name: profile.name, profileName: profile.name,
+      existingTab: existing.tabName || ''
+    } });
+    const resolvedTab = result?.tab || result?.tabName;
+    if (result?.status === 'success' && resolvedTab) {
       const blob = loadProfileData(profileId);
-      blob.tabName = result.tab;
+      blob.tabName = resolvedTab;
       blob.sheetId = result.sheetId;
       blob.sheetUrl = result.url;
       saveProfileData(profileId, blob);
-      return result.tab;
+      return resolvedTab;
     }
     throw new Error(result?.message || 'Failed to provision profile tab.');
+    })();
+    provisionPromises.set(profileId, task);
+    try { return await task; } finally { provisionPromises.delete(profileId); }
   }
 
   async function resolveSyncTarget() {

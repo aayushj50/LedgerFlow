@@ -2393,7 +2393,9 @@ async function handle(request) {
   if (action === 'provision') {
     const name =
       body.name ||
+      body.profileName ||
       url.searchParams.get('name') ||
+      url.searchParams.get('profileName') ||
       'Personal';
 
     const profileId =
@@ -2419,6 +2421,7 @@ async function handle(request) {
       json({
         status: 'success',
         ...profile,
+        tab: profile.tabName,
         sheetId:
           database.id,
         url:
