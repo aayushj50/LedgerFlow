@@ -519,16 +519,31 @@ async function refreshAccountFromServer() {
     const init = { method, headers, credentials: 'same-origin', cache: 'no-store' };
     if (body) init.body = JSON.stringify(body);
 
-    const response = await originalFetch(url, init);
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      const err = new Error(data?.message || `API error: ${response.status}`);
+    // Retry only idempotent discovery/read/provision requests. Never automatically
+    // replay writes, deletes or attachment uploads after an ambiguous failure.
+    const retryable = ['profiles', 'read', 'provision', 'session'].includes(action);
+    for (let attempt = 0; ; attempt++) {
+      let response;
+      try { response = await originalFetch(url, init); }
+      catch (cause) {
+        const err = new Error(`Network request failed (${action}): ${cause?.message || 'offline or blocked'}`);
+        err.cause = cause;
+        throw err;
+      }
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) return data;
+      if (retryable && [429, 502, 503, 504].includes(response.status) && attempt < 3) {
+        const retryAfter = response.headers.get('Retry-After');
+        const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null;
+        const waitMs = Math.min(30000, seconds === null ? 1000 * 2 ** attempt : seconds * 1000);
+        await new Promise(resolve => setTimeout(resolve, waitMs));
+        continue;
+      }
+      const err = new Error(`${action}: ${data?.message || data?.error || response.statusText || 'Request failed'} (HTTP ${response.status})`);
       err.status = response.status;
       err.data = data;
       throw err;
     }
-    return data;
   }
 
   async function provisionProfileTab(profileId) {
