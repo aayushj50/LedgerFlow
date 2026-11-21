@@ -1565,4 +1565,28 @@ async function refreshAccountFromServer() {
     }
   }
 
+  // ============================================================
+  // STARTUP SYNC (restored: the previous working build ran this on every load)
+  // ============================================================
+  function startLedgerFlowCloudOnce() {
+    if (window.__ledgerFlowCloudStartupStarted) return;
+    window.__ledgerFlowCloudStartupStarted = true;
+    window.setTimeout(() => {
+      Promise.resolve()
+        .then(() => (navigator.onLine === false
+          ? updateStatus(SYNC_STATUS.OFFLINE, 'Offline — using cached data')
+          : startupSync()))
+        .catch(error => {
+          console.warn('Background cloud startup synchronization failed:', error);
+          window.__ledgerFlowLastCloudError = error?.message || 'Startup synchronization failed.';
+          updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
+        });
+    }, 0);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startLedgerFlowCloudOnce, { once: true });
+  } else {
+    startLedgerFlowCloudOnce();
+  }
+
 })();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ledgerflow-cache-v54';
+const CACHE_NAME = 'ledgerflow-cache-v55';
 const ASSETS = [
   './',
   'index.html',
@@ -6,7 +6,7 @@ const ASSETS = [
   'icon-192.png',
   'icon-512.png',
   'js/config.js?v=25',
-  'js/auto-cloud.js?v=44',
+  'js/auto-cloud.js?v=46',
   'https://cdn.tailwindcss.com',
   'https://cdn.jsdelivr.net/npm/chart.js',
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght=300;400;500;600;700&display=swap'
@@ -51,16 +51,18 @@ self.addEventListener('fetch', event => {
   // must always reach Vercel Functions so a stale service-worker response
   // can never turn a healthy backend into a cached 404.
   const requestUrl = new URL(request.url);
+  // Requests to other origins are not application assets.
+  if (requestUrl.origin !== self.location.origin) return;
   
   if (
     requestUrl.origin === self.location.origin &&
     requestUrl.pathname.startsWith('/api/')
   ) {
-    event.respondWith(
-      fetch(request, {
-        cache: 'no-store'
-      })
-    );
+    // Do not synthesize a successful API response while offline.
+    event.respondWith(fetch(request, { cache: 'no-store' }).catch(() =>
+      new Response(JSON.stringify({status:'error',message:'Network unavailable; cloud request was not sent.'}),
+        {status:503,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}})
+    ));
   
     return;
   }
@@ -81,7 +83,7 @@ self.addEventListener('fetch', event => {
           caches.match(request).then(cached =>
             cached ||
             caches.match(request, { ignoreSearch: true }).then(c2 =>
-              c2 || caches.match('./')
+              c2 || caches.match('./').then(home => home || new Response('Offline', {status:503,headers:{'Content-Type':'text/plain'}}))
             )
           )
         )
@@ -130,12 +132,7 @@ self.addEventListener('fetch', event => {
               return response;
             }
           )
-          .catch(
-            () =>
-              caches.match(
-                request
-              )
-          )
+          .catch(() => caches.match(request).then(cached => cached || new Response('Offline', {status:503,headers:{'Content-Type':'text/plain'}})))
       );
   
       return;
@@ -192,7 +189,7 @@ self.addEventListener('fetch', event => {
   
                   return response;
                 }
-              );
+              ).catch(() => new Response('Offline', {status:503,headers:{'Content-Type':'text/plain'}}));
           }
         )
     );
