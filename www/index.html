@@ -7402,8 +7402,10 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
         // plain "₹0.00" when the profile has no balance.
         function formatNetBalance(amount) {
             const abs = Math.abs(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            if (amount === 0) return state.currency + abs;
-            return (amount > 0 ? '+' : '-') + state.currency + abs;
+            const symbolMap = { INR: '₹', USD: '$', EUR: '€', GBP: '£', AED: 'د.إ' };
+            const symbol = symbolMap[state.currency || 'INR'] || state.currency || '₹';
+            if (amount === 0) return symbol + abs;
+            return (amount > 0 ? '+' : '-') + symbol + abs;
         }
 
         // Shared builder for both the desktop dropdown and the mobile menu

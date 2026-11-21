@@ -886,8 +886,17 @@ async function refreshAccountFromServer() {
         }
 
         const adopted = await discoverAndAdopt();
+        const failures = [];
         for (const profile of getProfiles()) {
-          await syncProfile(profile);
+          const result = await syncProfile(profile);
+          if (!result?.synced) failures.push({ profile: profile.name || profile.id, reason: result?.error || result?.reason || 'Unknown synchronization error' });
+        }
+        window.__ledgerFlowSyncFailedProfiles = failures;
+        if (failures.length) {
+          const details = failures.map(f => `${f.profile}: ${f.reason}`).join('; ');
+          window.__ledgerFlowLastCloudError = details;
+          updateStatus(SYNC_STATUS.FAILED, details);
+          return;
         }
 
         const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id), 0);
