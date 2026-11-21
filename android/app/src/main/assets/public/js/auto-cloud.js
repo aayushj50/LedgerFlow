@@ -37,7 +37,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '46';
+  window.__ledgerFlowCloudScriptVersion = '47';
 
 
   function getAccount() {
@@ -878,6 +878,9 @@ async function refreshAccountFromServer() {
     if (window.__ledgerFlowStartupSyncPromise) return window.__ledgerFlowStartupSyncPromise;
 
     window.__ledgerFlowStartupSyncPromise = (async () => {
+      window.__ledgerFlowSyncDiagnostics = { stage: 'session', startedAt: new Date().toISOString(), profiles: [] };
+      window.__ledgerFlowLastCloudError = null;
+      window.__ledgerFlowSyncFailedProfiles = [];
       try {
         const connected = await ensureGoogleSession({ allowInteractive: false });
         if (!connected) {
@@ -885,18 +888,23 @@ async function refreshAccountFromServer() {
           return;
         }
 
+        window.__ledgerFlowSyncDiagnostics.stage = 'discover-profiles';
         const adopted = await discoverAndAdopt();
         const failures = [];
         for (const profile of getProfiles()) {
+          window.__ledgerFlowSyncDiagnostics.stage = 'sync-profile';
+          window.__ledgerFlowSyncDiagnostics.activeProfile = profile.name || profile.id;
           const result = await syncProfile(profile);
+          window.__ledgerFlowSyncDiagnostics.profiles.push({ name: profile.name || profile.id, synced: result?.synced === true, reason: result?.reason || null });
           if (!result?.synced) failures.push({ profile: profile.name || profile.id, reason: result?.error || result?.reason || 'Unknown synchronization error' });
         }
         window.__ledgerFlowSyncFailedProfiles = failures;
         if (failures.length) {
           const details = failures.map(f => `${f.profile}: ${f.reason}`).join('; ');
           window.__ledgerFlowLastCloudError = details;
+          window.__ledgerFlowSyncDiagnostics.stage = 'failed';
           updateStatus(SYNC_STATUS.FAILED, details);
-          return;
+          return false;
         }
 
         const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id), 0);
@@ -905,10 +913,15 @@ async function refreshAccountFromServer() {
         } else {
           updateStatus(SYNC_STATUS.CONNECTED, 'Synced');
         }
+        window.__ledgerFlowSyncDiagnostics.stage = pending > 0 ? 'pending' : 'completed';
+        return pending === 0;
       } catch (error) {
         window.__ledgerFlowLastCloudError = error?.message || 'Synchronization failed.';
+        window.__ledgerFlowSyncDiagnostics.stage = 'failed';
+        window.__ledgerFlowSyncDiagnostics.error = window.__ledgerFlowLastCloudError;
         console.error('LedgerFlow startup sync failed:', error);
         updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
+        return false;
       }
     })();
 
@@ -1210,7 +1223,12 @@ async function refreshAccountFromServer() {
         return false;
       }
 
-      await startupSync();
+      const startupSucceeded = await startupSync();
+      if (startupSucceeded !== true) {
+        window.__ledgerFlowLastCloudError ||= window.__ledgerFlowSyncDiagnostics?.error || window.__ledgerFlowSyncFailedProfiles?.map(x => `${x.profile}: ${x.reason}`).join('; ') || 'Profile synchronization did not complete.';
+        updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
+        return false;
+      }
       if (window.currentConflictResolution || (window.__ledgerFlowSyncFailedProfiles || []).length > 0) {
         return false;
       }

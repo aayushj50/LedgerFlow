@@ -4,7 +4,6 @@
   // Publish handlers before initialization; later initialization failures must not
   // leave inline buttons pointing at missing global functions.
   window.startGoogleSignIn = (...args) => startGoogleSignIn(...args);
-  window.openLedgerFlowSheet = (...args) => openLedgerFlowSheet(...args);
   window.addEventListener('error', event => {
     if (event?.filename?.includes('auto-cloud.js')) {
       console.error('[LedgerFlow] Cloud initialization error:', event.message);
@@ -38,7 +37,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '46';
+  window.__ledgerFlowCloudScriptVersion = '47';
 
 
   function getAccount() {
@@ -431,11 +430,17 @@ async function refreshAccountFromServer() {
   function markProfileDirty(profileId) {
     const blob = loadProfileData(profileId);
     blob.cloudDirty = true;
+    // Monotonic local mutation counter: a sync that started earlier must not
+    // clear a newer edit made while its network request was in flight.
+    blob.localMutationRevision = (Number(blob.localMutationRevision) || 0) + 1;
     saveProfileData(profileId, blob);
   }
 
   function normalizeTransactionRecords(transactions) {
     return (transactions || []).map(tx => ({
+      // Preserve all application-defined fields (notes, attachments, recurrence,
+      // reconciliation, import metadata) rather than silently dropping them.
+      ...tx,
       id: tx.id || crypto.randomUUID(),
       date: tx.date || '',
       type: tx.type || 'Payment',
@@ -534,8 +539,7 @@ async function refreshAccountFromServer() {
   async function resolveSyncTarget() {
     const masterUrl = getMasterUrl();
     if (!masterUrl) return null;
-    const result = await apiRequest('resolve', { method: 'GET', query: { profileId: state?.activeProfileId } });
-    return result?.target || null;
+    return { databaseUrl: masterUrl, profileId: state?.activeProfileId || '' };
   }
 
   async function ensureProvisioned(target) {
@@ -545,7 +549,7 @@ async function refreshAccountFromServer() {
   }
 
   async function discoverCloudProfiles() {
-    const result = await apiRequest('discover', { method: 'GET' });
+    const result = await apiRequest('profiles', { method: 'GET' });
     return result?.profiles || [];
   }
 
@@ -588,6 +592,7 @@ async function refreshAccountFromServer() {
     const originalBlob = JSON.parse(JSON.stringify(blob));
     const originalTransactions = blob.transactions ? [...blob.transactions] : [];
     const localWasDirty = blob.cloudDirty === true;
+    const syncStartRevision = Number(blob.localMutationRevision) || 0;
 
     if (!blob.tabName) {
       try {
@@ -801,6 +806,12 @@ async function refreshAccountFromServer() {
     blob.transactions = normalizeTransactionRecords(blob.transactions);
     blob.schemaVersion = CURRENT_SCHEMA_VERSION;
     blob.lastSyncedIds = blob.transactions.map(tx => String(tx.id));
+    // A user edit may have happened during the asynchronous read/write.
+    // Never overwrite that edit with the older snapshot or mark it synced.
+    const latestBlob = loadProfileData(profile.id);
+    if ((Number(latestBlob.localMutationRevision) || 0) !== syncStartRevision) {
+      return { id: profile.id, name: profile.name, synced: false, reason: 'changed_during_sync' };
+    }
     blob.cloudDirty = false;
     blob.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
     blob.lastSyncTimestamp = Date.now();
@@ -867,6 +878,9 @@ async function refreshAccountFromServer() {
     if (window.__ledgerFlowStartupSyncPromise) return window.__ledgerFlowStartupSyncPromise;
 
     window.__ledgerFlowStartupSyncPromise = (async () => {
+      window.__ledgerFlowSyncDiagnostics = { stage: 'session', startedAt: new Date().toISOString(), profiles: [] };
+      window.__ledgerFlowLastCloudError = null;
+      window.__ledgerFlowSyncFailedProfiles = [];
       try {
         const connected = await ensureGoogleSession({ allowInteractive: false });
         if (!connected) {
@@ -874,18 +888,23 @@ async function refreshAccountFromServer() {
           return;
         }
 
+        window.__ledgerFlowSyncDiagnostics.stage = 'discover-profiles';
         const adopted = await discoverAndAdopt();
         const failures = [];
         for (const profile of getProfiles()) {
+          window.__ledgerFlowSyncDiagnostics.stage = 'sync-profile';
+          window.__ledgerFlowSyncDiagnostics.activeProfile = profile.name || profile.id;
           const result = await syncProfile(profile);
+          window.__ledgerFlowSyncDiagnostics.profiles.push({ name: profile.name || profile.id, synced: result?.synced === true, reason: result?.reason || null });
           if (!result?.synced) failures.push({ profile: profile.name || profile.id, reason: result?.error || result?.reason || 'Unknown synchronization error' });
         }
         window.__ledgerFlowSyncFailedProfiles = failures;
         if (failures.length) {
           const details = failures.map(f => `${f.profile}: ${f.reason}`).join('; ');
           window.__ledgerFlowLastCloudError = details;
+          window.__ledgerFlowSyncDiagnostics.stage = 'failed';
           updateStatus(SYNC_STATUS.FAILED, details);
-          return;
+          return false;
         }
 
         const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id), 0);
@@ -894,10 +913,15 @@ async function refreshAccountFromServer() {
         } else {
           updateStatus(SYNC_STATUS.CONNECTED, 'Synced');
         }
+        window.__ledgerFlowSyncDiagnostics.stage = pending > 0 ? 'pending' : 'completed';
+        return pending === 0;
       } catch (error) {
         window.__ledgerFlowLastCloudError = error?.message || 'Synchronization failed.';
+        window.__ledgerFlowSyncDiagnostics.stage = 'failed';
+        window.__ledgerFlowSyncDiagnostics.error = window.__ledgerFlowLastCloudError;
         console.error('LedgerFlow startup sync failed:', error);
         updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
+        return false;
       }
     })();
 
@@ -916,7 +940,7 @@ async function refreshAccountFromServer() {
   }
 
   async function triggerImmediateSync() {
-    if (!resolveSyncTarget()) return false;
+    if (!getMasterUrl()) return false;
     const profile = getActiveProfile();
     if (!profile) return false;
     const result = await syncProfile(profile);
@@ -970,8 +994,8 @@ async function refreshAccountFromServer() {
         flushed++;
       } catch (err) {
         item.retryCount = (item.retryCount || 0) + 1;
-        if (item.retryCount < 5) remaining.push(item);
-        // else drop silently after max retries
+        // Never silently discard a user's unsynced financial changes.
+        remaining.push(item);
       }
     }
 
@@ -1173,6 +1197,18 @@ async function refreshAccountFromServer() {
     return true;
   }
 
+  function openLedgerFlowSheet() {
+    const profile = getActiveProfile();
+    const blob = profile ? loadProfileData(profile.id) : {};
+    const url = blob.sheetUrl || (blob.sheetId ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(blob.sheetId)}/edit` : '');
+    if (!/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(url)) {
+      if (typeof showModal === 'function') showModal('error', 'Sheet unavailable', 'Sync your profile first to locate its Google Sheet.');
+      return false;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return true;
+  }
+
   async function retryLedgerFlowSync() {
     window.__ledgerFlowSyncDiagnostics = { checkedAt: new Date().toISOString(), status: 'retrying' };
     updateStatus(SYNC_STATUS.SYNCING, 'Retrying synchronization…');
@@ -1187,7 +1223,12 @@ async function refreshAccountFromServer() {
         return false;
       }
 
-      await startupSync();
+      const startupSucceeded = await startupSync();
+      if (startupSucceeded !== true) {
+        window.__ledgerFlowLastCloudError ||= window.__ledgerFlowSyncDiagnostics?.error || window.__ledgerFlowSyncFailedProfiles?.map(x => `${x.profile}: ${x.reason}`).join('; ') || 'Profile synchronization did not complete.';
+        updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
+        return false;
+      }
       if (window.currentConflictResolution || (window.__ledgerFlowSyncFailedProfiles || []).length > 0) {
         return false;
       }
