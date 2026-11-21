@@ -4445,6 +4445,11 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
                         <span id="sync-status-text">Checking connection…</span>
                     </div>
 
+                    <div id="sync-details" class="hidden sm:flex items-center gap-2 max-w-xs text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+                        <span id="sync-status-reason" class="truncate" title="Sync details"></span>
+                        <button id="sync-retry-button" type="button" class="hidden shrink-0 rounded-md border border-rose-400 px-2 py-1 font-semibold text-rose-600 dark:text-rose-300" onclick="window.retryLedgerFlowSync?.()">Retry</button>
+                    </div>
+
                     <!-- Profile Switcher -->
                     <div class="relative">
                         <button id="profile-menu-btn" onclick="toggleProfileMenu(event)" class="lf-icon-btn flex items-center space-x-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 px-2.5 py-1.5 rounded-lg transition-all" aria-label="Switch Profile">
@@ -8538,12 +8543,25 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
             badge.setAttribute('aria-label', `Sync status: ${displayStatus}. ${textString || ''}`);
             const statusReason = document.getElementById('sync-status-reason');
             if (statusReason) statusReason.textContent = textString || displayStatus;
+            const details = document.getElementById('sync-details');
+            const retry = document.getElementById('sync-retry-button');
+            if (details) details.classList.toggle('hidden', status === 'connected' || status === 'checking');
+            if (retry) retry.classList.toggle('hidden', status !== 'failed');
+            if (statusReason) statusReason.title = textString || displayStatus;
+            window.__ledgerFlowVisibleSyncState = { status, reason: textString || displayStatus, at: Date.now() };
 
             // Keep the mobile menu's sync row in step with the header badge.
             const mDot = document.getElementById('mobile-sync-dot');
             const mText = document.getElementById('mobile-sync-text');
             if (mDot) mDot.className = dot.className;
             if (mText) mText.innerText = displayStatus;
+        }
+
+        // Single status renderer shared with the cloud module.
+        window.ledgerFlowSetSyncStatus = updateStatus;
+        if (window.__ledgerFlowDeferredSyncStatus) {
+            updateStatus(window.__ledgerFlowDeferredSyncStatus.status, window.__ledgerFlowDeferredSyncStatus.message);
+            delete window.__ledgerFlowDeferredSyncStatus;
         }
 
         // Resolve startup status even when the cloud initialization cannot run.

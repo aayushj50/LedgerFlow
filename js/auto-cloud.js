@@ -913,7 +913,7 @@ async function refreshAccountFromServer() {
             window.__ledgerFlowLastCloudError;
 
           updateStatus(
-            SYNC_STATUS.PENDING,
+            navigator.onLine === false ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
             window.__ledgerFlowLastCloudError
           );
 
@@ -998,7 +998,7 @@ async function refreshAccountFromServer() {
           'Google session unavailable. Reconnect your account.';
 
         updateStatus(
-          SYNC_STATUS.PENDING,
+          navigator.onLine === false ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
           window.__ledgerFlowLastCloudError
         );
 
@@ -1161,43 +1161,18 @@ async function refreshAccountFromServer() {
   }
 
   function updateStatus(status, message) {
-    const badge = document.getElementById('sync-badge');
-    if (!badge) return;
-    const dot = badge.querySelector('[data-sync-dot]');
-    const text = badge.querySelector('[data-sync-text]');
-
-    badge.className = 'cursor-pointer flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors';
-    if (dot) dot.className = 'w-2 h-2 rounded-full';
-    if (text) text.textContent = message;
-
-    switch (status) {
-      case SYNC_STATUS.CONNECTED:
-        badge.classList.add('bg-emerald-50', 'dark:bg-emerald-950/30', 'text-emerald-700', 'dark:text-emerald-400', 'border', 'border-emerald-200', 'dark:border-emerald-800/40');
-        if (dot) dot.classList.add('bg-emerald-500');
-        break;
-      case SYNC_STATUS.SYNCING:
-        badge.classList.add('bg-sky-50', 'dark:bg-sky-950/30', 'text-sky-700', 'dark:text-sky-400', 'border', 'border-sky-200', 'dark:border-sky-800/40');
-        if (dot) { dot.classList.add('bg-sky-500', 'animate-pulse'); }
-        break;
-      case SYNC_STATUS.PENDING:
-        badge.classList.add('bg-amber-50', 'dark:bg-amber-950/30', 'text-amber-700', 'dark:text-amber-400', 'border', 'border-amber-200', 'dark:border-amber-800/40');
-        if (dot) dot.classList.add('bg-amber-500');
-        break;
-      case SYNC_STATUS.OFFLINE:
-        badge.classList.add('bg-slate-100', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-400', 'border', 'border-slate-200', 'dark:border-slate-700');
-        if (dot) dot.classList.add('bg-slate-400');
-        break;
-      case SYNC_STATUS.FAILED:
-        badge.classList.add('bg-rose-50', 'dark:bg-rose-950/30', 'text-rose-700', 'dark:text-rose-400', 'border', 'border-rose-200', 'dark:border-rose-800/40');
-        if (dot) dot.classList.add('bg-rose-500');
-        break;
+    // The inline app owns the visual renderer. Never overwrite its DOM structure.
+    if (typeof window.ledgerFlowSetSyncStatus === 'function') {
+      window.ledgerFlowSetSyncStatus(status, message);
+      return;
     }
-    badge.setAttribute('aria-label', `Sync status: ${message}`);
+    // Cloud module can initialize before the inline UI is ready.
+    window.__ledgerFlowDeferredSyncStatus = { status, message };
+    const text = document.getElementById('sync-status-text');
+    const badge = document.getElementById('sync-badge');
+    if (text) text.textContent = status === 'connected' ? 'Synced' : status === 'syncing' ? 'Syncing' : status === 'pending' ? 'Pending (offline)' : status === 'failed' ? 'Failed' : 'Offline';
+    if (badge) { badge.title = message || status; badge.setAttribute('aria-label', `Sync status: ${status}. ${message || ''}`); }
   }
-
-  // ============================================================
-  // CONFLICT RESOLUTION (Feature 11)
-  // ============================================================
 
   function resolveConflict(conflictId, resolution, profileId, conflicts) {
     const conflict = conflicts.find(c => c.id === conflictId);
@@ -1473,7 +1448,8 @@ async function refreshAccountFromServer() {
         }
       }
     } else {
-      updateSyncStatus(SYNC_STATUS.CONNECTED, 'Synced');
+      // Connectivity alone is not proof of a successful Google Sheets write.
+      void startupSync();
     }
   });
 
