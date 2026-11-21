@@ -236,7 +236,7 @@ async function refreshAccountFromServer() {
         if (!(data?.account || data?.user)) return null;
 
         saveAccount(data.account || data.user);
-        saveMobileSession(data.mobileSession || '');
+        if (data.mobileSession) saveMobileSession(data.mobileSession);
         return data.account || data.user;
     } catch (error) {
         console.warn('LedgerFlow: Could not refresh account from server:', error);
@@ -274,10 +274,11 @@ async function refreshAccountFromServer() {
         body: JSON.stringify({ returnUri: 'com.ledgerflow.app://oauth/callback' })
       });
       const startData = await startResponse.json().catch(() => ({}));
-      if (!startResponse.ok || !startData?.authUrl) throw new Error(startData?.message || 'Failed to start OAuth flow.');
+      if (!startResponse.ok || !startData?.authorizationUrl) throw new Error(startData?.message || `Failed to start OAuth flow (HTTP ${startResponse.status}).`);
 
       try {
-        await nativeGoogleAuth.openAuthUrl({ url: startData.authUrl });
+        if (!nativeGoogleAuth?.open) throw new Error('Native GoogleAuth plugin is unavailable. Rebuild the Android APK.');
+        await nativeGoogleAuth.open({ url: startData.authorizationUrl });
       } catch (err) {
         throw new Error('Could not open Google sign-in. ' + (err?.message || ''));
       }
@@ -286,8 +287,10 @@ async function refreshAccountFromServer() {
       if (pending?.error) throw new Error(pending.error);
       if (!pending?.session) throw new Error('No session returned from Google.');
 
-      saveMobileSession(pending.session);
-      return { code: pending.session, state: 'mobile' };
+      saveMobileSession(String(pending.session));
+      const verifiedAccount = await refreshAccountFromServer();
+      if (!verifiedAccount) throw new Error('Google authorized the app, but the mobile session could not be verified.');
+      return { mobileAccount: verifiedAccount };
     }
 
     await waitForGoogleIdentity();
@@ -337,8 +340,8 @@ async function refreshAccountFromServer() {
       setAuthBusy(true);
       updateAuthStatus('Connecting to Google…');
 
-      const { code, state } = await requestAuthorizationCode({ interactive });
-      const account = await exchangeAuthorizationCode(code, state);
+      const authorization = await requestAuthorizationCode({ interactive });
+      const account = authorization.mobileAccount || await exchangeAuthorizationCode(authorization.code, authorization.state);
 
       updateAuthStatus('Connected!');
       setAuthBusy(false);
