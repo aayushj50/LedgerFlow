@@ -9209,7 +9209,7 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
         // reach the cloud (name changed, tab unchanged) is reconciled without
         // losing the rename intent. Only ever adds or re-links — it never
         // deletes local profiles.
-async function adoptCloudProfiles(
+async function legacyAdoptCloudProfiles(
     cloudProfiles
 ) {
     const profiles =

@@ -1,0 +1,1 @@
+Cloud profiles replace visible cached profiles after successful discovery. Unmatched cached profile data is retained under lf_data_*; recovery manifest: lf_cloud_profile_recovery_manifest. Browser session validated against server. Do not clear storage. Live OAuth/Sheets testing required.

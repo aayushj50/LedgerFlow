@@ -246,8 +246,8 @@ async function refreshAccountFromServer() {
 
   async function establishGoogleSession({ allowInteractive = true } = {}) {
     const existing = getAccount();
-    if (existing) return existing;
-
+    // Mobile browsers may evict or partition session cookies. A cached account
+    // is only display metadata, not proof that the backend is authenticated.
     const refreshed = await refreshAccountFromServer();
     if (refreshed) return refreshed;
 
@@ -654,43 +654,73 @@ async function refreshAccountFromServer() {
     finally { profileDiscoveryPromise = null; }
   }
 
+  // Reconcile profile identities against the authoritative cloud listing.
+  // Do not provision cached orphan profiles. Their data remains in localStorage
+  // and a recovery manifest so no unsynced information is silently destroyed.
   async function discoverAndAdopt() {
-    const profiles = await discoverCloudProfiles();
-    const localProfiles = getProfiles();
-    const adopted = [];
-
-    for (const cloudProfile of profiles) {
-      // The main Personal profile is an identity, not a name to clone.
-      // Do not auto-adopt a second main Personal record with a different ID.
-      const sameMainPersonal = String(cloudProfile.name || '').trim().toLowerCase() === 'personal' &&
-        cloudProfile.isMainProfile === true && localProfiles.some(p =>
-          p.isMainProfile === true && String(p.name || '').trim().toLowerCase() === 'personal');
-      const exists = localProfiles.some(p => p.id === cloudProfile.id) || sameMainPersonal;
-      if (!exists) {
-        const newProfile = {
-          id: cloudProfile.id,
-          name: cloudProfile.name,
-          color: cloudProfile.color,
-          profileOrder: cloudProfile.profileOrder || 0,
-          isMainProfile: cloudProfile.isMainProfile,
-          archived: cloudProfile.archived,
-          archivedAt: cloudProfile.archivedAt,
-          updatedAt: cloudProfile.updatedAt,
-          createdAt: cloudProfile.createdAt || Date.now()
-        };
-        localProfiles.push(newProfile);
-        adopted.push(newProfile);
+    const cloudProfiles = await discoverCloudProfiles();
+    if (!Array.isArray(cloudProfiles)) throw new Error('Invalid cloud profile response');
+    const cached = getProfiles();
+    const usedLocalIds = new Set();
+    const canonical = [];
+    const recovery = [];
+    const normalized = value => String(value || '').trim().toLowerCase();
+    for (const remote of cloudProfiles) {
+      if (!remote?.id) continue;
+      const remoteId = String(remote.id);
+      const remoteTab = normalized(remote.tab || remote.tabName);
+      const matches = cached.filter(local => !usedLocalIds.has(local.id));
+      const match = matches.find(local => String(local.id) === remoteId)
+        || (remoteTab && matches.find(local => normalized(loadProfileData(local.id).tabName) === remoteTab))
+        || matches.find(local => normalized(local.name) === normalized(remote.name));
+      if (match) usedLocalIds.add(match.id);
+      const remoteBlob = loadProfileData(remoteId);
+      const oldBlob = match ? loadProfileData(match.id) : null;
+      // Keep dirty local changes recoverable when a device-local ID differs.
+      if (match && match.id !== remoteId && (oldBlob?.cloudDirty === true || getPendingCount(match.id))) {
+        recovery.push({ id: match.id, name: match.name, reason: 'identity-migration-pending' });
       }
-    }
-
-    if (adopted.length > 0) {
-      saveProfiles(localProfiles);
-      for (const p of adopted) {
-        const blob = { tabName: p.tabName, sheetId: p.sheetId, sheetUrl: p.sheetUrl };
-        saveProfileData(p.id, blob);
+      if (match && match.id !== remoteId && oldBlob && !remoteBlob.tabName && !remoteBlob.transactions?.length) {
+        const copied = { ...oldBlob, tabName: remote.tab || remote.tabName || oldBlob.tabName || '' };
+        // Never treat an unverified local copy as an acknowledged cloud write.
+        saveProfileData(remoteId, copied);
       }
+      const current = getProfiles().find(p => p.id === remoteId) || match || {};
+      canonical.push({
+        ...current, id: remoteId, name: String(remote.name || remote.tab || current.name || 'Profile').slice(0,40),
+        color: Number(remote.color ?? current.color ?? 0),
+        archived: remote.archived === true,
+        archivedAt: remote.archivedAt || null,
+        isMainProfile: remote.isMainProfile === true,
+        profileOrder: Number(remote.profileOrder ?? current.profileOrder ?? 0),
+        updatedAt: Number(remote.updatedAt || current.updatedAt || Date.now())
+      });
+      const blob = loadProfileData(remoteId);
+      const tab = String(remote.tab || remote.tabName || blob.tabName || '').trim();
+      if (tab && blob.tabName !== tab) { blob.tabName = tab; saveProfileData(remoteId, blob); }
     }
-    return adopted;
+    for (const local of cached) {
+      if (usedLocalIds.has(local.id) || canonical.some(p => p.id === local.id)) continue;
+      recovery.push({ id: local.id, name: local.name, reason: 'not-in-cloud', pending: loadProfileData(local.id).cloudDirty === true || getPendingCount(local.id) > 0 });
+    }
+    if (recovery.length) {
+      try { localStorage.setItem('lf_cloud_profile_recovery_manifest', JSON.stringify({ timestamp: Date.now(), profiles: recovery })); } catch (_) {}
+    }
+    // Empty cloud discovery can be legitimate for a new account; do not
+    // replace cached profiles with an empty list on a transient server failure.
+    if (canonical.length) {
+      saveProfiles(canonical);
+      if (!canonical.some(p => p.id === state.activeProfileId)) {
+        const selected = canonical.find(p => !p.archived) || canonical[0];
+        state.activeProfileId = selected.id;
+        localStorage.setItem('lf_active_profile', selected.id);
+      }
+      if (typeof loadActiveProfileIntoState === 'function') loadActiveProfileIntoState();
+      if (typeof renderProfileSwitcher === 'function') renderProfileSwitcher();
+      if (typeof renderProfileManager === 'function') renderProfileManager();
+      if (typeof renderApp === 'function') renderApp();
+    }
+    return canonical;
   }
 
   async function syncProfileWithConflicts(profile) {
