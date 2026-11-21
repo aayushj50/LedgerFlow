@@ -25,7 +25,8 @@
         // Application State
         let state = {
             transactions: [],
-            currency: '₹',
+            currency: 'INR',           // Currency code: INR, USD, EUR, GBP, AED
+            numberFormat: 'indian',    // 'indian' or 'western'
             typeFilter: 'all',
             selectedMonth: String(new Date().getMonth()),
             selectedYear: String(new Date().getFullYear()),
@@ -295,13 +296,14 @@
         // Snapshot the active profile's slice of state into its data blob
         function saveState() {
             if (!state.activeProfileId) return;
-        
+
             state.reconcileEnabled = normalizeBooleanSetting(
                 state.reconcileEnabled,
                 true
             );
-        
+
             const existingProfileData = loadProfileData(state.activeProfileId);
+            const existingSettings = existingProfileData.settings || {};
             saveProfileData(state.activeProfileId, {
                 ...existingProfileData,
                 transactions: state.transactions,
@@ -312,7 +314,14 @@
                 tabName: state.tabName,
                 autoSync: state.autoSync,
                 lastSyncTime: state.lastSyncTime,
-                lastSyncTimestamp: state.lastSyncTimestamp
+                lastSyncTimestamp: state.lastSyncTimestamp,
+                settings: {
+                    ...existingSettings,
+                    currency: state.currency,
+                    numberFormat: state.numberFormat,
+                    categoryAutoMode: state.categoryAutoMode,
+                    categories: state.categories
+                }
             });
         }
 
@@ -330,6 +339,11 @@
                 true
             );
         
+            // Currency and number format (Feature 12)
+            const settings = data.settings || {};
+            state.currency = settings.currency || 'INR';
+            state.numberFormat = settings.numberFormat || 'indian';
+
             state.sheetId = data.sheetId || '';
             state.sheetUrl = data.sheetUrl || '';
             state.tabName = data.tabName || '';
@@ -2819,7 +2833,11 @@
 
         // Format currency
         function formatCurrency(amount) {
-            return state.currency + ' ' + Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const currencyCode = state.currency || 'INR';
+            const locale = state.numberFormat === 'western' ? 'en-US' : 'en-IN';
+            const symbolMap = { INR: '₹', USD: '$', EUR: '€', GBP: '£', AED: 'د.إ' };
+            const symbol = symbolMap[currencyCode] || currencyCode;
+            return symbol + ' ' + Number(amount).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
         function escapeHTML(str) {
@@ -3714,6 +3732,343 @@
             return rows;
         }
 
+        // ==========================================================
+        // CSV IMPORT WITH COLUMN MAPPING (Feature 6)
+        // ==========================================================
+
+        // Parse CSV with custom column mapping (for bank statements without standard headers)
+        function parseCSVWithMapping(text, mapping) {
+            const lines = String(text || '').split(/\r?\n/).filter(l => l.trim() !== '');
+            if (lines.length < 1) return [];
+
+            const hasHeader = mapping.hasHeader !== false;
+            const startRow = hasHeader ? 1 : 0;
+            const header = hasHeader ? parseCSVLine(lines[0]).map(h => String(h).trim().toLowerCase()) : [];
+
+            // Determine column indices from mapping
+            const getColIndex = (field) => {
+                const mapped = mapping[field];
+                if (typeof mapped === 'number' && mapped >= 0) return mapped;
+                if (typeof mapped === 'string') return header.indexOf(mapped.toLowerCase());
+                return -1;
+            };
+
+            const col = {
+                date: getColIndex('date'),
+                description: getColIndex('description'),
+                amount: getColIndex('amount'),
+                debit: getColIndex('debit'),
+                credit: getColIndex('credit'),
+                balance: getColIndex('balance'),
+                type: getColIndex('type')
+            };
+
+            // If no amount column but has debit/credit, we'll compute amount
+            const useDebitCredit = col.amount < 0 && (col.debit >= 0 || col.credit >= 0);
+            if (!useDebitCredit && (col.date < 0 || col.amount < 0)) return [];
+
+            const rows = [];
+            for (let i = startRow; i < lines.length; i++) {
+                const cells = parseCSVLine(lines[i]);
+                if (cells.length === 0) continue;
+
+                let date = col.date >= 0 && col.date < cells.length ? String(cells[col.date] || '').trim() : '';
+                let description = col.description >= 0 && col.description < cells.length ? String(cells[col.description] || '').trim() : '';
+                let type = col.type >= 0 && col.type < cells.length ? String(cells[col.type] || '').trim() : '';
+                let amount = NaN;
+
+                if (useDebitCredit) {
+                    const debit = col.debit >= 0 && col.debit < cells.length ? parseFloat(String(cells[col.debit] || '').replace(/[₹,\s]/g, '')) : NaN;
+                    const credit = col.credit >= 0 && col.credit < cells.length ? parseFloat(String(cells[col.credit] || '').replace(/[₹,\s]/g, '')) : NaN;
+                    if (!isNaN(debit) && debit > 0) {
+                        amount = debit;
+                        if (!type) type = 'Payment';
+                    } else if (!isNaN(credit) && credit > 0) {
+                        amount = credit;
+                        if (!type) type = 'Receive';
+                    }
+                } else {
+                    amount = col.amount >= 0 && col.amount < cells.length ? parseFloat(String(cells[col.amount] || '').replace(/[₹,\s]/g, '')) : NaN;
+                }
+
+                if (!date || isNaN(amount)) continue;
+
+                // Normalize type
+                if (!/^receive|^income|^payment|^expense|^debit|^credit/i.test(type)) {
+                    type = 'Payment';
+                }
+                if (type.toLowerCase().startsWith('receive') || type.toLowerCase().startsWith('income') || type.toLowerCase().startsWith('credit')) {
+                    type = 'Receive';
+                } else if (type.toLowerCase().startsWith('payment') || type.toLowerCase().startsWith('expense') || type.toLowerCase().startsWith('debit')) {
+                    type = 'Payment';
+                }
+                amount = Math.abs(amount);
+
+                rows.push({ date, description, amount, type, _raw: cells.join(',') });
+            }
+            return rows;
+        }
+
+        // Validate parsed CSV rows and return with validation status
+        function validateCSVRows(rows, dateFormat) {
+            return rows.map((row, index) => {
+                const errors = [];
+                let normalizedDate = normalizeDateWithFormat(row.date, dateFormat);
+
+                if (!normalizedDate) {
+                    errors.push('Invalid date format');
+                }
+                if (isNaN(row.amount) || row.amount <= 0) {
+                    errors.push('Invalid amount');
+                }
+                if (!row.description || row.description.trim() === '') {
+                    errors.push('Missing description');
+                }
+                if (!/^Receive|Payment$/.test(row.type)) {
+                    errors.push('Invalid type');
+                }
+
+                return {
+                    ...row,
+                    rowNum: index + 1,
+                    normalizedDate,
+                    valid: errors.length === 0,
+                    errors
+                };
+            });
+        }
+
+        // Normalize date with specific format hint
+        function normalizeDateWithFormat(value, format) {
+            if (!value) return null;
+            let v = String(value).trim().replace(/\./g, '/').replace(/-/g, '/');
+
+            if (format === 'DD/MM/YYYY' || format === 'DD/MM/YY') {
+                const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(v);
+                if (dmy) {
+                    let y = dmy[3];
+                    if (y.length === 2) y = '20' + y;
+                    return `${y}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+                }
+            } else if (format === 'MM/DD/YYYY' || format === 'MM/DD/YY') {
+                const mdy = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(v);
+                if (mdy) {
+                    let y = mdy[3];
+                    if (y.length === 2) y = '20' + y;
+                    return `${y}-${mdy[1].padStart(2, '0')}-${mdy[2].padStart(2, '0')}`;
+                }
+            } else if (format === 'YYYY-MM-DD') {
+                const iso = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(v);
+                if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+            }
+
+            // Fallback to auto-detect
+            const iso = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(v);
+            if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+            const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(v);
+            if (dmy) {
+                let y = dmy[3];
+                if (y.length === 2) y = '20' + y;
+                return `${y}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+            }
+            const d = new Date(value);
+            if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+            return null;
+        }
+
+        // Detect date format from sample dates
+        function detectDateFormat(dates) {
+            const formats = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'];
+            const scores = {};
+
+            for (const fmt of formats) {
+                let valid = 0;
+                for (const date of dates.slice(0, 10)) {
+                    if (normalizeDateWithFormat(date, fmt)) valid++;
+                }
+                scores[fmt] = valid;
+            }
+
+            // Return format with highest score
+            return Object.entries(scores).sort((a, b) => b[1] - a[1])[0][0];
+        }
+
+        // Get saved bank mappings for current profile
+        function getBankMappings() {
+            const profileData = loadProfileData(state.activeProfileId);
+            return profileData.settings?.bankMappings || {};
+        }
+
+        // Save bank mapping for current profile
+        function saveBankMapping(bankName, mapping) {
+            const profileData = loadProfileData(state.activeProfileId);
+            if (!profileData.settings) profileData.settings = {};
+            if (!profileData.settings.bankMappings) profileData.settings.bankMappings = {};
+            profileData.settings.bankMappings[bankName] = mapping;
+            saveProfileData(state.activeProfileId, profileData);
+            window.markProfileDirty?.(state.activeProfileId);
+        }
+
+        // Delete bank mapping
+        function deleteBankMapping(bankName) {
+            const profileData = loadProfileData(state.activeProfileId);
+            if (profileData.settings?.bankMappings?.[bankName]) {
+                delete profileData.settings.bankMappings[bankName];
+                saveProfileData(state.activeProfileId, profileData);
+                window.markProfileDirty?.(state.activeProfileId);
+            }
+        }
+
+        // Auto-detect bank from filename or content
+        function detectBankFromFile(fileName, headerRow) {
+            const text = (fileName || '') + ' ' + (headerRow || '');
+            const banks = {
+                'HDFC Bank': /hdfc/i,
+                'ICICI Bank': /icici/i,
+                'State Bank of India': /state bank of india|\bsbi\b/i,
+                'Axis Bank': /axis bank/i,
+                'Kotak Mahindra Bank': /kotak/i,
+                'IDFC FIRST Bank': /idfc first|idfc bank/i,
+                'AU Small Finance Bank': /au small finance|\bau bank\b/i,
+                'Paytm': /paytm/i,
+                'Google Pay': /google pay|gpay/i,
+                'PhonePe': /phonepe|phone pe/i,
+                'Navi': /navi/i
+            };
+
+            for (const [bank, regex] of Object.entries(banks)) {
+                if (regex.test(text)) return bank;
+            }
+            return null;
+        }
+
+        // Enhanced duplicate detection with fuzzy matching
+        function findSimilarTransactions(newTx, existing, threshold = 0.8) {
+            const similar = [];
+            const newDesc = String(newTx.description || '').toLowerCase().trim();
+            const newTokens = newDesc.split(/\s+/).filter(t => t.length > 2);
+
+            for (const tx of existing) {
+                // Exact match (existing logic)
+                if (tx.date === newTx.date && Number(tx.amount) === Number(newTx.amount) && tx.type === newTx.type) {
+                    const existingDesc = String(tx.description || '').toLowerCase().trim();
+                    if (existingDesc === newDesc) {
+                        return { type: 'exact', transaction: tx };
+                    }
+                    // Similar description
+                    const existingTokens = existingDesc.split(/\s+/).filter(t => t.length > 2);
+                    const common = newTokens.filter(t => existingTokens.includes(t)).length;
+                    const similarity = common / Math.max(newTokens.length, existingTokens.length, 1);
+
+                    if (similarity >= threshold) {
+                        similar.push({ transaction: tx, similarity });
+                    }
+                }
+            }
+
+            similar.sort((a, b) => b.similarity - a.similarity);
+            return similar.length > 0 ? { type: 'similar', matches: similar } : { type: 'none' };
+        }
+
+        // Token similarity for descriptions
+        function tokenSimilarity(a, b) {
+            const tokensA = String(a).toLowerCase().split(/\s+/).filter(t => t.length > 2);
+            const tokensB = String(b).toLowerCase().split(/\s+/).filter(t => t.length > 2);
+            if (tokensA.length === 0 && tokensB.length === 0) return 1;
+            if (tokensA.length === 0 || tokensB.length === 0) return 0;
+            const common = tokensA.filter(t => tokensB.includes(t)).length;
+            return common / Math.max(tokensA.length, tokensB.length);
+        }
+
+        // ==========================================================
+        // CATEGORY LEARNING (from index.html - needed for CSV import auto-categorize)
+        // ==========================================================
+        const CATEGORY_LEARNING_KEY = 'ledgerflow_category_learning_v2';
+
+        function getCategoryLearning(profileId = state.activeProfileId) {
+            try {
+                return JSON.parse(localStorage.getItem(`${CATEGORY_LEARNING_KEY}_${profileId || 'global'}`) || '{}');
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function normalizeMerchantName(description = '') {
+            return String(description).toLowerCase()
+                .replace(/(?:upi|imps|neft|rtgs|pos|payment|paid|received|from|to|via|ref|txn|transaction|order|purchase)/g, ' ')
+                .replace(/[0-9]+/g, ' ').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+
+        function merchantTokens(description = '') {
+            return [...new Set(normalizeMerchantName(description).split(' ').filter(x => x.length > 2))];
+        }
+
+        function similarityScore(a, b) {
+            const A = new Set(merchantTokens(a));
+            const B = new Set(merchantTokens(b));
+            if (!A.size || !B.size) return 0;
+            let common = 0;
+            for (const x of A) if (B.has(x)) common++;
+            return common / (A.size + B.size - common);
+        }
+
+        function learnedCategory(description) {
+            try {
+                const data = getCategoryLearning();
+                const key = normalizeMerchantName(description) || String(description || '').toLowerCase().trim();
+                if (data[key]?.category) return data[key].category;
+                let best = null, bestScore = 0;
+                for (const [merchant, entry] of Object.entries(data)) {
+                    const score = similarityScore(key, merchant);
+                    if (score > bestScore) { bestScore = score; best = entry; }
+                }
+                return bestScore >= 0.5 ? best?.category || '' : '';
+            } catch (e) { return ''; }
+        }
+
+        function suggestLearnedCategory(description) {
+            const category = learnedCategory(description);
+            return category ? { category, source: 'learned', confidence: getCategoryLearning()[normalizeMerchantName(description)]?.confidence || 0.65 } : null;
+        }
+
+        // Record import batch for history/undo
+        const IMPORT_HISTORY_KEY = 'ledgerflow_import_history_v2';
+
+        function getImportHistory(profileId = state.activeProfileId) {
+            try {
+                return JSON.parse(localStorage.getItem(`${IMPORT_HISTORY_KEY}_${profileId || 'global'}`) || '[]');
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveImportHistory(items, profileId = state.activeProfileId) {
+            const normalized = Array.isArray(items) ? items.slice(0, 200) : [];
+            localStorage.setItem(`${IMPORT_HISTORY_KEY}_${profileId || 'global'}`, JSON.stringify(normalized));
+            const blob = profileId ? loadProfileData(profileId) : null;
+            if (blob) {
+                blob.importHistory = normalized;
+                saveProfileData(profileId, blob);
+            }
+        }
+
+        function recordImportBatch(profileId, transactions, meta = {}) {
+            const history = getImportHistory();
+            const batch = {
+                id: crypto.randomUUID(),
+                profileId,
+                createdAt: Date.now(),
+                transactionIds: transactions.map(t => t.id),
+                count: transactions.length,
+                source: meta.source || 'Import',
+                files: meta.files || [],
+                undone: false
+            };
+            history.unshift(batch);
+            saveImportHistory(history);
+            return batch;
+        }
+
         // Split one CSV line honoring double-quoted fields and "" escapes.
         function parseCSVLine(line) {
             const cells = [];
@@ -3730,6 +4085,425 @@
             }
             cells.push(cur);
             return cells;
+        }
+
+        // ==========================================================
+        // CSV IMPORT WITH COLUMN MAPPING (Feature 6)
+        // ==========================================================
+
+        // CSV Import state
+        let csvImportState = {
+            file: null,
+            text: '',
+            header: [],
+            mapping: {},
+            detectedBank: null,
+            dateFormat: 'DD/MM/YYYY',
+            previewRows: [],
+            validatedRows: []
+        };
+
+        // Handle CSV file selection - show column mapping UI
+        function handleImportCsv(file) {
+            if (!file) return;
+            csvImportState = {
+                file: null,
+                text: '',
+                header: [],
+                mapping: {},
+                detectedBank: null,
+                dateFormat: 'DD/MM/YYYY',
+                previewRows: [],
+                validatedRows: []
+            };
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const text = e.target.result || '';
+                csvImportState.text = text;
+                csvImportState.file = file;
+
+                // Parse header
+                const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+                if (lines.length === 0) {
+                    setImportStatus('CSV file appears to be empty.', 'error');
+                    return;
+                }
+
+                const header = parseCSVLine(lines[0]).map(h => String(h).trim());
+                csvImportState.header = header;
+
+                // Try to detect bank
+                const detectedBank = detectBankFromFile(file.name, header.join(' '));
+                csvImportState.detectedBank = detectedBank;
+
+                // Check for saved mapping
+                const savedMappings = getBankMappings();
+                let mapping = {};
+                if (detectedBank && savedMappings[detectedBank]) {
+                    mapping = { ...savedMappings[detectedBank] };
+                }
+
+                // Auto-map common columns
+                const lowerHeaders = header.map(h => h.toLowerCase());
+                const autoMap = (field, possibleNames) => {
+                    for (const name of possibleNames) {
+                        const idx = lowerHeaders.indexOf(name.toLowerCase());
+                        if (idx >= 0) return idx;
+                    }
+                    return -1;
+                };
+
+                mapping = {
+                    hasHeader: true,
+                    date: mapping.date ?? autoMap('date', ['date', 'transaction date', 'txn date', 'value date', 'posting date']),
+                    description: mapping.description ?? autoMap('description', ['description', 'narration', 'particulars', 'details', 'memo']),
+                    amount: mapping.amount ?? autoMap('amount', ['amount', 'txn amount', 'transaction amount']),
+                    debit: mapping.debit ?? autoMap('debit', ['debit', 'withdrawal', 'dr', 'debit amount']),
+                    credit: mapping.credit ?? autoMap('credit', ['credit', 'deposit', 'cr', 'credit amount']),
+                    balance: mapping.balance ?? autoMap('balance', ['balance', 'running balance', 'available balance']),
+                    type: mapping.type ?? autoMap('type', ['type', 'txn type', 'transaction type', 'cr/dr'])
+                };
+
+                csvImportState.mapping = mapping;
+
+                // Show column mapping UI
+                showCsvColumnMapping();
+            };
+            reader.readAsText(file);
+        }
+
+        // Show CSV column mapping UI
+        function showCsvColumnMapping() {
+            const area = document.getElementById('import-csv-area');
+            if (!area) return;
+
+            const { header, mapping, detectedBank, file } = csvImportState;
+            const options = ['', ...header];
+
+            const fieldLabels = {
+                date: 'Date (required)',
+                description: 'Description (required)',
+                amount: 'Amount (required)*',
+                debit: 'Debit / Withdrawal',
+                credit: 'Credit / Deposit',
+                balance: 'Balance',
+                type: 'Type (CR/DR)'
+            };
+
+            const selectOptions = (field) => {
+                const selected = mapping[field] >= 0 ? mapping[field] : '';
+                return options.map((opt, idx) => {
+                    const value = idx === 0 ? '' : idx - 1;
+                    const label = idx === 0 ? '— Select —' : opt;
+                    return `<option value="${value}" ${value === selected ? 'selected' : ''}>${escapeImport(label)}</option>`;
+                }).join('');
+            };
+
+            area.innerHTML = `
+                <div class="border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div class="font-bold text-slate-900 dark:text-white">Column Mapping</div>
+                        <span class="text-xs text-slate-500">${escapeImport(file.name)} ${detectedBank ? `· Detected: ${escapeImport(detectedBank)}` : ''}</span>
+                    </div>
+                    <p class="text-xs text-slate-500">Map CSV columns to transaction fields. *Use either Amount OR Debit+Credit columns.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        ${Object.entries(fieldLabels).map(([field, label]) => {
+                            const required = ['date', 'description', 'amount'].includes(field) ? '<span class="text-rose-500">*</span>' : '';
+                            return `
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">${label} ${required}</label>
+                                    <select id="csv-map-${field}" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm" onchange="updateCsvMapping('${field}', this.value)">
+                                        ${selectOptions(field)}
+                                    </select>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="csv-save-mapping" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" ${detectedBank ? '' : 'disabled'}>
+                        <label for="csv-save-mapping" class="text-sm text-slate-700 dark:text-slate-300">Save mapping for "${escapeImport(detectedBank || 'this bank')}"</label>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="previewCsvImport()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl flex-1">Preview Import</button>
+                        <button type="button" onclick="cancelCsvImport()" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold">Cancel</button>
+                    </div>
+                </div>
+            `;
+            area.classList.remove('hidden');
+
+            // Also hide SMS area if visible
+            const smsArea = document.getElementById('import-sms-area');
+            if (smsArea) smsArea.classList.add('hidden');
+        }
+
+        // Update CSV mapping from dropdown
+        function updateCsvMapping(field, value) {
+            csvImportState.mapping[field] = value === '' ? -1 : parseInt(value, 10);
+        }
+
+        // Cancel CSV import
+        function cancelCsvImport() {
+            const area = document.getElementById('import-csv-area');
+            if (area) {
+                area.classList.add('hidden');
+                area.innerHTML = '';
+            }
+            const input = document.getElementById('import-csv-input');
+            if (input) input.value = '';
+            csvImportState = {
+                file: null,
+                text: '',
+                header: [],
+                mapping: {},
+                detectedBank: null,
+                dateFormat: 'DD/MM/YYYY',
+                previewRows: [],
+                validatedRows: []
+            };
+            setImportStatus('', '');
+        }
+
+        // Preview CSV import with validation
+        function previewCsvImport() {
+            const { text, mapping, header, detectedBank } = csvImportState;
+
+            // Check required fields
+            if (mapping.date < 0) { setImportStatus('Please map the Date column.', 'error'); return; }
+            if (mapping.description < 0) { setImportStatus('Please map the Description column.', 'error'); return; }
+            if (mapping.amount < 0 && (mapping.debit < 0 || mapping.credit < 0)) {
+                setImportStatus('Please map either Amount column, or both Debit and Credit columns.', 'error');
+                return;
+            }
+
+            // Parse with mapping
+            const rows = parseCSVWithMapping(text, mapping);
+            if (rows.length === 0) {
+                setImportStatus('No valid transactions found. Check your column mapping.', 'error');
+                return;
+            }
+
+            // Detect date format from sample
+            const sampleDates = rows.slice(0, 20).map(r => r.date);
+            const detectedFormat = detectDateFormat(sampleDates);
+            csvImportState.dateFormat = detectedFormat;
+
+            // Validate rows
+            const validated = validateCSVRows(rows, detectedFormat);
+            csvImportState.previewRows = rows;
+            csvImportState.validatedRows = validated;
+
+            // Save mapping if requested
+            if (detectedBank && document.getElementById('csv-save-mapping')?.checked) {
+                saveBankMapping(detectedBank, mapping);
+                setImportStatus(`Mapping saved for ${detectedBank}. Previewing ${validated.length} rows...`, 'success');
+            } else {
+                setImportStatus(`Previewing ${validated.length} rows...`, 'info');
+            }
+
+            // Show preview
+            showCsvPreview(validated);
+        }
+
+        // Show CSV preview with validation errors
+        function showCsvPreview(validatedRows) {
+            const preview = document.getElementById('import-preview');
+            if (!preview) return;
+
+            const validCount = validatedRows.filter(r => r.valid).length;
+            const errorCount = validatedRows.length - validCount;
+
+            const rowsHtml = validatedRows.map((row, idx) => {
+                const errorHtml = row.errors.length > 0
+                    ? `<span class="text-rose-500 text-xs" title="${escapeImport(row.errors.join('; '))}">⚠ ${row.errors.join(', ')}</span>`
+                    : '<span class="text-emerald-500 text-xs">✓ Valid</span>';
+
+                return `<tr class="border-t border-slate-100 dark:border-slate-800 ${!row.valid ? 'bg-rose-50/50 dark:bg-rose-950/20' : ''}">
+                    <td class="p-2 text-center"><input type="checkbox" data-csv-index="${idx}" ${row.valid ? 'checked' : ''} ${!row.valid ? 'disabled' : ''}></td>
+                    <td class="p-2 text-xs">${row.rowNum}</td>
+                    <td class="p-2 text-xs">${escapeImport(row.normalizedDate || row.date)}</td>
+                    <td class="p-2 text-xs max-w-xs truncate" title="${escapeImport(row.description)}">${escapeImport(row.description)}</td>
+                    <td class="p-2 text-xs">${row.type === 'Receive' ? 'Receive' : 'Payment'}</td>
+                    <td class="p-2 text-xs font-bold text-right">${formatCurrency(row.amount)}</td>
+                    <td class="p-2 text-xs">${errorHtml}</td>
+                </tr>`;
+            }).join('');
+
+            // Hide CSV mapping area
+            const csvArea = document.getElementById('import-csv-area');
+            if (csvArea) csvArea.classList.add('hidden');
+
+            // Check for categories feature
+            const categoriesEnabled = loadProfileData(state.activeProfileId).settings?.featureCategories !== false;
+            const categoryAutoMode = loadProfileData(state.activeProfileId).settings?.categoryAutoMode || 'manual';
+
+            preview.innerHTML = `
+                <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                    <div class="p-3 bg-slate-50 dark:bg-slate-800 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+                        <div>
+                            <div class="font-bold text-sm text-slate-900 dark:text-white">Review ${validatedRows.length} transaction${validatedRows.length===1?'':'s'} (${validCount} valid, ${errorCount} with errors)</div>
+                            <div class="text-xs text-slate-500 mt-1">Only valid rows with checkboxes can be imported. Fix mapping if needed.</div>
+                        </div>
+                        <select id="import-profile-select" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+                            ${getActiveProfiles().map(p => `<option value="${p.id}" ${p.id===state.activeProfileId?'selected':''}>${escapeImport(p.name)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="max-h-72 overflow-auto">
+                        <table class="w-full">
+                            <thead class="sticky top-0 bg-white dark:bg-slate-900 text-xs text-slate-500">
+                                <tr>
+                                    <th class="p-2">✓</th>
+                                    <th class="p-2 text-left">#</th>
+                                    <th class="p-2 text-left">Date</th>
+                                    <th class="p-2 text-left">Description</th>
+                                    <th class="p-2 text-left">Type</th>
+                                    <th class="p-2 text-right">Amount</th>
+                                    <th class="p-2 text-left">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>
+                    <div class="p-3 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
+                        <div class="flex flex-wrap gap-2">
+                            ${categoriesEnabled && categoryAutoMode !== 'manual' ? `
+                                <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                                    <input type="checkbox" id="csv-auto-categorize" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                    Auto-categorize (${categoryAutoMode})
+                                </label>
+                            ` : ''}
+                            <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                                <input type="checkbox" id="csv-mark-verified" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                Mark as verified (for bank reconciliation)
+                            </label>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="backToCsvMapping()" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold">Back to Mapping</button>
+                            <button type="button" onclick="commitCsvImport()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Import Selected (${validCount})</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            preview.classList.remove('hidden');
+        }
+
+        // Go back to column mapping
+        function backToCsvMapping() {
+            const preview = document.getElementById('import-preview');
+            if (preview) preview.classList.add('hidden');
+            showCsvColumnMapping();
+        }
+
+        // Commit CSV import
+        function commitCsvImport() {
+            const profileId = document.getElementById('import-profile-select')?.value;
+            if (!profileId) { setImportStatus('Select a profile first.', 'error'); return; }
+
+            const selectedIndices = [...document.querySelectorAll('[data-csv-index]:checked')].map(el => parseInt(el.dataset.csvIndex, 10));
+            if (selectedIndices.length === 0) { setImportStatus('Select at least one transaction.', 'error'); return; }
+
+            const autoCategorize = document.getElementById('csv-auto-categorize')?.checked !== false;
+            const markVerified = document.getElementById('csv-mark-verified')?.checked === true;
+
+            const targetBlob = profileId === state.activeProfileId ? { transactions: state.transactions } : loadProfileData(profileId);
+            const existing = Array.isArray(targetBlob.transactions) ? targetBlob.transactions : [];
+
+            const newTx = [];
+            const skipped = [];
+            const now = Date.now();
+
+            for (const idx of selectedIndices) {
+                const row = csvImportState.validatedRows[idx];
+                if (!row || !row.valid) continue;
+
+                const tx = {
+                    id: crypto.randomUUID(),
+                    date: row.normalizedDate,
+                    type: row.type,
+                    description: row.description,
+                    amount: row.amount,
+                    timestamp: now,
+                    source: 'CSV Import',
+                    category: '',
+                    tags: '',
+                    note: markVerified ? 'Verified on import' : '',
+                    attachment: null
+                };
+
+                // Auto-categorize if enabled
+                if (autoCategorize && state.featureCategories !== false && state.categoryAutoMode !== 'manual') {
+                    const suggested = suggestLearnedCategory(tx.description);
+                    if (suggested) {
+                        tx.category = suggested.category;
+                        tx.categorySource = 'auto';
+                    }
+                }
+
+                // Check for duplicates
+                const dupCheck = findSimilarTransactions(tx, existing);
+                if (dupCheck.type === 'exact') {
+                    skipped.push({ ...tx, reason: 'Exact duplicate' });
+                    continue;
+                } else if (dupCheck.type === 'similar' && dupCheck.matches.length > 0) {
+                    // For similar matches, we could show a review UI, but for now just import with note
+                    tx.note = (tx.note ? tx.note + '; ' : '') + `Similar to: ${dupCheck.matches[0].transaction.description}`;
+                }
+
+                newTx.push(tx);
+            }
+
+            if (newTx.length === 0) {
+                setImportStatus(`Nothing imported: all ${selectedIndices.length} selected transaction(s) were duplicates or invalid.`, 'error');
+                return;
+            }
+
+            // Create local backup before bulk import (Feature 10)
+            createLocalBackup(state.activeProfileId, 'before-csv-import');
+
+            // Push undo for entire batch
+            pushUndo(`CSV import (${newTx.length} transaction${newTx.length === 1 ? '' : 's'})`);
+
+            if (profileId === state.activeProfileId) {
+                state.transactions.push(...newTx);
+                saveState();
+                renderApp();
+                if (state.autoSync && resolveSyncTarget()) scheduleUpload();
+            } else {
+                targetBlob.transactions = [...existing, ...newTx];
+                saveProfileData(profileId, targetBlob);
+                renderProfileSwitcher();
+            }
+
+            // Record in import history
+            recordImportBatch(profileId, newTx, {
+                source: 'CSV Import',
+                file: csvImportState.file?.name,
+                bank: csvImportState.detectedBank,
+                skipped: skipped.length
+            });
+
+            // Close preview
+            const preview = document.getElementById('import-preview');
+            if (preview) preview.classList.add('hidden');
+
+            setImportStatus(`${newTx.length} transaction${newTx.length === 1 ? '' : 's'} imported successfully${skipped.length ? `; ${skipped.length} duplicate(s) skipped` : ''}.`, 'success');
+            if (skipped.length > 0) {
+                setTimeout(() => showModal('success', 'Import Completed', `${newTx.length} transaction(s) imported and ${skipped.length} possible duplicate(s) skipped.`), 100);
+            }
+
+            // Reset CSV state
+            csvImportState = {
+                file: null,
+                text: '',
+                header: [],
+                mapping: {},
+                detectedBank: null,
+                dateFormat: 'DD/MM/YYYY',
+                previewRows: [],
+                validatedRows: []
+            };
+            const csvInput = document.getElementById('import-csv-input');
+            if (csvInput) csvInput.value = '';
         }
 
         // Parse CSV text, dedupe against current transactions, and append the new rows.
@@ -5394,7 +6168,11 @@
                         <button type="button" onclick="closeTransactionImport()" class="text-2xl text-slate-400 hover:text-slate-700 dark:hover:text-white">×</button>
                       </div>
                       <div class="p-5 space-y-5">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <label class="cursor-pointer rounded-xl border-2 border-dashed border-emerald-300 dark:border-emerald-800 p-5 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-colors">
+                            <input id="import-csv-input" type="file" accept=".csv,text/csv" class="hidden" onchange="handleImportCsv(this.files[0])">
+                            <div class="text-2xl mb-2">📊</div><div class="font-bold text-slate-900 dark:text-white">Import CSV File</div><div class="text-xs text-slate-500 mt-1">Bank statements with column mapping</div>
+                          </label>
                           <label class="cursor-pointer rounded-xl border-2 border-dashed border-emerald-300 dark:border-emerald-800 p-5 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-colors">
                             <input id="import-pdf-input" type="file" accept="application/pdf,.pdf" class="hidden" onchange="handleImportPdf(this.files[0])">
                             <div class="text-2xl mb-2">📄</div><div class="font-bold text-slate-900 dark:text-white">Import PDF Statement</div><div class="text-xs text-slate-500 mt-1">Paytm, GPay, PhonePe, Navi and bank statements</div>
@@ -5404,6 +6182,7 @@
                           </button>
                         </div>
                         <div id="import-status" class="hidden text-sm rounded-xl p-3"></div>
+                        <div id="import-csv-area" class="hidden space-y-3"></div>
                         <div id="import-sms-area" class="hidden space-y-3">
                           <textarea id="import-sms-text" rows="5" placeholder="Paste a bank, UPI or payment transaction message here..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 p-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
                           <button type="button" onclick="parseImportSms()" class="lf-cta bg-emerald-600 text-white font-bold px-4 py-2.5 rounded-xl">Read Message</button>
@@ -5416,6 +6195,8 @@
             modal.classList.remove('hidden');
             importDraft = [];
             const preview = document.getElementById('import-preview'); if (preview) preview.classList.add('hidden');
+            const csvArea = document.getElementById('import-csv-area'); if (csvArea) csvArea.classList.add('hidden');
+            const smsArea = document.getElementById('import-sms-area'); if (smsArea) smsArea.classList.add('hidden');
             setImportStatus('', '');
         }
         function closeTransactionImport() { document.getElementById('transaction-import-modal')?.classList.add('hidden'); }
@@ -5576,3 +6357,701 @@
         (function consumePendingSharedText(){
             try{ const text=localStorage.getItem('ledgerflow_pending_share_text'); if(text){localStorage.removeItem('ledgerflow_pending_share_text'); setTimeout(()=>window.dispatchEvent(new CustomEvent('ledgerflow-share',{detail:{text}})),600);} }catch(e){}
         })();
+
+        // ============================================================
+        // ONBOARDING (Feature 8)
+        // ============================================================
+
+        // Sample data for "Try with sample data" mode
+        const SAMPLE_TRANSACTIONS = [
+            { id: crypto.randomUUID(), date: '2026-10-01', type: 'Receive', description: 'Salary', amount: 75000, timestamp: Date.now() - 2592000000, category: 'Salary', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-02', type: 'Payment', description: 'Rent', amount: 25000, timestamp: Date.now() - 2505600000, category: 'Rent', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-03', type: 'Payment', description: 'Groceries - BigBasket', amount: 3200, timestamp: Date.now() - 2419200000, category: 'Groceries', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-05', type: 'Payment', description: 'Electricity Bill', amount: 1800, timestamp: Date.now() - 2246400000, category: 'Utilities', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-06', type: 'Payment', description: 'Metro Card Recharge', amount: 1500, timestamp: Date.now() - 2160000000, category: 'Transport', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-08', type: 'Payment', description: 'Zomato Order', amount: 650, timestamp: Date.now() - 2073600000, category: 'Food', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-10', type: 'Payment', description: 'Amazon Purchase', amount: 2400, timestamp: Date.now() - 1814400000, category: 'Shopping', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-12', type: 'Payment', description: 'Netflix Subscription', amount: 499, timestamp: Date.now() - 1641600000, category: 'Entertainment', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-15', type: 'Payment', description: 'Doctor Visit', amount: 1200, timestamp: Date.now() - 1382400000, category: 'Health', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-18', type: 'Payment', description: 'Uber to Airport', amount: 800, timestamp: Date.now() - 1123200000, category: 'Transport', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-20', type: 'Payment', description: 'Groceries - DMart', amount: 4100, timestamp: Date.now() - 950400000, category: 'Groceries', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-22', type: 'Payment', description: 'Phone Bill - Jio', amount: 399, timestamp: Date.now() - 777600000, category: 'Utilities', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-25', type: 'Payment', description: 'Movie Tickets', amount: 900, timestamp: Date.now() - 518400000, category: 'Entertainment', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-28', type: 'Payment', description: 'Medicines', amount: 750, timestamp: Date.now() - 259200000, category: 'Health', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-10-30', type: 'Receive', description: 'Freelance Project', amount: 15000, timestamp: Date.now() - 86400000, category: 'Salary', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-11-01', type: 'Payment', description: 'Rent', amount: 25000, timestamp: Date.now(), category: 'Rent', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-11-02', type: 'Payment', description: 'Groceries', amount: 2800, timestamp: Date.now(), category: 'Groceries', tags: '' },
+            { id: crypto.randomUUID(), date: '2026-11-03', type: 'Payment', description: 'Lunch with colleagues', amount: 1200, timestamp: Date.now(), category: 'Food', tags: '' },
+        ];
+
+        function getSampleData() {
+            return SAMPLE_TRANSACTIONS.map(tx => ({
+                ...tx,
+                id: crypto.randomUUID(),
+                timestamp: Date.now(),
+                createdAt: Date.now(),
+                updatedAt: Date.now()
+            }));
+        }
+
+        function createSampleProfile() {
+            const profileId = crypto.randomUUID();
+            const profile = {
+                id: profileId,
+                name: 'Sample Ledger',
+                color: 0, // Green
+                profileOrder: 0,
+                isMainProfile: true,
+                archived: false,
+                archivedAt: null,
+                updatedAt: Date.now(),
+                createdAt: Date.now()
+            };
+
+            const profiles = getProfiles();
+            profiles.push(profile);
+            saveProfiles(profiles);
+
+            const sampleData = getSampleData();
+            saveProfileData(profileId, {
+                transactions: sampleData,
+                reconcileDate: '',
+                reconcileEnabled: true,
+                sheetId: '',
+                sheetUrl: '',
+                tabName: '',
+                autoSync: true,
+                lastSyncTime: null,
+                lastSyncTimestamp: 0,
+                settings: {
+                    currency: 'INR',
+                    numberFormat: 'indian',
+                    onboardingCompleted: true,
+                    onboardingStep: 5,
+                    sampleDataMode: true
+                }
+            });
+
+            state.activeProfileId = profileId;
+            localStorage.setItem('lf_active_profile', profileId);
+            loadActiveProfileIntoState();
+            renderProfileManager();
+            renderProfileSwitcher();
+            renderApp();
+            switchTab('dashboard');
+
+            // Show banner about sample data
+            showSampleDataBanner();
+        }
+
+        function showSampleDataBanner() {
+            const existing = document.getElementById('sample-data-banner');
+            if (existing) return;
+
+            const banner = document.createElement('div');
+            banner.id = 'sample-data-banner';
+            banner.className = 'fixed top-0 left-0 right-0 z-50 bg-amber-100 dark:bg-amber-900/50 border-b border-amber-300 dark:border-amber-700 px-4 py-3';
+            banner.innerHTML = `
+                <div class="max-w-6xl mx-auto flex items-center justify-between gap-4 text-sm">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-5 h-5 text-amber-700 dark:text-amber-300 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        <span class="font-medium text-amber-800 dark:text-amber-200">You're viewing <strong>Sample Ledger</strong> — fictional data to try LedgerFlow.</span>
+                    </div>
+                    <button type="button" onclick="deleteSampleProfile()" class="lf-danger-btn text-amber-800 dark:text-amber-200 font-bold px-3 py-1.5 rounded-lg hover:bg-amber-200 dark:hover:bg-amber-800/30 transition-colors">Delete Sample Profile</button>
+                </div>
+            `;
+
+            // Insert after header
+            const header = document.getElementById('app-header');
+            if (header) {
+                header.insertAdjacentElement('afterend', banner);
+            } else {
+                document.body.prepend(banner);
+            }
+        }
+
+        function hideSampleDataBanner() {
+            const banner = document.getElementById('sample-data-banner');
+            if (banner) banner.remove();
+        }
+
+        function deleteSampleProfile() {
+            const profile = getProfiles().find(p => p.name === 'Sample Ledger');
+            if (!profile) return;
+
+            showModal('warning', 'Delete Sample Profile', 'This will permanently remove the sample profile and all its fictional transactions. You can restore it from "Recently Deleted" within 30 days.', 'Delete', async () => {
+                // Use existing delete profile logic
+                const profiles = getProfiles().filter(p => p.id !== profile.id);
+                saveProfiles(profiles);
+
+                // Add to recently deleted
+                const deletedItem = {
+                    id: crypto.randomUUID(),
+                    type: 'profile',
+                    deletedAt: Date.now(),
+                    name: profile.name,
+                    color: profile.color,
+                    transactions: loadProfileData(profile.id).transactions || [],
+                    reconcileDate: loadProfileData(profile.id).reconcileDate || '',
+                    reconcileEnabled: loadProfileData(profile.id).reconcileEnabled || true,
+                    kind: 'profile',
+                    transactionCount: (loadProfileData(profile.id).transactions || []).length
+                };
+
+                const recentlyDeleted = JSON.parse(localStorage.getItem('lf_recently_deleted') || '[]');
+                recentlyDeleted.unshift(deletedItem);
+                while (recentlyDeleted.length > 50) recentlyDeleted.pop();
+                localStorage.setItem('lf_recently_deleted', JSON.stringify(recentlyDeleted));
+
+                // Switch to another profile or create new
+                if (profiles.length > 0) {
+                    await switchProfile(profiles[0].id);
+                } else {
+                    // Create a fresh profile
+                    await createProfile({ preventDefault: () => {}, target: { querySelector: () => ({ value: 'Personal' }) } });
+                }
+
+                hideSampleDataBanner();
+                renderProfileManager();
+                showModal('success', 'Sample Profile Deleted', 'The sample profile has been moved to Recently Deleted. You can restore it within 30 days.');
+            });
+        }
+
+        function checkAndShowOnboarding() {
+            if (!state.activeProfileId) return;
+
+            const blob = loadProfileData(state.activeProfileId);
+            const settings = blob.settings || {};
+
+            // Don't show onboarding if already completed, or if profile has transactions
+            if (settings.onboardingCompleted || (state.transactions && state.transactions.length > 0)) {
+                return;
+            }
+
+            // Show onboarding modal
+            showOnboardingModal(0);
+        }
+
+        function showOnboardingModal(step) {
+            const steps = [
+                {
+                    title: 'Welcome to LedgerFlow',
+                    content: `
+                        <div class="text-center mb-6">
+                            <div class="mx-auto mb-4 w-20 h-20 rounded-2xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
+                                <img src="icon-192.png" alt="LedgerFlow" class="w-12 h-12">
+                            </div>
+                            <h3 class="text-xl font-bold text-slate-900 dark:text-white">Track your money, your way.</h3>
+                            <p class="mt-2 text-slate-600 dark:text-slate-400">LedgerFlow is a private personal ledger. Your data lives in your Google Drive — we never see it.</p>
+                        </div>
+                        <div class="space-y-3 mb-6 p-4 rounded-xl bg-slate-50 dark:bg-slate-800">
+                            <p class="font-semibold text-slate-900 dark:text-white">What you can do:</p>
+                            <ul class="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-400 text-left">
+                                <li>• Record income and payments</li>
+                                <li>• View balances and cash-flow reports</li>
+                                <li>• Create multiple profiles (Personal, Business, Travel)</li>
+                                <li>• Optional: Categories, Budgets, Recurring, Goals</li>
+                                <li>• Sync across devices with Google Drive</li>
+                            </ul>
+                        </div>
+                    `,
+                    buttons: [
+                        { text: 'Try with Sample Data', variant: 'secondary', onclick: 'startSampleDataMode()' },
+                        { text: 'Get Started', variant: 'primary', onclick: 'nextOnboardingStep(1)' }
+                    ],
+                    showSkip: true
+                },
+                {
+                    title: 'Create Your First Profile',
+                    content: `
+                        <p class="text-slate-600 dark:text-slate-400 mb-4">Profiles keep your ledgers separate. Start with one — you can add more later.</p>
+                        <form onsubmit="createOnboardingProfile(event)" class="space-y-3">
+                            <input type="text" id="onboarding-profile-name" placeholder="Profile name (e.g. Personal, Business)" maxlength="40" required class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" aria-label="Profile name">
+                            <div class="grid grid-cols-3 gap-2">
+                                ${PROFILE_COLORS.map((color, i) => `
+                                    <button type="button" onclick="selectOnboardingProfileColor(${i})" data-onboarding-color="${i}" class="w-10 h-10 rounded-xl border-2 ${i === 0 ? 'border-emerald-500' : 'border-transparent'} transition-all" style="background: ${color}" aria-label="Color ${i + 1}" aria-pressed="${i === 0}"></button>
+                                `).join('')}
+                            </div>
+                        </form>
+                    `,
+                    buttons: [
+                        { text: 'Back', variant: 'secondary', onclick: 'prevOnboardingStep()' },
+                        { text: 'Skip', variant: 'ghost', onclick: 'skipOnboarding()' },
+                        { text: 'Next', variant: 'primary', onclick: 'nextOnboardingStep(2)', id: 'onboarding-next-btn', disabled: true }
+                    ],
+                    showSkip: false
+                },
+                {
+                    title: 'Add Your First Transaction',
+                    content: `
+                        <p class="text-slate-600 dark:text-slate-400 mb-4">Let's add a transaction to see how it works. You can skip this if you prefer.</p>
+                        <form onsubmit="createOnboardingTransaction(event)" class="space-y-3">
+                            <input type="date" id="onboarding-tx-date" value="${new Date().toISOString().split('T')[0]}" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" max="${new Date().toISOString().split('T')[0]}">
+                            <div class="flex gap-2">
+                                <label class="flex-1 flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer" onclick="document.getElementById('onboarding-tx-type-receive').checked=true">
+                                    <input type="radio" name="onboarding-tx-type" id="onboarding-tx-type-receive" value="Receive" class="sr-only">
+                                    <span class="font-semibold text-emerald-600">Receive</span>
+                                </label>
+                                <label class="flex-1 flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer" onclick="document.getElementById('onboarding-tx-type-payment').checked=true">
+                                    <input type="radio" name="onboarding-tx-type" id="onboarding-tx-type-payment" value="Payment" checked class="sr-only">
+                                    <span class="font-semibold text-rose-600">Payment</span>
+                                </label>
+                            </div>
+                            <input type="text" id="onboarding-tx-desc" placeholder="Description (e.g. Salary, Rent, Groceries)" maxlength="100" required class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                            <input type="number" id="onboarding-tx-amount" placeholder="Amount" min="0.01" step="0.01" required class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                            ${state.currency !== 'INR' ? '' : '<p class="text-xs text-slate-500 dark:text-slate-400">Amounts use Indian number grouping (₹1,00,000). Change in Settings → Display.</p>'}
+                        </form>
+                    `,
+                    buttons: [
+                        { text: 'Back', variant: 'secondary', onclick: 'prevOnboardingStep()' },
+                        { text: 'Skip', variant: 'ghost', onclick: 'skipOnboarding()' },
+                        { text: 'Next', variant: 'primary', onclick: 'nextOnboardingStep(3)' }
+                    ],
+                    showSkip: false
+                },
+                {
+                    title: 'Explore Reports',
+                    content: `
+                        <div class="text-center mb-6">
+                            <div class="mx-auto mb-4 w-20 h-20 rounded-2xl bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center">
+                                <svg class="w-10 h-10 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                            </div>
+                            <h3 class="text-xl font-bold text-slate-900 dark:text-white">See where your money goes</h3>
+                            <p class="mt-2 text-slate-600 dark:text-slate-400">The Reports tab shows cash flow, category breakdowns, top expenses, and month-over-month trends.</p>
+                        </div>
+                        <div class="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+                            <p>• <strong>Overview:</strong> Key metrics at a glance</p>
+                            <p>• <strong>Categories:</strong> Spending by category with charts</p>
+                            <p>• <strong>Top Transactions:</strong> Largest expenses</p>
+                            <p>• <strong>Month-over-Month:</strong> Compare income/expenses across months</p>
+                            <p>• <strong>Net Worth Trend:</strong> Balance over time</p>
+                        </div>
+                    `,
+                    buttons: [
+                        { text: 'Back', variant: 'secondary', onclick: 'prevOnboardingStep()' },
+                        { text: 'Skip', variant: 'ghost', onclick: 'skipOnboarding()' },
+                        { text: 'Next', variant: 'primary', onclick: 'nextOnboardingStep(4)' }
+                    ],
+                    showSkip: false
+                },
+                {
+                    title: 'Enable Optional Features',
+                    content: `
+                        <p class="text-slate-600 dark:text-slate-400 mb-4">LedgerFlow has optional features you can turn on anytime. Each stores data in your Google Sheet and syncs across devices.</p>
+                        <div class="space-y-2">
+                            ${[
+                                { key: 'featureCategories', label: 'Categories', desc: 'Organize transactions. Enables auto-categorisation.' },
+                                { key: 'featureBudgets', label: 'Budgets', desc: 'Track monthly limits with alerts at 80% and 100%.' },
+                                { key: 'featureRecurring', label: 'Recurring Transactions', desc: 'Auto-post or remind for repeating payments.' },
+                                { key: 'featureAttachments', label: 'Attachments & Notes', desc: 'Attach receipts, PDFs, or text notes to transactions.' },
+                                { key: 'featureGoals', label: 'Savings Goals', desc: 'Track progress toward savings targets.' }
+                            ].map(f => `
+                                <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700">
+                                    <input type="checkbox" name="onboarding-feature" value="${f.key}" class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" ${f.key === 'featureCategories' ? 'checked' : ''}>
+                                    <div>
+                                        <div class="font-semibold text-slate-900 dark:text-white">${f.label}</div>
+                                        <div class="text-xs text-slate-500 dark:text-slate-400">${f.desc}</div>
+                                    </div>
+                                </label>
+                            `).join('')}
+                        </div>
+                    `,
+                    buttons: [
+                        { text: 'Back', variant: 'secondary', onclick: 'prevOnboardingStep()' },
+                        { text: 'Finish', variant: 'primary', onclick: 'finishOnboarding()' }
+                    ],
+                    showSkip: false
+                }
+            ];
+
+            const stepData = steps[step];
+            if (!stepData) return;
+
+            const modal = document.createElement('div');
+            modal.id = 'onboarding-modal';
+            modal.className = 'fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-labelledby', 'onboarding-title');
+            modal.innerHTML = `
+                <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl max-h-[90vh] overflow-y-auto">
+                    <div class="p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 id="onboarding-title" class="text-xl font-bold text-slate-900 dark:text-white">${stepData.title}</h2>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">Step ${step + 1} of ${steps.length}</span>
+                        </div>
+                        <div class="prose dark:prose-invert max-w-none">${stepData.content}</div>
+                        <div class="mt-6 flex flex-col sm:flex-row gap-3 justify-end">
+                            ${stepData.buttons.map(btn => `
+                                <button type="button" onclick="${btn.onclick}" class="lf-cta ${btn.variant === 'primary' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : btn.variant === 'secondary' ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'} px-4 py-2.5 rounded-xl text-sm font-bold ${btn.disabled ? 'opacity-50 cursor-not-allowed' : ''}" ${btn.id ? `id="${btn.id}"` : ''} ${btn.disabled ? 'disabled' : ''}>${btn.text}</button>
+                            `).join('')}
+                        </div>
+                        ${stepData.showSkip ? `
+                            <div class="mt-4 text-center">
+                                <button type="button" onclick="skipOnboarding()" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">Skip onboarding</button>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+
+            // Remove existing modal
+            const existing = document.getElementById('onboarding-modal');
+            if (existing) existing.remove();
+
+            document.body.appendChild(modal);
+
+            // Trap focus
+            setTimeout(() => {
+                const firstFocusable = modal.querySelector('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+                firstFocusable?.focus();
+            }, 100);
+        }
+
+        let onboardingProfileColor = 0;
+
+        function selectOnboardingProfileColor(index) {
+            onboardingProfileColor = index;
+            document.querySelectorAll('[data-onboarding-color]').forEach((btn, i) => {
+                btn.classList.toggle('border-emerald-500', i === index);
+                btn.classList.toggle('border-transparent', i !== index);
+                btn.setAttribute('aria-pressed', i === index);
+            });
+            const nextBtn = document.getElementById('onboarding-next-btn');
+            if (nextBtn) nextBtn.disabled = false;
+        }
+
+        function createOnboardingProfile(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('onboarding-profile-name');
+            const name = nameInput?.value?.trim();
+            if (!name) return;
+
+            const profileId = crypto.randomUUID();
+            const profile = {
+                id: profileId,
+                name,
+                color: onboardingProfileColor,
+                profileOrder: 0,
+                isMainProfile: true,
+                archived: false,
+                archivedAt: null,
+                updatedAt: Date.now(),
+                createdAt: Date.now()
+            };
+
+            const profiles = getProfiles();
+            profiles.push(profile);
+            saveProfiles(profiles);
+
+            saveProfileData(profileId, {
+                transactions: [],
+                reconcileDate: '',
+                reconcileEnabled: true,
+                sheetId: '',
+                sheetUrl: '',
+                tabName: '',
+                autoSync: true,
+                lastSyncTime: null,
+                lastSyncTimestamp: 0,
+                settings: {
+                    currency: 'INR',
+                    numberFormat: 'indian',
+                    onboardingCompleted: false,
+                    onboardingStep: 1
+                }
+            });
+
+            state.activeProfileId = profileId;
+            localStorage.setItem('lf_active_profile', profileId);
+            loadActiveProfileIntoState();
+            renderProfileManager();
+            renderProfileSwitcher();
+            nextOnboardingStep(2);
+        }
+
+        function createOnboardingTransaction(event) {
+            event.preventDefault();
+            const date = document.getElementById('onboarding-tx-date')?.value;
+            const type = document.querySelector('input[name="onboarding-tx-type"]:checked')?.value || 'Payment';
+            const desc = document.getElementById('onboarding-tx-desc')?.value?.trim();
+            const amount = parseFloat(document.getElementById('onboarding-tx-amount')?.value);
+
+            if (!date || !desc || isNaN(amount) || amount <= 0) {
+                showModal('error', 'Incomplete Fields', 'Please fill out all fields.');
+                return;
+            }
+
+            const newTx = { id: crypto.randomUUID(), date, description: desc, type, amount, timestamp: Date.now() };
+            state.transactions.push(newTx);
+            saveState();
+            renderApp();
+            nextOnboardingStep(3);
+        }
+
+        function nextOnboardingStep(step) {
+            const modal = document.getElementById('onboarding-modal');
+            if (modal) modal.remove();
+            showOnboardingModal(step);
+        }
+
+        function prevOnboardingStep() {
+            // Get current step from modal title
+            const modal = document.getElementById('onboarding-modal');
+            if (!modal) return;
+            const titleEl = modal.querySelector('#onboarding-title');
+            if (!titleEl) return;
+
+            const stepText = titleEl.textContent;
+            const match = stepText.match(/Step (\d+) of/);
+            if (!match) return;
+            const currentStep = parseInt(match[1]) - 1;
+            if (currentStep > 0) {
+                modal.remove();
+                showOnboardingModal(currentStep - 1);
+            }
+        }
+
+        function skipOnboarding() {
+            const modal = document.getElementById('onboarding-modal');
+            if (modal) modal.remove();
+
+            // Mark onboarding as completed
+            const blob = loadProfileData(state.activeProfileId);
+            if (!blob.settings) blob.settings = {};
+            blob.settings.onboardingCompleted = true;
+            blob.settings.onboardingStep = 5;
+            saveProfileData(state.activeProfileId, blob);
+
+            showModal('success', 'Welcome to LedgerFlow!', 'You can replay the onboarding anytime from Settings → Onboarding.');
+        }
+
+        function finishOnboarding() {
+            const modal = document.getElementById('onboarding-modal');
+            if (!modal) return;
+
+            // Read feature checkboxes
+            const features = {};
+            modal.querySelectorAll('input[name="onboarding-feature"]').forEach(cb => {
+                features[cb.value] = cb.checked;
+            });
+
+            // Save features to settings
+            const blob = loadProfileData(state.activeProfileId);
+            if (!blob.settings) blob.settings = {};
+            blob.settings.onboardingCompleted = true;
+            blob.settings.onboardingStep = 5;
+            blob.settings.featureCategories = features.featureCategories !== false;
+            blob.settings.featureBudgets = features.featureBudgets === true;
+            blob.settings.featureRecurring = features.featureRecurring === true;
+            blob.settings.featureAttachments = features.featureAttachments === true;
+            blob.settings.featureGoals = features.featureGoals === true;
+            saveProfileData(state.activeProfileId, blob);
+
+            // Update optional features UI
+            renderOptionalFeatures();
+
+            modal.remove();
+            showModal('success', 'All Set!', 'Your LedgerFlow is ready. Tap the Reports tab to see charts, or Settings to adjust features.');
+        }
+
+        function startSampleDataMode() {
+            const modal = document.getElementById('onboarding-modal');
+            if (modal) modal.remove();
+            createSampleProfile();
+        }
+
+        function replayOnboarding() {
+            const blob = loadProfileData(state.activeProfileId);
+            if (!blob.settings) blob.settings = {};
+            blob.settings.onboardingCompleted = false;
+            blob.settings.onboardingStep = 0;
+            saveProfileData(state.activeProfileId, blob);
+            showOnboardingModal(0);
+        }
+
+        // ==========================================================
+        // DISPLAY SETTINGS & GOOGLE ACCOUNT ACTIONS (Feature 8 + 12)
+        // ==========================================================
+
+        function toggleDisplaySettings() {
+            lfToggleSettingsAccordion('display-settings-content', 'display-settings-toggle', 'display-settings-chevron', 'display-settings-collapsed');
+        }
+
+        function toggleDisconnectGoogle() {
+            lfToggleSettingsAccordion('disconnect-google-content', 'disconnect-google-toggle', 'disconnect-google-chevron', 'disconnect-google-collapsed');
+        }
+
+        function toggleDeleteData() {
+            lfToggleSettingsAccordion('delete-data-content', 'delete-data-toggle', 'delete-data-chevron', 'delete-data-collapsed');
+        }
+
+        function toggleReplayOnboarding() {
+            lfToggleSettingsAccordion('replay-onboarding-content', 'replay-onboarding-toggle', 'replay-onboarding-chevron', 'replay-onboarding-collapsed');
+        }
+
+        function setCurrency(currencyCode) {
+            state.currency = currencyCode;
+            const settings = lfFeatureData();
+            if (settings) {
+                settings.settings = settings.settings || {};
+                settings.settings.currency = currencyCode;
+                saveState();
+            }
+            updateCurrencyPreview();
+        }
+
+        function setNumberFormat(format) {
+            state.numberFormat = format;
+            const settings = lfFeatureData();
+            if (settings) {
+                settings.settings = settings.settings || {};
+                settings.settings.numberFormat = format;
+                saveState();
+            }
+            // Update radio buttons
+            document.getElementById('num-fmt-indian').checked = format === 'indian';
+            document.getElementById('num-fmt-western').checked = format === 'western';
+            updateCurrencyPreview();
+        }
+
+        function updateCurrencyPreview() {
+            const preview = document.getElementById('currency-preview');
+            if (preview) {
+                const currencyCode = state.currency || 'INR';
+                const numberFormat = state.numberFormat || 'indian';
+                const locale = numberFormat === 'western' ? 'en-US' : 'en-IN';
+                const symbolMap = { INR: '₹', USD: '$', EUR: '€', GBP: '£', AED: 'د.إ' };
+                const symbol = symbolMap[currencyCode] || currencyCode;
+                preview.textContent = symbol + ' ' + Number(100000).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+        }
+
+        function disconnectGoogle() {
+            if (window.disconnectGoogle && typeof window.disconnectGoogle === 'function') {
+                window.disconnectGoogle().then(() => {
+                    showModal('success', 'Disconnected', 'Google account has been disconnected. Your local data remains on this device.');
+                }).catch(error => {
+                    showModal('error', 'Disconnect Failed', error.message || 'Failed to disconnect from Google.');
+                });
+            } else {
+                showModal('error', 'Not Available', 'Disconnect function not available. Please reload the app.');
+            }
+        }
+
+        function deleteAllData() {
+            const input = document.getElementById('delete-confirmation-input');
+            if (!input || input.value !== 'DELETE') {
+                showModal('error', 'Confirmation Required', 'Please type "DELETE" in the confirmation box to proceed.');
+                return;
+            }
+
+            // Disable button to prevent double-click
+            const btn = document.querySelector('button[onclick="deleteAllData()"]');
+            if (btn) btn.disabled = true;
+
+            // Show loading state
+            if (btn) btn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Deleting...`;
+
+            // Clear local data first
+            localStorage.clear();
+            sessionStorage.clear();
+
+            // Show success and redirect to auth gate
+            setTimeout(() => {
+                showModal('success', 'Data Deleted', 'All local data has been cleared. You can now start fresh or sign in with Google to reconnect.');
+                // Reset to auth gate state
+                state.token = null;
+                state.activeProfileId = null;
+                state.transactions = [];
+                state.profiles = [];
+                renderApp();
+            }, 1000);
+        }
+
+        // Expose to window for inline onclick handlers
+        Object.assign(window, {
+            showOnboardingModal,
+            nextOnboardingStep,
+            prevOnboardingStep,
+            skipOnboarding,
+            finishOnboarding,
+            createOnboardingProfile,
+            createOnboardingTransaction,
+            selectOnboardingProfileColor,
+            startSampleDataMode,
+            deleteSampleProfile,
+            replayOnboarding,
+            checkAndShowOnboarding,
+            toggleDisplaySettings,
+            toggleDisconnectGoogle,
+            toggleDeleteData,
+            toggleReplayOnboarding,
+            setCurrency,
+            setNumberFormat,
+            updateCurrencyPreview,
+            disconnectGoogle,
+            deleteAllData
+        });
+
+        // ============================================================
+        // ACCESSIBILITY HELPERS (Feature 12)
+        // ============================================================
+
+        function trapFocus(modal) {
+            const focusable = modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+
+            modal.addEventListener('keydown', function handleTab(e) {
+                if (e.key === 'Tab') {
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
+                if (e.key === 'Escape') {
+                    const closeBtn = modal.querySelector('[onclick*="closeModal"], [onclick*="closeExportModal"], [aria-label="Close"]');
+                    closeBtn?.click();
+                }
+            }, { once: false });
+
+            first?.focus();
+        }
+
+        function announceToScreenReader(message, priority = 'polite') {
+            let region = document.getElementById('sr-live-region');
+            if (!region) {
+                region = document.createElement('div');
+                region.id = 'sr-live-region';
+                region.setAttribute('aria-live', priority);
+                region.setAttribute('aria-atomic', 'true');
+                region.className = 'sr-only absolute -left-9999px';
+                document.body.appendChild(region);
+            }
+            region.setAttribute('aria-live', priority);
+            region.textContent = message;
+        }
+
+        // Visually hidden utility class for screen-reader-only content
+        const srStyle = document.createElement('style');
+        srStyle.textContent = `
+            .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+            .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+        `;
+        document.head.appendChild(srStyle);
+
+        // Enhance showModal to trap focus
+        const originalShowModal = showModal;
+        showModal = function(type, title, description, actionText = 'OK', confirmCallback = null) {
+            const result = originalShowModal(type, title, description, actionText, confirmCallback);
+            // Wait for modal to render then trap focus
+            setTimeout(() => {
+                const modal = document.getElementById('custom-modal');
+                if (modal) trapFocus(modal);
+            }, 50);
+            return result;
+        };

@@ -1,15 +1,16 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#059669">
-  <title>LedgerFlow Privacy Policy</title>
-  <link rel="icon" type="image/png" href="icon-192.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <script>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="#059669" name="theme-color"/>
+<title>LedgerFlow Privacy Policy</title>
+<link href="icon-192.png" rel="icon" type="image/png"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<script>
     (function () {
       try {
         var saved = localStorage.getItem('lf_theme');
@@ -19,7 +20,7 @@
       } catch (_) {}
     })();
   </script>
-  <style>
+<style>
     :root {
       color-scheme: light;
       --page-bg: #eef7f5;
@@ -172,81 +173,56 @@
         }
     }
   </style>
-  <script>
+<script>
     window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
   </script>
-  <script defer src="/_vercel/speed-insights/script.js"></script>
+<script defer="" src="/_vercel/speed-insights/script.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="/" aria-label="LedgerFlow home">
-        <span class="lf-logo"><img src="icon-192.png" alt=""></span>
-        <span class="brand-name">LedgerFlow</span>
-      </a>
-      <div class="header-actions">
-        <a class="back-link" href="/" aria-label="Back to LedgerFlow dashboard">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path>
-          </svg>
-          <span>Back</span>
-        </a>
-      </div>
-    </div>
-  </header>
-  <main class="page-wrap">
-    <div class="page-heading">
-      <h1>Privacy Policy</h1>
-      <p class="updated">Last updated: November 15, 2026</p>
-    </div>
-    <article class="document">
-      <h2>Data we collect</h2>
-      <p>LedgerFlow collects the following information to provide the service:</p>
-      <ul>
-        <li><strong>Google account information:</strong> Your name, email address, and Google account ID (sub) — used for sign-in and to associate your data with your account.</li>
-        <li><strong>Ledger data:</strong> Transactions, profiles, categories, budgets, recurring rules, goals, notes, and settings — stored in a private Google Sheet ("LedgerFlow Database") in your own Google Drive.</li>
-        <li><strong>Attachments:</strong> Receipt photos, PDFs, and text notes attached to transactions — stored in a private "LedgerFlow" folder in your own Google Drive (when the Attachments feature is enabled).</li>
-      </ul>
-      <h2>How we use your data</h2>
-      <p>Your data is used solely to provide the LedgerFlow service — syncing your ledger across your devices, generating reports, and enabling features you choose to use. <strong>We do not sell, share, or use your data for advertising.</strong> Category suggestions and transaction text parsing run locally in the app; transaction content is not sent to external AI providers. Google Drive/Sheets synchronization and user-enabled attachment uploads still transfer data through the hosting proxy to Google.</p>
-      <h2>Private categorisation and imports</h2>
-      <p>Categories are optional fields. Suggestions use on-device merchant keywords and your own categorised transaction history. Automatic assignments can be edited. Selectable text imports are parsed locally; receipt-image AI extraction is disabled, and scanned PDFs without selectable text may not be supported. No receipt image or statement is uploaded to an AI service for parsing.</p>
-      <h2>Data storage &amp; Google access</h2>
-      <p>LedgerFlow uses Google's limited <code>drive.file</code> scope to create and manage only the files you use with the app (the LedgerFlow Database spreadsheet and, when enabled, the LedgerFlow attachments folder). Your data stays in your Google account. LedgerFlow cannot access other files in your Drive.</p>
-      <p>OAuth access tokens are held in browser memory and are not intentionally stored in LedgerFlow localStorage. Refresh tokens are encrypted and stored in an HTTP-only, Secure, SameSite=Lax session cookie (web) or an encrypted bearer token (Android); they are never sent to the browser in plain text.</p>
-      <h2>Vercel proxy behavior</h2>
-      <p>The Vercel serverless function authenticates requests and processes Google Sheets and Drive operations, including profile synchronization, conflict checks, and optional attachment transfers. To perform these operations it receives request data and sends the necessary content to Google APIs, then returns the results to your app. LedgerFlow does not intentionally persist request or response bodies in its own database, and application error logging is restricted to status codes rather than full error objects. Hosting infrastructure may still process operational metadata under its own policies. The proxy does not use transaction content for advertising or external AI services.</p>
-      <h2>Google Limited Use statement</h2>
-      <p>LedgerFlow's use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</p>
-      <h2>Deleting your data</h2>
-      <p>You are in full control of your data. To delete all your LedgerFlow data:</p>
-      <ul>
-        <li>Delete the <strong>"LedgerFlow Database"</strong> spreadsheet in your Google Drive.</li>
-        <li>Delete the <strong>"LedgerFlow"</strong> folder in your Google Drive (if you enabled attachments).</li>
-        <li>Revoke LedgerFlow access in your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account permissions page</a>.</li>
-        <li>Clear browser/app data (localStorage, cookies, cache) on each device you used.</li>
-      </ul>
-      <p>Once the spreadsheet and Drive folder are deleted, the data cannot be recovered by LedgerFlow.</p>
-      <h2>Third parties</h2>
-      <p>Google APIs process authentication and spreadsheet/drive operations. Vercel hosts the application and the serverless function used to proxy Google API requests. External AI parsing and shared AI learning endpoints have been retired. Local category-learning rules are stored in the user profile and may sync with the user’s Google Sheet when synchronization is enabled. The app may load third-party libraries for local document processing; those libraries are not used as transaction-data upload services.</p>
-      <h2>Contact</h2>
-      <p>Questions or concerns: <a href="mailto:privacy@ledgerflow.app">privacy@ledgerflow.app</a></p>
-      <hr>
-      <p class="muted">This policy may be updated. The "Last updated" date above reflects the most recent change.</p>
-    </article>
-  </main>
-
-  <!-- Footer Status -->
-  <footer class="lf-site-footer">
-      <div class="lf-footer-inner">
-          <div class="lf-footer-links">
-              <a href="/">Home</a>
-              <a href="/privacy.html">Privacy Policy</a>
-              <a href="/terms.html">Terms of Service</a>
-              <span>© 2026 <strong>LedgerFlow</strong>. All Rights Reserved.</span>
-          </div>
-      </div>
-  </footer>
+<header class="site-header">
+<div class="header-inner">
+<a aria-label="LedgerFlow home" class="brand" href="/">
+<span class="lf-logo"><img alt="" src="icon-192.png"/></span>
+<span class="brand-name">LedgerFlow</span>
+</a>
+<div class="header-actions">
+<a aria-label="Back to LedgerFlow dashboard" class="back-link" href="/">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24">
+<path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path>
+</svg>
+<span>Back</span>
+</a>
+</div>
+</div>
+</header>
+<main class="page-wrap">
+<div class="page-heading">
+<h1>Privacy Policy</h1>
+<p class="updated">Last updated: November 21, 2026</p>
+</div>
+<article class="document"><h2>Information processed by LedgerFlow</h2>
+<p>LedgerFlow is a personal finance and record-keeping application. Depending on the features you use, it processes the following information:</p>
+<ul><li><strong>Account and authentication:</strong> Google account identifier, name and email address for sign-in, account association and authorized Google API access.</li><li><strong>Transactions and records:</strong> transaction dates, types, descriptions, amounts, categories, accounts or profiles, balances, transaction notes, tags, imports and their source metadata, edits, deletions and reconciliation dates or statuses.</li><li><strong>Planning and automation:</strong> budgets, savings goals and contributions, recurring transactions, recurrence schedules, rules, exceptions and related history.</li><li><strong>Attachments:</strong> receipts, documents, images and other files you choose to attach, along with filenames, file identifiers and association with transactions.</li><li><strong>Preferences and app state:</strong> currency and number formatting, display/theme preferences, onboarding choices, category-learning rules, application settings and synchronization metadata.</li><li><strong>Technical data:</strong> local cache and pending-change information, session information, operational request metadata and diagnostic information needed to operate or secure the service.</li></ul>
+<h2>How information is used</h2><p>LedgerFlow uses this information to display and manage your records, import and categorize transactions, calculate summaries and reports, operate budgets and goals, run recurring rules, synchronize changes, restore your data on devices you authorize, and maintain application security. We do not sell financial records or use transaction contents for targeted advertising.</p>
+<h2>Google Sheets and Drive storage</h2><p>When you connect Google, LedgerFlow uses authorized Google APIs to create or access app-managed spreadsheet data in your Google account. Each signed-in user's records are associated with that user's authorized Google account and app-managed spreadsheet. The app uses the Google Drive <code>drive.file</code> permission for files created or opened with LedgerFlow, rather than unrestricted access to all Drive files. Attachments you choose to upload are stored in app-managed Google Drive files or folders; spreadsheet records may contain references and metadata for those files. Google processes data under its own terms and privacy policy.</p>
+<h2>Local cache, background sync and offline changes</h2><p>LedgerFlow may retain a local copy of recently synchronized records and settings on your device to show information promptly when the app starts or connectivity is unavailable. After sign-in, the app may request newer data from Google in the background and refresh the displayed data. Edits made while offline or while a request is pending may be queued locally until synchronization is possible. A local change is not necessarily saved to Google until synchronization succeeds. Conflicts, interrupted uploads, revoked permissions, quota limits or errors can delay synchronization or require user action. Local data may remain on a device after disconnecting unless it is separately cleared.</p>
+<h2>Imports, categorization and attachments</h2><p>Files and transaction text selected for import may be read or parsed on the device. Category suggestions may use local rules and your own transaction history. Files explicitly uploaded as attachments are transferred through the app's hosting infrastructure to your authorized Google Drive storage. Do not upload sensitive documents unless you are comfortable storing them in your Google account. Available import formats and extraction features depend on the installed app version; LedgerFlow does not promise that scanned documents or every statement format can be interpreted.</p>
+<h2>Authentication and service providers</h2><p>Google provides authentication and the Sheets/Drive APIs. Vercel hosts the web application and server-side endpoints used to authenticate and relay authorized operations. These providers may process request and operational metadata according to their own policies. The app uses session credentials to make authorized requests; keep your device and Google account secure. Analytics and performance tools, where enabled, may receive technical usage or performance information, but are not intended to receive transaction descriptions, amounts or attachment contents as analytics events.</p>
+<h2>Retention, deletion and account controls</h2><p>Records stored in your Google account remain there until deleted through LedgerFlow or Google Drive, subject to Google's retention, trash and recovery processes. You can review or delete the LedgerFlow spreadsheet and associated attachment files in your Drive and revoke LedgerFlow access through <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer" target="_blank">Google Account permissions</a>. Revoking access does not automatically delete existing Google Drive files or local copies. Clearing app/browser storage removes local caches on that device, but not Google Drive data. If the app offers a delete-all-data action, verify completion and any remaining files in Google Drive; offline or failed operations may not complete immediately. Exports or copies you made separately must be deleted separately.</p>
+<h2>Security and limits</h2><p>LedgerFlow uses Google authorization and app-managed access controls, but no internet service or device storage is completely risk-free. Sync errors, device compromise, misconfigured sharing permissions and lost account access can affect confidentiality or availability. You are responsible for controlling access to your Google account and any files you share.</p>
+<h2>Google API Limited Use</h2><p>LedgerFlow's use and transfer of information received from Google APIs is intended to comply with the Google API Services User Data Policy, including the Limited Use requirements. Google data is used to provide or improve user-facing features and is not sold or used to serve advertisements.</p>
+<h2>Policy changes and contact</h2><p>We may update this policy when features, data practices or service providers change. The date above identifies this revision. Questions or privacy requests: <a href="mailto:privacy@ledgerflow.app">privacy@ledgerflow.app</a>.</p></article>
+</main>
+<!-- Footer Status -->
+<footer class="lf-site-footer">
+<div class="lf-footer-inner">
+<div class="lf-footer-links">
+<a href="/">Home</a>
+<a href="/privacy.html">Privacy Policy</a>
+<a href="/terms.html">Terms of Service</a>
+<span>© 2026 <strong>LedgerFlow</strong>. All Rights Reserved.</span>
+</div>
+</div>
+</footer>
 </body>
 </html>

@@ -1,16 +1,30 @@
 {
-  "version": "2.3.33",
-  "versionCode": 56,
-  "message": "LedgerFlow 2.3.33 improves rendering responsiveness, reduces unnecessary animation work, and improves page metadata.",
+  "version": "2.4.0",
+  "versionCode": 57,
+  "message": "LedgerFlow 2.4.0 introduces expanded money management, Google Sheets synchronization, privacy controls, richer reports, accessibility improvements, and website discoverability updates.",
   "apkUrl": "https://ledgerflow-pink.vercel.app/LedgerFlow.apk",
   "releaseNotes": {
-    "newFeatures": [],
+    "newFeatures": [
+      "Added sitemap, llms.txt, and Open Graph metadata for website discovery and sharing.",
+      "Expanded transaction categories with editable categories, local suggestions, automatic categorisation, and a previewable bulk categorisation workflow.",
+      "Added overall and category budgets with dashboard progress indicators.",
+      "Added recurring transaction rules, reminders, automatic posting, and occurrence management.",
+      "Added advanced transaction search, combined filters, and filtered totals.",
+      "Added transaction notes and Google Drive receipt/document attachments.",
+      "Expanded CSV and browser-based PDF bank statement imports with mapping, preview, duplicate review, and batch undo.",
+      "Added savings goals with contribution tracking and progress estimates.",
+      "Added first-run onboarding, sample data, Google permission explanations, and account disconnect/data deletion controls.",
+      "Added recoverable deletions, backup restore previews, and automatic safety backups.",
+      "Added richer reports: period comparisons, balance trends, categories, merchants, and chart exports."
+    ],
     "improvements": [
-      "Deferred Chart.js loading so it no longer blocks initial HTML parsing.",
-      "Reduced unnecessary transition and paint work on frequently used controls.",
-      "Added reduced-motion support for smoother, more accessible interactions.",
-      "Added a descriptive page meta description for search and link previews.",
-      "Bumped the service-worker cache version so updated assets are picked up."
+      "Updated Privacy Policy and Terms of Service to describe Google account access, financial data, caching, synchronization, and attachments.",
+      "Improved Google Sheets synchronization with cache-first startup, background refresh, offline change queue, status reporting, and conflict handling.",
+      "Improved categorisation and spending charts using stored transaction category data.",
+      "Improved dashboard labels and added explanations of financial metrics.",
+      "Improved accessibility with keyboard support, screen-reader labels, contrast, focus states, and mobile tap targets.",
+      "Added per-profile currency and Indian/Western number formatting options.",
+      "Improved report filtering and PNG/PDF chart exports."
     ]
   }
 }

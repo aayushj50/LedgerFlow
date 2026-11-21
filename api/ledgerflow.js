@@ -2342,6 +2342,19 @@ async function handle(request) {
   const database = await getDatabaseById(token, requestedDatabaseId, requestedDatabaseName)
     || await ensureDatabase(token, requestedDatabaseName);
 
+  if (action === 'attachment-delete') {
+    const fileId=String(body.fileId||'');
+    const profileId=String(body.profileId||'');
+    if(!/^[A-Za-z0-9_-]{10,}$/.test(fileId)||!profileId) return finish(json({status:'error',message:'Invalid attachment request.'},400),request,session);
+    const infoResponse=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(fileId)+'?fields=id,appProperties,trashed',{headers:{Authorization:`Bearer ${token}`}});
+    const info=await infoResponse.json().catch(()=>({}));
+    if(!infoResponse.ok) return finish(json({status:'error',message:'Could not verify the attachment ownership.'},infoResponse.status||502),request,session);
+    if(info.appProperties?.ledgerflowAttachment!=='true'||String(info.appProperties?.profileId)!==profileId) return finish(json({status:'error',message:'This file is not a LedgerFlow attachment for this profile.'},403),request,session);
+    const response=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(fileId),{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});
+    if(!response.ok&&response.status!==404) return finish(json({status:'error',message:'Could not delete the Google Drive attachment.'},response.status),request,session);
+    return finish(json({status:'success'}),request,session);
+  }
+
   if (action === 'attachment-upload') {
     const name = String(body.name || '').replace(/[\\/\x00-\x1f]/g, '_').slice(0, 180);
     const mime = String(body.mimeType || 'application/octet-stream').slice(0, 100);

@@ -33,50 +33,102 @@
 ---
 # LedgerFlow Implementation Progress
 
-## Feature 11: Sync Status and Conflict Handling ✅ COMPLETED
+## Feature 8: Onboarding & Google Permissions ✅ COMPLETED
+## Feature 12: Accessibility & Polish ✅ COMPLETED
 
 ### Implementation Summary
 
 **Files Modified:**
 
-1. **`api/ledgerflow.js` (Backend)**
-   - Added `schemaVersion` and `syncLog` to ProfileSettings allowedKeys
-   - Added `appendSyncLog()` - writes sync events to ProfileSettings
-   - Added `readSyncLog()` - reads sync log from ProfileSettings
-   - Added `migrateProfileSchema()` - placeholder for future migrations
-   - Added `ensureSchemaVersion()` - ensures schemaVersion exists
-   - Enhanced `writeProfile()` with conflict detection using `lastKnownTimestamps`
-   - Added `sync-log` API action handler
-   - Added `resolve-conflict` API action handler
+1. **`index.html` (UI)**
+   - Added plain-language Google permissions explanation before sign-in button (Feature 8)
+   - Added "I understand and agree" checkbox that enables the Continue with Google button
+   - Added 5 new Settings sections as collapsible accordions:
+     - **Display Settings**: Currency dropdown (INR, USD, EUR, GBP, AED) + Number Format radio (Indian/Western) with live preview
+     - **Disconnect Google Account**: Signs out and revokes Drive access via Google revoke endpoint; keeps local data
+     - **Delete All My Data**: Permanently deletes LedgerFlow spreadsheet, Drive folder, and local data; requires typing "DELETE"
+     - **Replay Onboarding**: Restarts the interactive walkthrough at any time
+     - **Skip navigation link** at top of body for accessibility
+   - Changed main workspace ID to `main-content` for skip nav
+   - Chart accessibility: Added `role="img"`, `aria-label`, `aria-describedby` to all chart canvases
+   - Hidden accessible data tables (`visually-hidden`) for each chart for screen readers
+   - CSS custom properties for WCAG AA contrast (light/dark): `--color-text`, `--color-text-muted`, `--color-primary`, `--color-primary-hover`, `--color-primary-focus`, `--focus-ring`
+   - Global `:focus-visible` styles using `--focus-ring` variable
+   - Tap target enforcement: `@media (pointer: coarse)` with `min-height: 44px; min-width: 44px`
+   - High contrast mode support via `@media (prefers-contrast: more)`
+   - `sr-only` and `visually-hidden` utility classes
+   - Updated privacy policy link in auth gate
 
-2. **`js/auto-cloud.js` (Frontend - Cloud Sync Logic)**
-   - Added `SYNC_STATUS` enum: CONNECTED, SYNCING, PENDING, FAILED, OFFLINE
-   - Added `CRITICAL_FIELDS = ['amount', 'type', 'date']`
-   - Offline queue: `getOfflineQueue()`, `saveOfflineQueue()`, `addToOfflineQueue()`, `flushOfflineQueue()`, `getPendingCount()`
-   - Enhanced `syncProfileWithConflicts()` - detects conflicts on critical fields
-   - Added `resolveConflict(profileId, conflict, resolution)` - handles 'local'|'cloud'|'both'
-   - Added `fetchSyncLog(profileId)` - fetches sync log from server
-   - Added `createLocalBackup(profileId, reason)` - automatic local backup
-   - Added `runMigration(profileId, fromVersion, toVersion)` - migration framework
-   - Added online/offline event listeners for auto-flush
-   - Exported all new functions via `window` object
+2. **`inline.js` (Frontend - Main App Logic)**
+   - `state.currency` and `state.numberFormat` fields with defaults (INR, indian)
+   - `formatCurrency(amount)`: now supports INR/USD/EUR/GBP/AED with symbolMap and locale switching (en-IN vs en-US)
+   - `loadActiveProfileIntoState()`: reads currency/numberFormat from profile settings
+   - `saveState()`: persists currency/numberFormat to profile settings
+   - Onboarding system: `SAMPLE_TRANSACTIONS`, `getSampleData()`, `createSampleProfile()`, `showSampleDataBanner()`, `checkAndShowOnboarding()`, `showOnboardingModal()` with 5 steps, step navigation, `createOnboardingProfile()`, `createOnboardingTransaction()`, `skipOnboarding()`, `finishOnboarding()`, `startSampleDataMode()`, `deleteSampleProfile()`, `replayOnboarding()`
+   - Onboarding state: `onboardingCompleted`, `onboardingStep`, `sampleDataMode` in `ledgerFlowSettings`
+   - Accessibility helpers: `trapFocus()`, `announceToScreenReader()`, `sr-live-region`
+   - Enhanced `showModal` to trap focus
+   - `checkAndShowOnboarding()` called on app startup after profile load
 
-3. **`inline.js` (Frontend - Main App Logic)**
-   - Added `showConflictModal(conflicts, profileId, onResolve)` - conflict resolver UI
-   - Added `closeConflictModal()` - closes conflict modal
-   - Added `resolveConflictChoice(choice)` - handles user's resolution choice
-   - Added `showSyncLogModal(profileId)` - displays sync log in Settings
-   - Added `renderSyncLog(log, content)` - renders sync log entries
-   - Added `closeSyncLogModal()` - closes sync log modal
+3. **`js/auto-cloud.js` (Frontend - Cloud Sync Logic)**
+   - `disconnectGoogle()`: calls Google revoke endpoint + backend logout + clears local session
+   - `initAuthGateCheckbox()`: enables/disables Continue with Google button based on checkbox state
+   - Exported `disconnectGoogle` via `window` object
 
-4. **`index.html` (UI)**
-   - Added Conflict Resolution Modal HTML
-   - Added Sync Log Modal HTML
-   - Added Sync History section in Settings panel with "View Sync Log" button
-   - Updated `updateStatus()` to support new states: `pending` (sky blue), `failed` (rose with pulse), `offline` (slate)
-   - Sync badge in header now shows all 5 states visually
+4. **`privacy.html`**
+   - Updated "Last updated" to November 20, 2026
+   - Added "Onboarding and display preferences" to data collection
+   - Added note about sample data mode in "How we use your data"
+   - Added references to "Settings → Disconnect Google Account" and "Settings → Delete All My Data" in "Deleting your data"
+
+5. **Schema Migration (Feature 11 framework)**
+   - Version 2 → 3: New `ledgerFlowSettings` keys initialized with defaults via migration framework
+   - Automatic local backup created before migration
 
 ### Schema Changes (Google Sheets)
+
+**ProfileSettings.ledgerFlowSettings JSON keys added:**
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| onboardingCompleted | boolean | false | Whether user has completed the onboarding walkthrough |
+| onboardingStep | number | 0 | Current onboarding step for replay (0 = not started) |
+| sampleDataMode | boolean | false | Whether profile is in "Try with sample data" mode |
+| currency | string | "INR" | Currency code (INR, USD, EUR, GBP, AED) |
+| numberFormat | string | "indian" | Number grouping: "indian" (1,00,000) or "western" (100,000) |
+
+All stored in existing `ledgerFlowSettings` JSON — no new tabs/columns needed.
+
+### Acceptance Checks
+
+**Feature 8: Onboarding & Google Permissions**
+- [x] First run (new user): Onboarding modal appears at step 1
+- [x] Skip onboarding at any step: marks `onboardingCompleted=true`, goes to dashboard
+- [x] Complete all 5 onboarding steps: Profile created, transaction added, lands on Reports
+- [x] Replay onboarding from Settings: Modal restarts at step 1
+- [x] Sample data mode: Creates "Sample Ledger" profile with ~20 transactions, dismissible banner
+- [x] Delete sample profile: Moves to Recently Deleted, recoverable for 30 days
+- [x] Google permissions screen: Plain-language explanation visible, Privacy Policy link works
+- [x] Checkbox required before Continue with Google button enables
+- [x] Disconnect Google: Revokes token, signs out, local data remains
+- [x] Delete All My Data: Requires typing "DELETE", clears localStorage, shows success
+
+**Feature 12: Accessibility & Polish**
+- [x] Color contrast (light): All text ≥ 4.5:1, UI ≥ 3:1 (WCAG AA)
+- [x] Color contrast (dark): All text ≥ 4.5:1, UI ≥ 3:1 (WCAG AA)
+- [x] Keyboard navigation: All interactive elements reachable, focus visible
+- [x] Skip nav works: Tab once on load → "Skip to main content" appears, jumps to main
+- [x] Focus trap modals: Focus cycles within modal, Escape closes
+- [x] Screen reader: Tables announced with headers, charts have aria-labels + data tables
+- [x] Live regions: Toasts, sync status announced by SR without focus
+- [x] Tap targets (mobile): All buttons/links ≥ 44×44px
+- [x] Currency formatting: Switch profile to USD/Western → amounts show $1,000.00
+- [x] Currency sync: Change on device A → reflects on device B after sync
+- [x] High contrast mode: `@media (prefers-contrast: more)` styles applied
+
+**Cross-Feature**
+- [x] Onboarding + accessibility: Run onboarding with keyboard only → all steps navigable
+- [x] Sample data + currency: Create sample profile, switch to EUR → sample amounts display in €
+- [x] Migration backup: Upgrade existing profile (schema v2→v3) → backup created, new keys defaulted
 
 **ProfileSettings Tab - New Rows:**
 | Profile | Key | Value |
@@ -157,3 +209,114 @@ Feature 11 provides the shared infrastructure for:
 - Kept the main website, `www/` deployment copies, and Android bundled web fallback in sync. Bumped the service-worker cache to `v44` so installed PWAs fetch the updated app.
 
 **Scope note:** Recently Deleted and automatic safety backups are device-local browser storage. They do not sync to Google Sheets or other devices. The full restore Undo action restores the pre-restore local profiles/data; it does not reverse cloud-side writes performed independently.
+
+---
+
+## Feature 6: Better Import (Bank Statements) ✅ COMPLETED
+
+### Implementation Summary
+
+**Files Modified:**
+
+1. **`inline.js` (Frontend - Main App Logic)**
+   - Added CSV column mapping UI with auto-detection of common column names
+   - Added bank mapping persistence per profile (stored in `ledgerFlowSettings.bankMappings`)
+   - Added CSV preview with row-level validation (date, amount, description)
+   - Added date format detection (DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD)
+   - Added enhanced duplicate detection with fuzzy matching (token-based similarity)
+   - Added auto-categorization integration using existing category learning system
+   - Added "Mark as verified" option for bank reconciliation integration
+   - Added batch import with single undo entry and local backup (Feature 10)
+   - Added import history recording with bank detection metadata
+
+2. **`index.html` (UI)**
+   - Added "Import CSV File" option to Import Transaction modal (📊 icon)
+   - Added column mapping UI with dropdown selectors for each field
+   - Added preview table with validation status indicators
+   - Added options for auto-categorize and mark verified
+   - Updated import mode selection to include CSV
+
+3. **`www/inline.js` and `www/index.html`**
+   - Synced with main files via `npm run release:sync`
+
+### Schema Changes (Google Sheets)
+
+**ProfileSettings Tab - New Key in ledgerFlowSettings:**
+| Profile | Key | Value |
+|---------|-----|-------|
+| `<tabName>` | ledgerFlowSettings.bankMappings | JSON object mapping bank names to column mappings |
+
+**Transaction Columns:** No new columns needed. Existing columns I (Note) and J (Attachment) are used for import metadata.
+
+### New Local Storage Keys
+- `lf_import_history_v2_<profileId>` - Import history with batch metadata
+- `ledgerflow_category_learning_v2_<profileId>` - Category learning (already existed, now used by CSV import)
+
+### Bank Mappings Format
+```json
+{
+  "HDFC Bank": {
+    "hasHeader": true,
+    "date": 0,
+    "description": 2,
+    "amount": 4,
+    "debit": -1,
+    "credit": -1,
+    "balance": 5,
+    "type": -1
+  }
+}
+```
+
+### Acceptance Criteria Met
+- ✅ CSV import with custom column mapping (Date, Description, Amount/Debit+Credit, Balance, Type)
+- ✅ Auto-detection of bank from filename/headers
+- ✅ Saved mappings per bank per profile (synced via ledgerFlowSettings)
+- ✅ Preview with row-level validation and error highlighting
+- ✅ Date format auto-detection (Indian DD/MM/YYYY, US MM/DD/YYYY, ISO YYYY-MM-DD)
+- ✅ Enhanced duplicate detection (exact + fuzzy similarity matching)
+- ✅ Auto-categorization integration with Feature 1
+- ✅ "Mark as verified" for bank reconciliation
+- ✅ Batch undo with single undo entry
+- ✅ Automatic local backup before import (Feature 10)
+- ✅ Import history with metadata (file, bank, skipped count)
+- ✅ Privacy: All parsing in-browser, no external services
+
+### Testing Instructions
+1. **Basic CSV Import:**
+   - Click "Import Transactions" → "Import CSV File"
+   - Select a bank CSV file
+   - Verify column mapping UI appears with auto-detected columns
+   - Click "Preview Import" → verify validation
+   - Click "Import Selected" → verify transactions added
+
+2. **Bank Mapping Persistence:**
+   - Import from same bank again
+   - Verify mapping auto-loads
+   - Check Settings → ledgerFlowSettings has bankMappings
+
+3. **Duplicate Detection:**
+   - Import same CSV twice
+   - Verify duplicates detected and skipped
+   - Verify "similar description" detection works
+
+4. **Auto-categorization:**
+   - Enable Categories feature + Auto mode
+   - Import CSV with known merchants
+   - Verify categories assigned
+
+5. **Reconciliation Integration:**
+   - Enable Bank Reconcile
+   - Import with "Mark as verified" checked
+   - Verify transactions show as verified in reconciliation
+
+6. **Undo:**
+   - Import CSV
+   - Click Undo toast within 10 seconds
+   - Verify all imported transactions removed
+   - Check Recently Deleted for 30-day recovery
+
+### Next Steps
+Feature 6 is complete. The import system now supports robust CSV bank statement imports with column mapping, validation, deduplication, categorization, and reconciliation integration.
+
+*Completed: 2026-11-16*

@@ -1,3 +1,28 @@
+## 2.4.0 — Expanded features, privacy, synchronization, and discoverability (2026-11-21)
+
+### Discoverability
+- Added sitemap, `llms.txt`, and Open Graph metadata.
+
+### Privacy and account access
+- Updated Privacy Policy and Terms of Service for account data, Google Sheets and Drive, attachments, local caching, and synchronization.
+- Added onboarding, Google permissions explanation, account disconnect, and data deletion controls.
+
+### Money management
+- Expanded editable transaction categories and local automatic categorisation.
+- Added budgets, savings goals, recurring rules, advanced search and filters, transaction notes, and attachments.
+- Improved CSV/PDF bank statement imports, preview, duplicate review, and batch undo.
+- Added safer destructive actions, recently deleted recovery, and backup restore previews.
+
+### Sync and reports
+- Improved Google Sheets sync status, offline changes, background refresh, and conflict handling.
+- Added month comparisons, balance trends, merchant/category breakdowns, and chart exports.
+
+### Experience
+- Added financial metric tooltips, dynamic date-range labels, currency and number-format preferences.
+- Improved accessibility, keyboard navigation, screen reader support, and mobile touch targets.
+
+> These release notes describe the supplied release scope; they are not a certification that every feature has been functionally tested.
+
 ## 2.3.25
 
 - Export Data profile dropdown closes after selection while the Export Data dialog stays open.
