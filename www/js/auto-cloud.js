@@ -545,7 +545,10 @@ async function refreshAccountFromServer() {
     const profile = getProfiles().find(p => p.id === profileId);
     if (!profile) throw new Error('Profile not found.');
 
-    // Reuse the profile's known tab; never silently create a second Personal tab.
+    // Existing mappings are authoritative: provisioning is not a read operation.
+    // Avoid re-creating an already mapped tab on each sync attempt.
+    const knownTab = String(loadProfileData(profileId).tabName || '').trim();
+    if (knownTab) return knownTab;
     if (provisionPromises.has(profileId)) return provisionPromises.get(profileId);
     const task = (async () => {
     const existing = loadProfileData(profileId);
