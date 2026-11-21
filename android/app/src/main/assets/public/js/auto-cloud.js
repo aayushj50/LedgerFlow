@@ -459,13 +459,24 @@ async function refreshAccountFromServer() {
   }
 
   function transactionSignature(transactions) {
-    return JSON.stringify((transactions || []).map(tx => [tx.id, tx.date, tx.type, tx.description, tx.amount, tx.timestamp, tx.category, tx.tags].join('|')));
+    return JSON.stringify((transactions || []).map(tx => { const { _lastSyncedTimestamp, ...record } = tx; return record; }));
   }
 
   function settingsSignature(settings) {
     if (!settings || typeof settings !== 'object') return '';
     const keys = Object.keys(settings).sort();
     return keys.map(k => `${k}:${JSON.stringify(settings[k])}`).join('|');
+  }
+
+  // Persist profile-scoped app data not represented by the transaction table.
+  // The Sheets backend stores this JSON in the profile's ledgerFlowSettings row.
+  const SYNC_INTERNAL_KEYS = new Set([
+    'transactions', 'settings', 'tabName', 'sheetId', 'sheetUrl',
+    'cloudDirty', 'localMutationRevision', 'lastSyncTime',
+    'lastSyncTimestamp', 'lastSyncedIds', 'schemaVersion'
+  ]);
+  function profileExtras(blob) {
+    return Object.fromEntries(Object.entries(blob).filter(([key]) => !SYNC_INTERNAL_KEYS.has(key)));
   }
 
   function syncWriteBody(base, profile, blob) {
@@ -488,7 +499,7 @@ async function refreshAccountFromServer() {
           reconcileEnabled: blob.reconcileEnabled,
           importHistory: blob.importHistory,
           categoryLearning: blob.categoryLearning,
-          ledgerFlowSettings: blob.settings,
+          ledgerFlowSettings: { ...(blob.settings || {}), __ledgerFlowProfileExtras: profileExtras(blob) },
           schemaVersion: blob.schemaVersion || CURRENT_SCHEMA_VERSION
         }
       }
@@ -592,6 +603,8 @@ async function refreshAccountFromServer() {
     const originalBlob = JSON.parse(JSON.stringify(blob));
     const originalTransactions = blob.transactions ? [...blob.transactions] : [];
     const localWasDirty = blob.cloudDirty === true;
+    const wasProvisioned = Boolean(blob.tabName);
+    let recoveredMissingTab = false;
     const syncStartRevision = Number(blob.localMutationRevision) || 0;
 
     if (!blob.tabName) {
@@ -612,6 +625,7 @@ async function refreshAccountFromServer() {
       if (/no such tab/i.test(err.message)) {
         try {
           const repairedTab = await provisionProfileTab(profile.id);
+          recoveredMissingTab = true;
           blob.tabName = repairedTab;
           result = await apiRequest('read', { query: { tab: repairedTab, profileId: profile.id, profileName: profile.name || '' } });
         } catch (e) {
@@ -736,7 +750,13 @@ async function refreshAccountFromServer() {
       try { localStorage.setItem(`${CATEGORY_LEARNING_KEY}_${profile.id}`, JSON.stringify(blob.categoryLearning)); } catch (_) {}
     }
     if (cloudSettings.ledgerFlowSettings && typeof cloudSettings.ledgerFlowSettings === 'object') {
-      blob.settings = cloudSettings.ledgerFlowSettings;
+      const { __ledgerFlowProfileExtras, ...appSettings } = cloudSettings.ledgerFlowSettings;
+      if (!localWasDirty && __ledgerFlowProfileExtras && typeof __ledgerFlowProfileExtras === 'object' && !Array.isArray(__ledgerFlowProfileExtras)) {
+        for (const [key, value] of Object.entries(__ledgerFlowProfileExtras)) {
+          if (!SYNC_INTERNAL_KEYS.has(key)) blob[key] = value;
+        }
+      }
+      if (!localWasDirty) blob.settings = appSettings;
     }
 
     blob.tabName = resolvedTab;
@@ -776,10 +796,10 @@ async function refreshAccountFromServer() {
     const settingsChanged = settingsSignature(localSettings) !== settingsSignature(cloudSettings);
 
     const shouldWrite = localWasDirty &&
-      (mergedTransactionsChanged || settingsChanged || !alreadyProvisioned || recoveredMissingTab);
+      (mergedTransactionsChanged || settingsChanged || !wasProvisioned || recoveredMissingTab);
 
     if (shouldWrite) {
-      if (needsMigration || localMetadataChanged) {
+      if (needsMigration) {
         const backup = createLocalBackup(profile.id, needsMigration ? 'before-schema-migration' : 'before-record-metadata-upgrade');
         if (!backup) throw new Error('A safety backup could not be created. Sync was stopped to protect your ledger.');
       }
@@ -883,9 +903,21 @@ async function refreshAccountFromServer() {
       window.__ledgerFlowSyncFailedProfiles = [];
       try {
         const connected = await ensureGoogleSession({ allowInteractive: false });
+
         if (!connected) {
-          updateStatus(SYNC_STATUS.OFFLINE, 'Sign in to enable sync');
-          return;
+          window.__ledgerFlowLastCloudError =
+            'Google session unavailable. Please reconnect your account.';
+
+          window.__ledgerFlowSyncDiagnostics.stage = 'failed';
+          window.__ledgerFlowSyncDiagnostics.error =
+            window.__ledgerFlowLastCloudError;
+
+          updateStatus(
+            SYNC_STATUS.PENDING,
+            window.__ledgerFlowLastCloudError
+          );
+
+          return false;
         }
 
         window.__ledgerFlowSyncDiagnostics.stage = 'discover-profiles';
@@ -925,7 +957,15 @@ async function refreshAccountFromServer() {
       }
     })();
 
-    return window.__ledgerFlowStartupSyncPromise;
+    const runningSync = window.__ledgerFlowStartupSyncPromise;
+
+    try {
+      return await runningSync;
+    } finally {
+      if (window.__ledgerFlowStartupSyncPromise === runningSync) {
+        window.__ledgerFlowStartupSyncPromise = null;
+      }
+    }
   }
 
   function scheduleUpload() {
@@ -940,16 +980,87 @@ async function refreshAccountFromServer() {
   }
 
   async function triggerImmediateSync() {
-    if (!getMasterUrl()) return false;
-    const profile = getActiveProfile();
-    if (!profile) return false;
-    const result = await syncProfile(profile);
-    return result?.synced === true;
-  }
+    if (!getMasterUrl()) {
+      window.__ledgerFlowLastCloudError =
+        'Cloud API is not configured.';
+      return false;
+    }
 
+    try {
+      updateStatus(SYNC_STATUS.SYNCING, 'Synchronizing…');
+
+      const connected = await ensureGoogleSession({
+        allowInteractive: false
+      });
+
+      if (!connected) {
+        window.__ledgerFlowLastCloudError =
+          'Google session unavailable. Reconnect your account.';
+
+        updateStatus(
+          SYNC_STATUS.PENDING,
+          window.__ledgerFlowLastCloudError
+        );
+
+        return false;
+      }
+
+      return await startupSync() === true;
+
+    } catch (error) {
+      window.__ledgerFlowLastCloudError =
+        error?.message || 'Synchronization failed.';
+
+      console.error('LedgerFlow sync failed:', error);
+
+      updateStatus(
+        SYNC_STATUS.FAILED,
+        window.__ledgerFlowLastCloudError
+      );
+
+      return false;
+    }
+  }
   async function autoUpload() {
-    if (!state?.autoSync) return;
-    await triggerImmediateSync();
+    if (!state?.autoSync) return false;
+
+    try {
+      // Avoid competing with the initial cloud synchronization.
+      if (window.__ledgerFlowStartupSyncPromise) {
+        await window.__ledgerFlowStartupSyncPromise;
+      }
+
+      const profile = getActiveProfile();
+      if (!profile) return false;
+
+      const connected = await ensureGoogleSession({
+        allowInteractive: false
+      });
+
+      if (!connected) {
+        updateStatus(
+          SYNC_STATUS.PENDING,
+          'Changes saved locally. Cloud sync pending.'
+        );
+        return false;
+      }
+
+      const result = await syncProfile(profile);
+      return result?.synced === true;
+
+    } catch (error) {
+      window.__ledgerFlowLastCloudError =
+        error?.message || 'Automatic synchronization failed.';
+
+      console.error('LedgerFlow automatic sync failed:', error);
+
+      updateStatus(
+        SYNC_STATUS.FAILED,
+        window.__ledgerFlowLastCloudError
+      );
+
+      return false;
+    }
   }
 
   // ============================================================
@@ -1270,7 +1381,8 @@ async function refreshAccountFromServer() {
     return result;
   };
 
-  Object.assign(window, {
+    Object.assign(window, {
+    // Core account functions
     getAccount,
     saveAccount,
     isSignedIn,
@@ -1279,6 +1391,17 @@ async function refreshAccountFromServer() {
     setMasterUrl,
     authQuery,
     authFields,
+
+    // Profile and local data functions
+    getProfiles,
+    saveProfiles,
+    loadProfileData,
+    saveProfileData,
+    markProfileDirty,
+    normalizeBooleanSetting,
+    updateStatus,
+
+    // Authentication and UI
     populateAccountUI,
     startGoogleSignIn,
     logIn: startGoogleSignIn,

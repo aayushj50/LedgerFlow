@@ -1100,10 +1100,10 @@ async function ensureProfileTab(
   };
 }
 async function ensureProfileHeader(token, spreadsheetId, tabName) {
-  const values = await readValues(token, spreadsheetId, `${quoteSheet(tabName)}!A1:J1`);
-  const expectedHeader = 'ID|Date|Type|Description|Amount|Timestamp|Category|Tags|Note|Attachment';
+  const values = await readValues(token, spreadsheetId, `${quoteSheet(tabName)}!A1:K1`);
+  const expectedHeader = 'ID|Date|Type|Description|Amount|Timestamp|Category|Tags|Note|Attachment|Record JSON';
   if (!values.length || values[0].join('|') !== expectedHeader) {
-    await writeValues(token, spreadsheetId, `${quoteSheet(tabName)}!A1:J1`, [['ID', 'Date', 'Type', 'Description', 'Amount', 'Timestamp', 'Category', 'Tags', 'Note', 'Attachment']]);
+    await writeValues(token, spreadsheetId, `${quoteSheet(tabName)}!A1:K1`, [['ID', 'Date', 'Type', 'Description', 'Amount', 'Timestamp', 'Category', 'Tags', 'Note', 'Attachment', 'Record JSON']]);
   }
 }
 
@@ -1112,7 +1112,10 @@ function quoteSheet(name) {
 }
 
 function normalizeTransactionRow(row) {
+  let fullRecord = {};
+  try { const parsed = JSON.parse(String(row[10] || '{}')); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) fullRecord = parsed; } catch (_) {}
   return {
+    ...fullRecord,
     id: String(row[0] ?? ''),
     date: String(row[1] ?? ''),
     type: String(row[2] ?? ''),
@@ -1216,7 +1219,7 @@ async function readProfile(
       token,
       database.id,
       [
-        `${quoteSheet(safeTab)}!A:J`,
+        `${quoteSheet(safeTab)}!A:K`,
         'ProfileSettings!A1:C'
       ]
     );
@@ -1663,7 +1666,8 @@ async function writeProfile(
       'Category',
       'Tags',
       'Note',
-      'Attachment'
+      'Attachment',
+      'Record JSON'
     ]
   ];
 
@@ -1721,20 +1725,21 @@ async function writeProfile(
         ''
       ),
       String(tx.note || ''),
-      tx.attachment?.id ? JSON.stringify({id:String(tx.attachment.id),name:String(tx.attachment.name||''),mimeType:String(tx.attachment.mimeType||'')}) : ''
+      tx.attachment?.id ? JSON.stringify({id:String(tx.attachment.id),name:String(tx.attachment.name||''),mimeType:String(tx.attachment.mimeType||'')}) : '',
+      JSON.stringify(tx)
     ]);
   }
 
   await clearValues(
     token,
     database.id,
-    `${quoteSheet(resolvedTab)}!A:J`
+    `${quoteSheet(resolvedTab)}!A:K`
   );
 
   await writeValues(
     token,
     database.id,
-    `${quoteSheet(resolvedTab)}!A1:J${rows.length}`,
+    `${quoteSheet(resolvedTab)}!A1:K${rows.length}`,
     rows
   );
 
