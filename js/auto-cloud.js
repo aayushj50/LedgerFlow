@@ -210,11 +210,11 @@ async function refreshAccountFromServer() {
         }
 
         const data = await response.json().catch(() => ({}));
-        if (!data?.account) return null;
+        if (!(data?.account || data?.user)) return null;
 
-        saveAccount(data.account);
+        saveAccount(data.account || data.user);
         saveMobileSession(data.mobileSession || '');
-        return data.account;
+        return data.account || data.user;
     } catch (error) {
         console.warn('LedgerFlow: Could not refresh account from server:', error);
         return null;
@@ -296,17 +296,17 @@ async function refreshAccountFromServer() {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
-      headers: applyMobileAuthorization(new Headers({ 'Content-Type': 'application/json', 'Accept': 'application/json' })),
+      headers: applyMobileAuthorization(new Headers({ 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' })),
       body: JSON.stringify({ code, state })
     });
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data?.message || 'Failed to exchange authorization code.');
-    if (!data?.account) throw new Error('No account returned from server.');
+    if (!(data?.account || data?.user)) throw new Error('No account returned from server.');
 
-    saveAccount(data.account);
+    saveAccount(data.account || data.user);
     saveMobileSession(data.mobileSession || '');
-    return data.account;
+    return data.account || data.user;
   }
 
   async function startGoogleSignIn({ interactive = true } = {}) {
