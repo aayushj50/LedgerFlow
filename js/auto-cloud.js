@@ -802,11 +802,11 @@ async function refreshAccountFromServer() {
     if (!localWasDirty || cloudSettings.reconcileEnabled !== undefined) {
       blob.reconcileEnabled = normalizeBooleanSetting(cloudSettings.reconcileEnabled, true);
     }
-    if (Array.isArray(cloudSettings.importHistory)) {
+    if (!localWasDirty && Array.isArray(cloudSettings.importHistory)) {
       blob.importHistory = cloudSettings.importHistory;
       try { localStorage.setItem(`${IMPORT_HISTORY_KEY}_${profile.id}`, JSON.stringify(blob.importHistory)); } catch (_) {}
     }
-    if (cloudSettings.categoryLearning && typeof cloudSettings.categoryLearning === 'object') {
+    if (!localWasDirty && cloudSettings.categoryLearning && typeof cloudSettings.categoryLearning === 'object') {
       blob.categoryLearning = cloudSettings.categoryLearning;
       try { localStorage.setItem(`${CATEGORY_LEARNING_KEY}_${profile.id}`, JSON.stringify(blob.categoryLearning)); } catch (_) {}
     }
@@ -856,6 +856,9 @@ async function refreshAccountFromServer() {
     const localSettings = localPayload.data.settings;
     const settingsChanged = settingsSignature(localSettings) !== settingsSignature(cloudSettings);
 
+    // If a local snapshot differs from the cloud but no dirty marker exists,
+    // never claim that the local snapshot was uploaded. The cloud remains authoritative.
+    // A clean cloud pull is allowed; only explicitly dirty local changes may write.
     const shouldWrite = localWasDirty &&
       (mergedTransactionsChanged || settingsChanged || !wasProvisioned || recoveredMissingTab);
 
@@ -874,7 +877,7 @@ async function refreshAccountFromServer() {
         }
       }
 
-      await apiRequest('write', {
+      const writeAck = await apiRequest('write', {
         method: 'POST',
         body: {
           ...localPayload,
@@ -882,6 +885,22 @@ async function refreshAccountFromServer() {
           detectConflicts: true
         }
       });
+      if (writeAck?.success === false || writeAck?.error) {
+        return { id: profile.id, name: profile.name, synced: false, reason: 'write_rejected', error: String(writeAck.error || writeAck.message || 'Cloud write rejected') };
+      }
+      // A successful HTTP response is not proof that the intended rows landed.
+      // Verify by reading the target tab back before clearing cloudDirty.
+      let verification;
+      try {
+        verification = await apiRequest('read', { query: { tab: resolvedTab, profileId: profile.id, profileName: profile.name || '' } });
+      } catch (verifyError) {
+        return { id: profile.id, name: profile.name, synced: false, reason: 'verification_failed', error: verifyError.message };
+      }
+      const expectedTransactions = normalizeTransactionRecords(localPayload.data.transactions);
+      const actualTransactions = normalizeTransactionRecords(verification?.data?.transactions || []);
+      if (transactionSignature(expectedTransactions) !== transactionSignature(actualTransactions)) {
+        return { id: profile.id, name: profile.name, synced: false, reason: 'verification_mismatch', error: 'Google Sheets did not return the saved transactions. Local changes are retained.' };
+      }
     }
 
     blob.transactions = normalizeTransactionRecords(blob.transactions);
@@ -903,6 +922,7 @@ async function refreshAccountFromServer() {
       id: profile.id,
       name: profile.name,
       synced: true,
+      verifiedWrite: Boolean(shouldWrite),
       tab: resolvedTab,
       sheetId: blob.sheetId,
       sheetUrl: blob.sheetUrl
@@ -1005,21 +1025,10 @@ async function refreshAccountFromServer() {
           return false;
         }
 
-        // A profile that just synced cleanly (read + merge, no local dirty edits) makes
-        // any older queued full-profile snapshot obsolete. Replaying it could overwrite
-        // newer cloud data, so retire it into a recoverable backup key instead.
-        for (const item of window.__ledgerFlowSyncDiagnostics.profiles) {
-          const prof = getProfiles().find(p => p.id === item.id);
-          if (!prof || !item.synced || getPendingCount(prof.id) === 0) continue;
-          if (loadProfileData(prof.id).cloudDirty === true) continue;
-          try {
-            const stale = getOfflineQueue(prof.id);
-            localStorage.setItem(`lf_offline_queue_retired_${prof.id}_${Date.now()}`, JSON.stringify(stale));
-            saveOfflineQueue(prof.id, []);
-            appendSyncLog(prof.id, { timestamp: Date.now(), event: 'stale_offline_queue_retired', profileId: prof.id, details: { items: stale.length } });
-          } catch (_) {}
-        }
-        const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id), 0);
+        // Never retire pending snapshots merely because a read succeeded.
+        // Preserve the recovery queue until its associated local mutations have
+        // been acknowledged. Old full-snapshot writes must not be replayed.
+        const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id) + (loadProfileData(profile.id).cloudDirty === true ? 1 : 0), 0);
         if (pending > 0) {
           window.__ledgerFlowLastCloudError = `${pending} queued change(s) could not be uploaded yet. Tap Retry while online.`;
           window.__ledgerFlowSyncDiagnostics.error = window.__ledgerFlowLastCloudError;
@@ -1170,34 +1179,24 @@ async function refreshAccountFromServer() {
   }
 
   async function flushOfflineQueue(profileId, { force = false } = {}) {
+    // Legacy queue items contain complete snapshots. Replaying them directly
+    // could erase newer cloud transactions. Use the conflict-aware sync path.
     const queue = getOfflineQueue(profileId);
     if (!queue.length) return 0;
-
-    const connected = await ensureGoogleSession({ allowInteractive: force });
-    if (!connected) return 0;
-
-    let flushed = 0;
-    const remaining = [];
-
-    for (const item of queue) {
-      try {
-        if (item.action === 'write') {
-          await apiRequest('write', { method: 'POST', body: item.data });
-        }
-        flushed++;
-      } catch (err) {
-        item.retryCount = (item.retryCount || 0) + 1;
-        // Never silently discard a user's unsynced financial changes.
-        remaining.push(item);
-      }
+    const profile = getProfiles().find(p => p.id === profileId);
+    if (!profile) return 0;
+    const blob = loadProfileData(profileId);
+    if (!blob.cloudDirty) {
+      // A previously acknowledged queue is retained as a recoverable archive.
+      localStorage.setItem(`lf_offline_queue_archive_${profileId}_${Date.now()}`, JSON.stringify(queue));
+      saveOfflineQueue(profileId, []);
+      return queue.length;
     }
-
-    saveOfflineQueue(profileId, remaining);
-    if (flushed > 0) {
-      const logEntry = { timestamp: Date.now(), event: 'offline_queue_flushed', profileId, details: { flushed, remaining: remaining.length } };
-      appendSyncLog(profileId, logEntry);
-    }
-    return flushed;
+    const result = await syncProfile(profile);
+    if (result?.synced !== true || loadProfileData(profileId).cloudDirty === true) return 0;
+    localStorage.setItem(`lf_offline_queue_archive_${profileId}_${Date.now()}`, JSON.stringify(queue));
+    saveOfflineQueue(profileId, []);
+    return queue.length;
   }
 
   // ============================================================
@@ -1382,7 +1381,9 @@ async function refreshAccountFromServer() {
     updateStatus(SYNC_STATUS.SYNCING, 'Retrying synchronization…');
     // A manual retry must recheck the session and not inherit a previous failed sync.
     sessionReadyUntil = 0;
-    window.__ledgerFlowStartupSyncPromise = null;
+    if (window.__ledgerFlowStartupSyncPromise) {
+      await window.__ledgerFlowStartupSyncPromise;
+    }
     try {
       const connected = await ensureGoogleSession({ allowInteractive: true });
       if (!connected) {
@@ -1406,9 +1407,13 @@ async function refreshAccountFromServer() {
         }
       }
 
-      const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id), 0);
+      const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id) + (loadProfileData(profile.id).cloudDirty === true ? 1 : 0), 0);
       if (pending > 0) {
         updateStatus(SYNC_STATUS.PENDING, `${pending} change(s) are still pending.`);
+        return false;
+      }
+      if (getProfiles().some(p => loadProfileData(p.id).cloudDirty === true)) {
+        updateStatus(SYNC_STATUS.PENDING, 'Some profile changes still need cloud confirmation.');
         return false;
       }
       updateStatus(SYNC_STATUS.CONNECTED, 'Synced');

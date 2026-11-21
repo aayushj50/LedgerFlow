@@ -6589,6 +6589,30 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
                 numberFormat: state.numberFormat
             };
 
+            // Restore the older engine's mutation tracking for every feature
+            // saved through saveState(), not only transaction form handlers.
+            // Ignore sync metadata and avoid marking a brand-new empty cache dirty.
+            const nextCloudFields = {
+                transactions: state.transactions,
+                reconcileDate: state.lastCheckedDate,
+                reconcileEnabled: state.reconcileEnabled,
+                importHistory: getImportHistory(state.activeProfileId),
+                categoryLearning: getCategoryLearning(state.activeProfileId),
+                settings
+            };
+            const previousCloudFields = {
+                transactions: existingProfileData.transactions || [],
+                reconcileDate: existingProfileData.reconcileDate || '',
+                reconcileEnabled: existingProfileData.reconcileEnabled !== false,
+                importHistory: existingProfileData.importHistory || [],
+                categoryLearning: existingProfileData.categoryLearning || {},
+                settings: existingProfileData.settings || {}
+            };
+            const hasPersistedLedger = Object.prototype.hasOwnProperty.call(existingProfileData, 'transactions');
+            const cloudFieldsChanged = hasPersistedLedger &&
+                JSON.stringify(nextCloudFields) !== JSON.stringify(previousCloudFields);
+            const mutationRevision = (Number(existingProfileData.localMutationRevision) || 0) + (cloudFieldsChanged ? 1 : 0);
+
             saveProfileData(
                 state.activeProfileId,
                 {
@@ -6622,8 +6646,9 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
                         state.lastSyncTimestamp,
 
                     cloudDirty:
-                        existingProfileData.cloudDirty ===
-                        true,
+                        existingProfileData.cloudDirty === true || cloudFieldsChanged,
+
+                    localMutationRevision: mutationRevision,
 
                     importHistory: getImportHistory(state.activeProfileId),
 
@@ -8542,7 +8567,7 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
             badge.title = textString || displayStatus;
             badge.setAttribute('aria-label', `Sync status: ${displayStatus}. ${textString || ''}`);
             const statusReason = document.getElementById('sync-status-reason');
-            if (statusReason) statusReason.textContent = textString || displayStatus;
+            if (statusReason) statusReason.textContent = (status === 'connected' && (!textString || textString === 'Synced')) ? '' : (textString || displayStatus);
             const details = document.getElementById('sync-details');
             const retry = document.getElementById('sync-retry-button');
             if (details) details.classList.toggle('hidden', status === 'connected' || status === 'checking');

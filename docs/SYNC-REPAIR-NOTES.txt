@@ -1,0 +1,4 @@
+LedgerFlow 8 sync-integrity patch. The legacy cloud script is included for comparison, not loaded at runtime.
+Changes: write acknowledgment and read-back transaction verification; duplicate synced text hidden.
+Limits: Live Google OAuth/Sheets not available in offline test; other data domains and offline conflict resolution require live tests.
+Never delete or merge profile tabs without backup.
