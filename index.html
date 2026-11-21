@@ -9491,44 +9491,33 @@ async function adoptCloudProfiles(
             .map(value => String(value || '').trim().toLowerCase())
             .filter(Boolean)
     );
+    // Google Sheets is authoritative for the visible profile list after a
+    // successful discovery. Keep unmatched local snapshots in storage for
+    // recovery; never delete transaction data while reconciling identities.
+    // A genuinely pending local profile remains visible until its changes can
+    // be safely reconciled, but clean orphaned profiles must not be provisioned.
     const staleProfiles = profiles.filter(profile => {
-        if (matchedLocalIds.has(profile.id) || cloudIds.has(String(profile.id))) {
-            return false;
-        }
-
+        if (matchedLocalIds.has(profile.id) || cloudIds.has(String(profile.id))) return false;
         const blob = loadProfileData(profile.id);
         if (blob.cloudDirty === true) return false;
-
-        const cachedTab = String(blob.tabName || '').trim();
-        if (!cachedTab) return false;
-
-        return !cloudTabKeys.has(cachedTab.toLowerCase()) &&
-            !cloudTabKeys.has(String(profile.name || '').trim().toLowerCase());
+        // The old implementation kept clean profiles with no tabName forever,
+        // which caused a second cached Personal to appear beside the cloud one.
+        return true;
     });
 
     if (staleProfiles.length) {
         const staleIds = new Set(staleProfiles.map(profile => profile.id));
-        for (const profile of staleProfiles) {
-            try {
-                localStorage.removeItem(profileStorageKey(profile.id));
-            } catch (error) {
-                console.warn('Could not remove stale cached profile data:', error);
-            }
-        }
-
+        // Do not remove lf_data_* records: these are recovery snapshots.
         const remainingProfiles = profiles.filter(profile => !staleIds.has(profile.id));
         profiles.splice(0, profiles.length, ...remainingProfiles);
         profilesChanged = true;
-
         if (staleIds.has(state.activeProfileId)) {
             const replacement = remainingProfiles.find(profile => profile.archived !== true) || remainingProfiles[0] || null;
             state.activeProfileId = replacement ? replacement.id : '';
-            if (replacement) {
-                localStorage.setItem('lf_active_profile', replacement.id);
-            } else {
-                localStorage.removeItem('lf_active_profile');
-            }
+            if (replacement) localStorage.setItem('lf_active_profile', replacement.id);
+            else localStorage.removeItem('lf_active_profile');
         }
+        console.info('[LedgerFlow] Hidden stale cached profiles; their local data was retained:', staleProfiles.length);
     }
 
     if (profilesChanged) {
