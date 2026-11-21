@@ -38,7 +38,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '45';
+  window.__ledgerFlowCloudScriptVersion = '46';
 
 
   function getAccount() {

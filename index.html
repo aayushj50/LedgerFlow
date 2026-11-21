@@ -55,6 +55,7 @@
 
 
 
+
 </body>`;
         };
 
@@ -9606,91 +9607,25 @@ async function adoptCloudProfiles(
 
         // Manual Sync
         async function triggerImmediateSync() {
-            const target = resolveSyncTarget();
-            if (!target) { showModal('error', 'Sync Failed', 'No cloud sync configured. Paste the Master URL into Settings once — every profile then gets its own tab in the master sheet automatically.'); return; }
-            await ensureUserWorkspace();
-            await discoverAndAdopt();
-
-            if (!state.tabName) {
-                await provisionProfileTab(state.activeProfileId);
+            // Use the same authenticated, conflict-aware cloud sync path as Retry Sync.
+            // Do not use the legacy merge-and-upload implementation.
+            if (typeof window.retryLedgerFlowSync !== 'function') {
+                showModal('error', 'Sync unavailable', 'The cloud sync module did not load. Reload the app and try again.');
+                return false;
             }
-
-            const target2 = resolveSyncTarget();
-            if (!target2) { showModal('error', 'Sync Failed', 'No cloud sync configured. Paste the Master URL into Settings once — every profile then gets its own tab in the master sheet automatically.'); return; }
-            if (!await ensureProvisioned(target2)) { showModal('error', 'Sync Failed', 'Could not create this profile\'s tab in the master sheet. Check the Master URL in Settings and try again.'); return; }
-            updateStatus('syncing', 'Syncing...');
-            const syncBtnIcon = document.getElementById('sync-btn-icon');
-            const syncBtnText = document.getElementById('sync-btn-text');
-            if (syncBtnIcon && syncBtnText) { syncBtnIcon.classList.add('animate-spin'); syncBtnText.innerText = "Downloading & Merging..."; }
-
             try {
-                const response = await fetch(syncReadUrl(target2));
-                const result = await safeParseJSON(response);
-                handleMissingTab(result);
-                let cloudList = [];
-                if (result && result.status === "success" && result.data && Array.isArray(result.data.transactions)) {
-                    cloudList = result.data.transactions.map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() }));
-                } else { throw new Error('Unexpected response from Google Sheets API.'); }
-
-                /*
-                 * Manual sync:
-                 * - Transactions are merged with the cloud.
-                 * - Reconcile settings remain LOCAL and are uploaded to the cloud.
-                 *
-                 * This is intentional. If the user just changed the toggle to OFF,
-                 * manual sync must not download the old cloud value and overwrite
-                 * that local change before it is uploaded.
-                 */
-                await refreshTransactionTombstones();
-                if(!lfResolveConcurrentEdits(lfDetectConcurrentEdits(state.transactions,cloudList,state.activeProfileId),state.activeProfileId)){
-                    updateStatus('offline','Sync paused: unresolved conflicting edits');return;
-                }
-                state.transactions = applyCloudTransactionDeletions(mergeWithCloud(
-                    state.transactions,
-                    cloudList
-                ));
-                lfStoreBaseline(state.activeProfileId,cloudList);
-                
-                state.reconcileEnabled = normalizeBooleanSetting(
-                    state.reconcileEnabled,
-                    true
-                );
-                
-                state.lastCheckedDate = normalizeReconcileDate(
-                    state.lastCheckedDate
-                ) || '';
-                
-                state.lastSyncTimestamp = Date.now();
-                
-                saveState();
-
-                await fetch(target2.url, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    cache: 'no-cache',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(syncWriteBody(target2))
-                });
-                state.lastSyncTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', Today';
-                saveState();
-                // Every other profile also gets synced to its own tab.
-                const others = await syncAllProfilesWithDiscovery(state.activeProfileId);
-                const othersOk = others.filter(o => o.synced).length;
-                const failedOthers = others.length - othersOk;
-                updateStatus('connected', 'Cloud Connected');
-                renderApp();
-                if (failedOthers === 0) {
-                    showModal('success', 'Synchronization Successful', `All ${1 + othersOk} profile${(1 + othersOk) === 1 ? '' : 's'} synchronized with Google Sheets.`);
+                const success = await window.retryLedgerFlowSync();
+                if (!success) {
+                    const reason = window.__ledgerFlowLastCloudError || 'Synchronization is incomplete. Check the sync status and try again.';
+                    showModal('error', 'Sync not completed', reason);
                 } else {
-                    showModal('error', 'Partial Sync', `${1 + othersOk} profile${(1 + othersOk) === 1 ? '' : 's'} synced, but ${failedOthers} ${failedOthers === 1 ? 'could' : 'could'} not be reached. Your offline data remains safe.`);
+                    showModal('success', 'Synced', 'Your Google Sheets synchronization completed.');
                 }
-            } catch (err) {
-                updateStatus('offline', 'Offline');
-                showModal('error', 'Sync Interrupted', err.message || 'Cloud connection timed out. Your offline data remains safe.');
+                return success;
+            } catch (error) {
+                showModal('error', 'Sync failed', error?.message || 'Could not synchronize.');
+                return false;
             }
-            if (syncBtnIcon && syncBtnText) { syncBtnIcon.classList.remove('animate-spin'); syncBtnText.innerText = "Sync Data with Google Sheets"; }
         }
 
         // Core Render loop
@@ -19320,6 +19255,55 @@ function archiveProfile(
     }
     field.focus();
   }, true);
+})();
+</script>
+
+<script>
+(function () {
+  function reorderSettingsCards() {
+    const panel = document.getElementById('panel-settings');
+    if (!panel) return;
+    const cards = Array.from(panel.children);
+    const findId = id => cards.find(el => el.id === id);
+    const findTitle = title => cards.find(el => {
+      const heading = el.querySelector('h2, h3');
+      return heading && heading.textContent.trim().toLowerCase() === title.toLowerCase();
+    });
+    const ordered = [
+      findId('profile-manager'),
+      findId('optional-features-section'),
+      findTitle('Export Transactions'),
+      findTitle('Backup & Restore'),
+      findId('display-settings-section'),
+      findId('category-management-section'),
+      findId('recently-deleted-section'),
+      findTitle('Google Account'),
+      findTitle('Automatic Sync'),
+      findId('disconnect-google-section'),
+      findId('delete-data-section'),
+      findId('replay-onboarding-section'),
+      findId('android-app-download-card'),
+      findId('ledgerflow-about-card')
+    ];
+    const anchor = cards[0];
+    let previous = anchor;
+    for (const el of ordered) {
+      if (!el) continue;
+      previous.after(el);
+      previous = el;
+    }
+    const download = findId('android-app-download-card');
+    if (download) {
+      const nativeApp = document.documentElement.classList.contains('lf-native-app') ||
+        (typeof window.Capacitor?.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+      if (nativeApp) download.style.setProperty('display', 'none', 'important');
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', reorderSettingsCards, { once: true });
+  } else {
+    reorderSettingsCards();
+  }
 })();
 </script>
 </body>
