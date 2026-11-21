@@ -33,6 +33,12 @@
   let sessionCheckPromise = null;
   const provisionPromises = new Map();
   let uploadPromise = null;
+  // One quota circuit breaker per browser session: manual Retry must not
+  // immediately repeat requests while Google is rejecting reads.
+  let quotaBlockedUntil = 0;
+  const QUOTA_COOLDOWN_MS = 65000;
+  const quotaDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
@@ -508,6 +514,10 @@ async function refreshAccountFromServer() {
 
   async function apiRequest(action, options = {}) {
     const { method = 'POST', query = {}, body } = options;
+    if (Date.now() < quotaBlockedUntil) {
+      const seconds = Math.ceil((quotaBlockedUntil - Date.now()) / 1000);
+      throw new Error(`Google Sheets quota cooldown active. Retry after ${seconds}s; cached data is preserved.`);
+    }
     const url = new URL(`${API_PATH}?action=${action}`, window.location.origin);
     Object.entries(query).forEach(([k, v]) => url.searchParams.append(k, v));
 

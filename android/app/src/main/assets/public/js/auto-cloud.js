@@ -33,6 +33,12 @@
   let sessionCheckPromise = null;
   const provisionPromises = new Map();
   let uploadPromise = null;
+  // One quota circuit breaker per browser session: manual Retry must not
+  // immediately repeat requests while Google is rejecting reads.
+  let quotaBlockedUntil = 0;
+  const QUOTA_COOLDOWN_MS = 65000;
+  const quotaDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
@@ -508,6 +514,10 @@ async function refreshAccountFromServer() {
 
   async function apiRequest(action, options = {}) {
     const { method = 'POST', query = {}, body } = options;
+    if (Date.now() < quotaBlockedUntil) {
+      const seconds = Math.ceil((quotaBlockedUntil - Date.now()) / 1000);
+      throw new Error(`Google Sheets quota cooldown active. Retry after ${seconds}s; cached data is preserved.`);
+    }
     const url = new URL(`${API_PATH}?action=${action}`, window.location.origin);
     Object.entries(query).forEach(([k, v]) => url.searchParams.append(k, v));
 
@@ -532,6 +542,14 @@ async function refreshAccountFromServer() {
       }
       const data = await response.json().catch(() => ({}));
       if (response.ok) return data;
+      const quotaError = response.status === 429 ||
+        /quota exceeded|rate limit|resource exhausted/i.test(String(data?.message || data?.error || ''));
+      if (quotaError) {
+        const retryAfter = response.headers.get('Retry-After');
+        const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : 0;
+        quotaBlockedUntil = Date.now() + Math.max(QUOTA_COOLDOWN_MS, seconds * 1000);
+        throw new Error(`${action}: Google Sheets quota exceeded (HTTP ${response.status}). Retry after ${Math.ceil((quotaBlockedUntil-Date.now())/1000)}s. No local changes were discarded.`);
+      }
       if (retryable && [429, 502, 503, 504].includes(response.status) && attempt < 3) {
         const retryAfter = response.headers.get('Retry-After');
         const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null;
