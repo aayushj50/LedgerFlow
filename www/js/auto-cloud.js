@@ -529,16 +529,39 @@ async function refreshAccountFromServer() {
     const init = { method, headers, credentials: 'same-origin', cache: 'no-store' };
     if (body) init.body = JSON.stringify(body);
 
-    const response = await originalFetch(url, init);
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      const err = new Error(data?.message || `API error: ${response.status}`);
+    // Retry only idempotent discovery/read/provision requests. Never automatically
+    // replay writes, deletes or attachment uploads after an ambiguous failure.
+    const retryable = ['profiles', 'read', 'provision', 'session'].includes(action);
+    for (let attempt = 0; ; attempt++) {
+      let response;
+      try { response = await originalFetch(url, init); }
+      catch (cause) {
+        const err = new Error(`Network request failed (${action}): ${cause?.message || 'offline or blocked'}`);
+        err.cause = cause;
+        throw err;
+      }
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) return data;
+      const quotaError = response.status === 429 ||
+        /quota exceeded|rate limit|resource exhausted/i.test(String(data?.message || data?.error || ''));
+      if (quotaError) {
+        const retryAfter = response.headers.get('Retry-After');
+        const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : 0;
+        quotaBlockedUntil = Date.now() + Math.max(QUOTA_COOLDOWN_MS, seconds * 1000);
+        throw new Error(`${action}: Google Sheets quota exceeded (HTTP ${response.status}). Retry after ${Math.ceil((quotaBlockedUntil-Date.now())/1000)}s. No local changes were discarded.`);
+      }
+      if (retryable && [429, 502, 503, 504].includes(response.status) && attempt < 3) {
+        const retryAfter = response.headers.get('Retry-After');
+        const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null;
+        const waitMs = Math.min(30000, seconds === null ? 1000 * 2 ** attempt : seconds * 1000);
+        await new Promise(resolve => setTimeout(resolve, waitMs));
+        continue;
+      }
+      const err = new Error(`${action}: ${data?.message || data?.error || response.statusText || 'Request failed'} (HTTP ${response.status})`);
       err.status = response.status;
       err.data = data;
       throw err;
     }
-    return data;
   }
 
   async function provisionProfileTab(profileId) {
@@ -982,8 +1005,24 @@ async function refreshAccountFromServer() {
           return false;
         }
 
+        // A profile that just synced cleanly (read + merge, no local dirty edits) makes
+        // any older queued full-profile snapshot obsolete. Replaying it could overwrite
+        // newer cloud data, so retire it into a recoverable backup key instead.
+        for (const item of window.__ledgerFlowSyncDiagnostics.profiles) {
+          const prof = getProfiles().find(p => (p.name || p.id) === item.name);
+          if (!prof || !item.synced || getPendingCount(prof.id) === 0) continue;
+          if (loadProfileData(prof.id).cloudDirty === true) continue;
+          try {
+            const stale = getOfflineQueue(prof.id);
+            localStorage.setItem(`lf_offline_queue_retired_${prof.id}_${Date.now()}`, JSON.stringify(stale));
+            saveOfflineQueue(prof.id, []);
+            appendSyncLog(prof.id, { timestamp: Date.now(), event: 'stale_offline_queue_retired', profileId: prof.id, details: { items: stale.length } });
+          } catch (_) {}
+        }
         const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id), 0);
         if (pending > 0) {
+          window.__ledgerFlowLastCloudError = `${pending} queued change(s) could not be uploaded yet. Tap Retry while online.`;
+          window.__ledgerFlowSyncDiagnostics.error = window.__ledgerFlowLastCloudError;
           updateStatus(SYNC_STATUS.PENDING, `${pending} change(s) pending`);
         } else {
           updateStatus(SYNC_STATUS.CONNECTED, 'Synced');

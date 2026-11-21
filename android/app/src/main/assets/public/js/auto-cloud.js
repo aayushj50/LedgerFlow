@@ -1005,8 +1005,24 @@ async function refreshAccountFromServer() {
           return false;
         }
 
+        // A profile that just synced cleanly (read + merge, no local dirty edits) makes
+        // any older queued full-profile snapshot obsolete. Replaying it could overwrite
+        // newer cloud data, so retire it into a recoverable backup key instead.
+        for (const item of window.__ledgerFlowSyncDiagnostics.profiles) {
+          const prof = getProfiles().find(p => (p.name || p.id) === item.name);
+          if (!prof || !item.synced || getPendingCount(prof.id) === 0) continue;
+          if (loadProfileData(prof.id).cloudDirty === true) continue;
+          try {
+            const stale = getOfflineQueue(prof.id);
+            localStorage.setItem(`lf_offline_queue_retired_${prof.id}_${Date.now()}`, JSON.stringify(stale));
+            saveOfflineQueue(prof.id, []);
+            appendSyncLog(prof.id, { timestamp: Date.now(), event: 'stale_offline_queue_retired', profileId: prof.id, details: { items: stale.length } });
+          } catch (_) {}
+        }
         const pending = getProfiles().reduce((count, profile) => count + getPendingCount(profile.id), 0);
         if (pending > 0) {
+          window.__ledgerFlowLastCloudError = `${pending} queued change(s) could not be uploaded yet. Tap Retry while online.`;
+          window.__ledgerFlowSyncDiagnostics.error = window.__ledgerFlowLastCloudError;
           updateStatus(SYNC_STATUS.PENDING, `${pending} change(s) pending`);
         } else {
           updateStatus(SYNC_STATUS.CONNECTED, 'Synced');
