@@ -32,7 +32,6 @@
   let sessionReadyUntil = 0;
   let sessionCheckPromise = null;
   const provisionPromises = new Map();
-  let uploadPromise = null;
   // One quota circuit breaker per browser session: manual Retry must not
   // immediately repeat requests while Google is rejecting reads.
   // Persist quota throttling across reloads and tabs. A reload must not reset
@@ -1200,34 +1199,39 @@ async function refreshAccountFromServer() {
     }
   }
 
-  // Coalesce rapid edits into one active-profile sync.  The previous 500ms
-  // timer called startupSync(), which also discovers/syncs other profiles.
+  // Batch edits without losing the retry request or leaving a stale pending status.
   let uploadTimer = null;
-  let uploadRequestedWhileRunning = false;
+  let uploadPromise = null;
   let scheduledUploadResolve = null;
+  let uploadInFlight = false;
+  let uploadRequestedWhileRunning = false;
   function scheduleUpload() {
-    if (uploadTimer) clearTimeout(uploadTimer);
-    if (!uploadPromise) {
-      uploadPromise = new Promise(resolve => { scheduledUploadResolve = resolve; });
+    if (uploadInFlight) {
+      uploadRequestedWhileRunning = true;
+      return uploadPromise || Promise.resolve(false);
     }
+    if (uploadTimer) clearTimeout(uploadTimer);
+    if (!uploadPromise) uploadPromise = new Promise(resolve => { scheduledUploadResolve = resolve; });
     uploadTimer = setTimeout(async () => {
       uploadTimer = null;
-      if (window.__ledgerFlowStartupSyncPromise) {
-        // Don't start another sync while startup/manual sync is running.
-        try { await window.__ledgerFlowStartupSyncPromise; } catch (_) {}
-      }
+      uploadInFlight = true;
       let success = false;
       try {
+        updateStatus(SYNC_STATUS.SYNCING, 'Uploading pending changes…');
         success = await autoUpload();
-        if (success) updateStatus(SYNC_STATUS.SYNCED, 'Google Sheets synchronized');
       } catch (error) {
         window.__ledgerFlowLastCloudError = error?.message || 'Upload failed';
         updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
       } finally {
+        uploadInFlight = false;
         const resolve = scheduledUploadResolve;
         uploadPromise = null;
         scheduledUploadResolve = null;
         resolve?.(success);
+        if (uploadRequestedWhileRunning) {
+          uploadRequestedWhileRunning = false;
+          scheduleUpload();
+        }
       }
     }, 2500);
     return uploadPromise;
@@ -1281,42 +1285,52 @@ async function refreshAccountFromServer() {
   }
   async function autoUpload() {
     if (!state?.autoSync) return false;
-
+    if (quotaRemainingMs() > 0) {
+      updateStatus(SYNC_STATUS.PENDING, quotaWaitMessage());
+      return false;
+    }
     try {
-      // Avoid competing with the initial cloud synchronization.
-      if (window.__ledgerFlowStartupSyncPromise) {
-        await window.__ledgerFlowStartupSyncPromise;
+      if (window.__ledgerFlowStartupSyncPromise) await window.__ledgerFlowStartupSyncPromise;
+      const dirtyProfiles = getProfiles().filter(profile =>
+        loadProfileData(profile.id).cloudDirty === true || getPendingCount(profile.id) > 0);
+      if (!dirtyProfiles.length) {
+        // Nothing to upload; do not claim a newly verified cloud sync.
+        return true;
       }
-
-      const profile = getActiveProfile();
-      if (!profile) return false;
-
-      const connected = await ensureGoogleSession({
-        allowInteractive: false
-      });
-
+      const connected = await ensureGoogleSession({ allowInteractive: false });
       if (!connected) {
-        updateStatus(
-          SYNC_STATUS.PENDING,
-          'Changes saved locally. Cloud sync pending.'
-        );
+        window.__ledgerFlowLastCloudError = 'Google session unavailable. Reconnect your account.';
+        updateStatus(navigator.onLine === false ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
+          window.__ledgerFlowLastCloudError);
         return false;
       }
-
-      const result = await syncProfile(profile);
-      return result?.synced === true;
-
+      const results = [];
+      for (const profile of dirtyProfiles) {
+        const result = await syncProfile(profile);
+        results.push(result);
+        if (result?.synced === true && loadProfileData(profile.id).cloudDirty !== true) {
+          await flushOfflineQueue(profile.id);
+        }
+      }
+      const pending = getProfiles().reduce((count, profile) => count +
+        getPendingCount(profile.id) + (loadProfileData(profile.id).cloudDirty === true ? 1 : 0), 0);
+      const failed = results.find(result => result?.synced !== true);
+      if (failed || pending) {
+        const reason = failed?.error || failed?.reason || `${pending} changes awaiting cloud confirmation`;
+        window.__ledgerFlowLastCloudError = reason;
+        updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
+          quotaRemainingMs() > 0 ? quotaWaitMessage() : reason);
+        return false;
+      }
+      publishVerifiedSyncMetadata(results, null);
+      updateStatus(SYNC_STATUS.CONNECTED, 'Google Sheets synchronized');
+      window.dispatchEvent(new Event('ledgerflow:cloud-synced'));
+      return true;
     } catch (error) {
-      window.__ledgerFlowLastCloudError =
-        error?.message || 'Automatic synchronization failed.';
-
+      window.__ledgerFlowLastCloudError = error?.message || 'Automatic synchronization failed.';
       console.error('LedgerFlow automatic sync failed:', error);
-
-      updateStatus(
-        SYNC_STATUS.FAILED,
-        window.__ledgerFlowLastCloudError
-      );
-
+      updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
+        quotaRemainingMs() > 0 ? quotaWaitMessage() : window.__ledgerFlowLastCloudError);
       return false;
     }
   }
