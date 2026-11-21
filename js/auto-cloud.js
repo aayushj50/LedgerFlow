@@ -1140,6 +1140,7 @@ async function refreshAccountFromServer() {
         } else {
           publishVerifiedSyncMetadata(verifiedResults, cloudProfileCount);
           updateStatus(SYNC_STATUS.CONNECTED, 'Synced');
+          window.dispatchEvent(new Event('ledgerflow:cloud-synced'));
           // Update the currently displayed ledger after its verified cloud read.
           // The initial cached render remains visible until this point.
           try {

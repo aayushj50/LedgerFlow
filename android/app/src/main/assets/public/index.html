@@ -11509,6 +11509,7 @@ async function legacyAdoptCloudProfiles(
         let cloudDeletedProfiles = [];
         let cloudDeletedTransactions = [];
         let cloudTransactionTombstones = [];
+        let cloudRecoveryReadVerified = false;
         function applyCloudTransactionDeletions(list,profileId=state.activeProfileId){
             const deleted=new Set(cloudTransactionTombstones.filter(item=>String(item.profileId)===String(profileId)).map(item=>String(item.id)));
             return (list||[]).filter(tx=>!deleted.has(String(tx.id)));
@@ -11538,6 +11539,7 @@ async function legacyAdoptCloudProfiles(
                 const result=await recoveryCloudRequest('deleted-transactions');
                 cloudDeletedTransactions=result.items||[];
                 cloudTransactionTombstones=result.tombstones||[];
+                cloudRecoveryReadVerified = true;
                 renderRecentlyDeletedSection();
             } catch(error) { console.warn('Cloud transaction recovery unavailable:',error?.message); }
         }
@@ -11800,7 +11802,12 @@ async function legacyAdoptCloudProfiles(
             const count = document.getElementById('recently-deleted-count');
             if (!list) return;
             const cloudIds=new Set(cloudDeletedTransactions.map(item=>item.recoveryId));
-            const items = [...getRecentlyDeleted().filter(item=>item.type!=='profile'&&!cloudIds.has(item.recoveryId)), ...cloudDeletedTransactions.map(item=>({...item,type:'transaction',id:item.transaction.id,description:item.transaction.description,date:item.transaction.date,amount:item.transaction.amount})), ...cloudDeletedProfiles.map(item=>({...item,type:'profile',transactions:[]}))].sort((a, b) => b.deletedAt - a.deletedAt);
+            // Once the cloud recovery list is successfully fetched, it is authoritative.
+            // Do not re-display stale locally cached recovery entries that were
+            // permanently removed on another device. Keep local storage intact
+            // for recovery; show local entries only before the first cloud read.
+            const localRecoveryItems = cloudRecoveryReadVerified ? [] : getRecentlyDeleted().filter(item=>item.type!=='profile'&&!cloudIds.has(item.recoveryId));
+            const items = [...localRecoveryItems, ...cloudDeletedTransactions.map(item=>({...item,type:'transaction',id:item.transaction.id,description:item.transaction.description,date:item.transaction.date,amount:item.transaction.amount})), ...cloudDeletedProfiles.map(item=>({...item,type:'profile',transactions:[]}))].sort((a, b) => b.deletedAt - a.deletedAt);
             if (count) count.textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
             if (!items.length) {
                 list.innerHTML = '<div class="rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-5 text-center text-sm text-slate-500 dark:text-slate-400">Nothing has been deleted recently. Deleted items will appear here for 30 days.</div>';
@@ -11856,6 +11863,13 @@ async function legacyAdoptCloudProfiles(
         renderRecentlyDeletedSection();
         document.addEventListener('DOMContentLoaded', refreshCloudDeletedProfiles);
         document.addEventListener('DOMContentLoaded', refreshCloudDeletedTransactions);
+        // Refresh cloud recovery state after a verified ledger sync. The panel
+        // previously refreshed only at startup or when opened, leaving stale
+        // entries visible across devices after permanent deletion.
+        window.addEventListener('ledgerflow:cloud-synced', () => {
+            const panel = document.getElementById('recently-deleted-content');
+            if (panel && !panel.classList.contains('hidden')) refreshCloudDeletedTransactions();
+        });
 
         // Ctrl/Cmd+Z undoes the last action (skips while typing in a field).
         window.addEventListener('keydown', (e) => {
