@@ -988,12 +988,12 @@ async function refreshAccountFromServer() {
         // cached view and are read when selected; only locally dirty profiles
         // need an immediate write attempt. This prevents an N-profile read storm.
         const profilesToSync = getProfiles().filter(profile =>
-          profile.id === state?.activeProfileId || loadProfileData(profile.id).cloudDirty === true);
+          profile.id === state?.activeProfileId || loadProfileData(profile.id).cloudDirty === true || getPendingCount(profile.id) > 0);
         for (const profile of profilesToSync) {
           window.__ledgerFlowSyncDiagnostics.stage = 'sync-profile';
           window.__ledgerFlowSyncDiagnostics.activeProfile = profile.name || profile.id;
           const result = await syncProfile(profile);
-          window.__ledgerFlowSyncDiagnostics.profiles.push({ name: profile.name || profile.id, synced: result?.synced === true, reason: result?.reason || null });
+          window.__ledgerFlowSyncDiagnostics.profiles.push({ id: profile.id, name: profile.name || profile.id, synced: result?.synced === true, reason: result?.reason || null });
           if (!result?.synced) failures.push({ profile: profile.name || profile.id, reason: result?.error || result?.reason || 'Unknown synchronization error' });
         }
         window.__ledgerFlowSyncFailedProfiles = failures;
@@ -1009,7 +1009,7 @@ async function refreshAccountFromServer() {
         // any older queued full-profile snapshot obsolete. Replaying it could overwrite
         // newer cloud data, so retire it into a recoverable backup key instead.
         for (const item of window.__ledgerFlowSyncDiagnostics.profiles) {
-          const prof = getProfiles().find(p => (p.name || p.id) === item.name);
+          const prof = getProfiles().find(p => p.id === item.id);
           if (!prof || !item.synced || getPendingCount(prof.id) === 0) continue;
           if (loadProfileData(prof.id).cloudDirty === true) continue;
           try {
