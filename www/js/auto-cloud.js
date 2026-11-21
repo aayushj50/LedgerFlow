@@ -952,7 +952,7 @@ async function refreshAccountFromServer() {
         body: {
           ...localPayload,
           lastKnownTimestamps,
-          detectConflicts: true
+          detectConflicts: false // Client already read the cloud snapshot and checked conflicts.
         }
       });
       if (writeAck?.success === false || writeAck?.error) {
@@ -1200,14 +1200,36 @@ async function refreshAccountFromServer() {
     }
   }
 
+  // Coalesce rapid edits into one active-profile sync.  The previous 500ms
+  // timer called startupSync(), which also discovers/syncs other profiles.
+  let uploadTimer = null;
+  let uploadRequestedWhileRunning = false;
+  let scheduledUploadResolve = null;
   function scheduleUpload() {
-    if (uploadPromise) return;
-    uploadPromise = new Promise(resolve => {
-      setTimeout(() => {
+    if (uploadTimer) clearTimeout(uploadTimer);
+    if (!uploadPromise) {
+      uploadPromise = new Promise(resolve => { scheduledUploadResolve = resolve; });
+    }
+    uploadTimer = setTimeout(async () => {
+      uploadTimer = null;
+      if (window.__ledgerFlowStartupSyncPromise) {
+        // Don't start another sync while startup/manual sync is running.
+        try { await window.__ledgerFlowStartupSyncPromise; } catch (_) {}
+      }
+      let success = false;
+      try {
+        success = await autoUpload();
+        if (success) updateStatus(SYNC_STATUS.SYNCED, 'Google Sheets synchronized');
+      } catch (error) {
+        window.__ledgerFlowLastCloudError = error?.message || 'Upload failed';
+        updateStatus(SYNC_STATUS.FAILED, window.__ledgerFlowLastCloudError);
+      } finally {
+        const resolve = scheduledUploadResolve;
         uploadPromise = null;
-        resolve(triggerImmediateSync());
-      }, 500);
-    });
+        scheduledUploadResolve = null;
+        resolve?.(success);
+      }
+    }, 2500);
     return uploadPromise;
   }
 
