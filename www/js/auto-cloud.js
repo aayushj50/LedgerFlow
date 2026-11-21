@@ -761,6 +761,12 @@ async function refreshAccountFromServer() {
       }
     }
 
+    // A reconciliation toggle/date or transaction may change while the read is in flight.
+    // Abort before applying cloud values; a subsequent retry will use the latest local data.
+    if ((Number(loadProfileData(profile.id).localMutationRevision) || 0) !== syncStartRevision) {
+      return { id: profile.id, name: profile.name, synced: false, reason: 'changed_during_sync', error: 'Local changes occurred during cloud read; retrying will preserve them.' };
+    }
+
     const resolvedTab = String(result.tabName || result.data?.tabName || tab).trim() || tab;
 
     const cloudTransactions = normalizeTransactionRecords(
@@ -860,10 +866,10 @@ async function refreshAccountFromServer() {
       }
     }
 
-    if (!localWasDirty || cloudSettings.reconcileDate !== undefined) {
+    if (!localWasDirty && cloudSettings.reconcileDate !== undefined) {
       blob.reconcileDate = normalizeReconcileDate(cloudSettings.reconcileDate) || '';
     }
-    if (!localWasDirty || cloudSettings.reconcileEnabled !== undefined) {
+    if (!localWasDirty && cloudSettings.reconcileEnabled !== undefined) {
       blob.reconcileEnabled = normalizeBooleanSetting(cloudSettings.reconcileEnabled, true);
     }
     if (!localWasDirty && Array.isArray(cloudSettings.importHistory)) {
@@ -962,6 +968,25 @@ async function refreshAccountFromServer() {
       }
       const expectedTransactions = normalizeTransactionRecords(localPayload.data.transactions);
       const actualTransactions = normalizeTransactionRecords(verification?.data?.transactions || []);
+      const verifiedSettings = verification?.data?.settings || {};
+      const expectedSettings = localPayload.data.settings;
+      const normalizedScalar = (key, value) => {
+        if (['reconcileEnabled', 'isMainProfile', 'archived'].includes(key)) return normalizeBooleanSetting(value, false);
+        if (['profileColor', 'profileOrder', 'updatedAt', 'archivedAt', 'schemaVersion'].includes(key)) return value == null || value === '' ? '' : String(Number(value));
+        return value == null ? '' : String(value);
+      };
+      const fields = ['profileId', 'profileName', 'profileColor', 'profileOrder', 'isMainProfile', 'archived', 'archivedAt', 'updatedAt', 'reconcileDate', 'reconcileEnabled', 'importHistory', 'categoryLearning', 'ledgerFlowSettings', 'schemaVersion'];
+      const mismatchedFields = fields.filter(key => {
+        const actual = verifiedSettings[key];
+        const expected = key === 'profileId' ? profile.id : expectedSettings[key];
+        if (['importHistory', 'categoryLearning', 'ledgerFlowSettings'].includes(key)) {
+          return JSON.stringify(actual ?? (key === 'importHistory' ? [] : {})) !== JSON.stringify(expected ?? (key === 'importHistory' ? [] : {}));
+        }
+        return normalizedScalar(key, actual) !== normalizedScalar(key, expected);
+      });
+      if (mismatchedFields.length) {
+        return { id: profile.id, name: profile.name, synced: false, reason: 'settings_verification_mismatch', error: 'Google Sheets did not confirm these profile fields: ' + mismatchedFields.join(', ') + '. Local changes are retained.' };
+      }
       if (transactionSignature(expectedTransactions) !== transactionSignature(actualTransactions)) {
         return { id: profile.id, name: profile.name, synced: false, reason: 'verification_mismatch', error: 'Google Sheets did not return the saved transactions. Local changes are retained.' };
       }
