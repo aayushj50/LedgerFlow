@@ -32,35 +32,14 @@
   let sessionReadyUntil = 0;
   let sessionCheckPromise = null;
   const provisionPromises = new Map();
-  // One quota circuit breaker per browser session: manual Retry must not
-  // immediately repeat requests while Google is rejecting reads.
-  // Persist quota throttling across reloads and tabs. A reload must not reset
-  // Google's cooldown and immediately hammer the API again.
-  const QUOTA_KEY = 'lf_google_sheets_quota_blocked_until';
-  const QUOTA_STRIKES_KEY = 'lf_google_sheets_quota_strikes';
-  const readQuotaNumber = key => { try { return Number(localStorage.getItem(key)) || 0; } catch (_) { return 0; } };
-  const writeQuotaNumber = (key, value) => { try { localStorage.setItem(key, String(value)); } catch (_) {} };
-  let quotaBlockedUntil = readQuotaNumber(QUOTA_KEY);
-  const QUOTA_COOLDOWN_MS = 65000;
-  function quotaRemainingMs() {
-    quotaBlockedUntil = Math.max(quotaBlockedUntil, readQuotaNumber(QUOTA_KEY));
-    return Math.max(0, quotaBlockedUntil - Date.now());
-  }
-  function quotaWaitMessage() {
-    return `Google Sheets quota limit reached. Sync paused for ${Math.ceil(quotaRemainingMs() / 1000)}s; cached data and pending changes are safe.`;
-  }
-  function pauseForQuota(seconds = 0) {
-    const strikes = Math.min(6, readQuotaNumber(QUOTA_STRIKES_KEY) + 1);
-    writeQuotaNumber(QUOTA_STRIKES_KEY, strikes);
-    // Exponential cooldown prevents repeated quota errors when the Google
-    // project is heavily used. Cap at 15 minutes; honor longer Retry-After.
-    const delay = Math.max(QUOTA_COOLDOWN_MS * 2 ** (strikes - 1), seconds * 1000);
-    quotaBlockedUntil = Math.max(quotaBlockedUntil, Date.now() + Math.min(Math.max(delay, seconds * 1000), 900000));
-    writeQuotaNumber(QUOTA_KEY, quotaBlockedUntil);
-    updateStatus(SYNC_STATUS.PENDING, quotaWaitMessage());
-  }
-  const quotaDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
-
+  // No client-side quota cooldown: every new sync attempt can reach the API.
+  // Clear cooldown keys left by older releases so they cannot block requests.
+  try {
+    localStorage.removeItem('lf_google_sheets_quota_blocked_until');
+    localStorage.removeItem('lf_google_sheets_quota_strikes');
+  } catch (_) {}
+  const quotaRemainingMs = () => 0;
+  const quotaWaitMessage = () => 'A previous Google Sheets rate limit was reported; retry is available.';
 
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
@@ -539,11 +518,6 @@ async function refreshAccountFromServer() {
 
   async function apiRequest(action, options = {}) {
     const { method = 'POST', query = {}, body } = options;
-    if (quotaRemainingMs() > 0) {
-      const error = new Error(quotaWaitMessage());
-      error.quotaPaused = true;
-      throw error;
-    }
     const url = new URL(`${API_PATH}?action=${action}`, window.location.origin);
     Object.entries(query).forEach(([k, v]) => url.searchParams.append(k, v));
 
@@ -567,26 +541,14 @@ async function refreshAccountFromServer() {
         throw err;
       }
       const data = await response.json().catch(() => ({}));
-      if (response.ok) {
-        // Reset backoff only after successful Sheets work, not session calls.
-        if (['read', 'write', 'profiles'].includes(action)) {
-          writeQuotaNumber(QUOTA_STRIKES_KEY, 0);
-          quotaBlockedUntil = 0;
-          writeQuotaNumber(QUOTA_KEY, 0);
-        }
-        return data;
-      }
-      // Only a real HTTP 429 activates the client-side circuit breaker.
-      // Other errors must remain visible with their actual status and message.
-      const quotaError = response.status === 429;
-      if (quotaError) {
-        const retryAfter = response.headers.get('Retry-After');
-        const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : 0;
-        pauseForQuota(seconds);
-        const error = new Error(`${action}: ${quotaWaitMessage()}`);
-        error.quotaPaused = true;
-        error.status = response.status;
-        throw error;
+      if (response.ok) return data;
+      // Surface actual 429 responses without creating an internal cooldown.
+      // Pending local data remains queued; manual retry is always available.
+      if (response.status === 429) {
+        const err = new Error(`${action}: ${data?.message || data?.error || 'Rate limited by server'} (HTTP 429)`);
+        err.status = 429;
+        err.data = data;
+        throw err;
       }
       if (retryable && [429, 502, 503, 504].includes(response.status) && attempt < 3) {
         const retryAfter = response.headers.get('Retry-After');
@@ -1098,10 +1060,6 @@ async function refreshAccountFromServer() {
   }
 
   async function startupSync() {
-    if (quotaRemainingMs() > 0) {
-      updateStatus(SYNC_STATUS.PENDING, quotaWaitMessage());
-      return false;
-    }
     if (window.__ledgerFlowStartupSyncPromise) return window.__ledgerFlowStartupSyncPromise;
 
     window.__ledgerFlowStartupSyncPromise = (async () => {
@@ -1160,8 +1118,8 @@ async function refreshAccountFromServer() {
           const details = failures.map(f => `${f.profile}: ${f.reason}`).join('; ');
           window.__ledgerFlowLastCloudError = details;
           window.__ledgerFlowSyncDiagnostics.stage = 'failed';
-          updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
-          quotaRemainingMs() > 0 ? quotaWaitMessage() : details);
+          updateStatus(SYNC_STATUS.FAILED,
+          details);
           return false;
         }
 
@@ -1194,8 +1152,8 @@ async function refreshAccountFromServer() {
         window.__ledgerFlowSyncDiagnostics.stage = 'failed';
         window.__ledgerFlowSyncDiagnostics.error = window.__ledgerFlowLastCloudError;
         console.error('LedgerFlow startup sync failed:', error);
-        updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
-          quotaRemainingMs() > 0 ? quotaWaitMessage() : window.__ledgerFlowLastCloudError);
+        updateStatus(SYNC_STATUS.FAILED,
+          window.__ledgerFlowLastCloudError);
         return false;
       }
     })();
@@ -1256,10 +1214,6 @@ async function refreshAccountFromServer() {
       return false;
     }
 
-    if (quotaRemainingMs() > 0) {
-      updateStatus(SYNC_STATUS.PENDING, quotaWaitMessage());
-      return false;
-    }
     try {
       updateStatus(SYNC_STATUS.SYNCING, 'Synchronizing…');
 
@@ -1297,10 +1251,6 @@ async function refreshAccountFromServer() {
   }
   async function autoUpload() {
     if (!state?.autoSync) return false;
-    if (quotaRemainingMs() > 0) {
-      updateStatus(SYNC_STATUS.PENDING, quotaWaitMessage());
-      return false;
-    }
     try {
       if (window.__ledgerFlowStartupSyncPromise) await window.__ledgerFlowStartupSyncPromise;
       const dirtyProfiles = getProfiles().filter(profile =>
@@ -1330,8 +1280,8 @@ async function refreshAccountFromServer() {
       if (failed || pending) {
         const reason = failed?.error || failed?.reason || `${pending} changes awaiting cloud confirmation`;
         window.__ledgerFlowLastCloudError = reason;
-        updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
-          quotaRemainingMs() > 0 ? quotaWaitMessage() : reason);
+        updateStatus(SYNC_STATUS.FAILED,
+          reason);
         return false;
       }
       publishVerifiedSyncMetadata(results, null);
@@ -1341,8 +1291,8 @@ async function refreshAccountFromServer() {
     } catch (error) {
       window.__ledgerFlowLastCloudError = error?.message || 'Automatic synchronization failed.';
       console.error('LedgerFlow automatic sync failed:', error);
-      updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
-        quotaRemainingMs() > 0 ? quotaWaitMessage() : window.__ledgerFlowLastCloudError);
+      updateStatus(SYNC_STATUS.FAILED,
+        window.__ledgerFlowLastCloudError);
       return false;
     }
   }
@@ -1574,10 +1524,6 @@ async function refreshAccountFromServer() {
   }
 
   async function retryLedgerFlowSync() {
-    if (quotaRemainingMs() > 0) {
-      updateStatus(SYNC_STATUS.PENDING, quotaWaitMessage());
-      return false;
-    }
     window.__ledgerFlowSyncDiagnostics = { checkedAt: new Date().toISOString(), status: 'retrying' };
     updateStatus(SYNC_STATUS.SYNCING, 'Retrying synchronization…');
     // A manual retry must recheck the session and not inherit a previous failed sync.
@@ -1598,16 +1544,16 @@ async function refreshAccountFromServer() {
       const connected = await ensureGoogleSession({ allowInteractive: false });
       if (!connected) {
         window.__ledgerFlowLastCloudError = 'Google session expired in this browser. Tap Continue with Google to reconnect, then tap Sync Now.';
-        updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
-          quotaRemainingMs() > 0 ? quotaWaitMessage() : window.__ledgerFlowLastCloudError);
+        updateStatus(SYNC_STATUS.FAILED,
+          window.__ledgerFlowLastCloudError);
         return false;
       }
 
       const startupSucceeded = await startupSync();
       if (startupSucceeded !== true) {
         window.__ledgerFlowLastCloudError ||= window.__ledgerFlowSyncDiagnostics?.error || window.__ledgerFlowSyncFailedProfiles?.map(x => `${x.profile}: ${x.reason}`).join('; ') || 'Profile synchronization did not complete.';
-        updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
-          quotaRemainingMs() > 0 ? quotaWaitMessage() : window.__ledgerFlowLastCloudError);
+        updateStatus(SYNC_STATUS.FAILED,
+          window.__ledgerFlowLastCloudError);
         return false;
       }
       if (window.currentConflictResolution || (window.__ledgerFlowSyncFailedProfiles || []).length > 0) {
@@ -1796,8 +1742,8 @@ async function refreshAccountFromServer() {
         .catch(error => {
           console.warn('Background cloud startup synchronization failed:', error);
           window.__ledgerFlowLastCloudError = error?.message || 'Startup synchronization failed.';
-          updateStatus(quotaRemainingMs() > 0 ? SYNC_STATUS.PENDING : SYNC_STATUS.FAILED,
-          quotaRemainingMs() > 0 ? quotaWaitMessage() : window.__ledgerFlowLastCloudError);
+          updateStatus(SYNC_STATUS.FAILED,
+          window.__ledgerFlowLastCloudError);
         });
     }, 0);
   }
