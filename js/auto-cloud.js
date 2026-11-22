@@ -569,11 +569,16 @@ async function refreshAccountFromServer() {
       const data = await response.json().catch(() => ({}));
       if (response.ok) {
         // Reset backoff only after successful Sheets work, not session calls.
-        if (['read', 'write', 'profiles'].includes(action)) writeQuotaNumber(QUOTA_STRIKES_KEY, 0);
+        if (['read', 'write', 'profiles'].includes(action)) {
+          writeQuotaNumber(QUOTA_STRIKES_KEY, 0);
+          quotaBlockedUntil = 0;
+          writeQuotaNumber(QUOTA_KEY, 0);
+        }
         return data;
       }
-      const quotaError = response.status === 429 ||
-        /quota exceeded|rate limit|resource exhausted/i.test(String(data?.message || data?.error || ''));
+      // Only a real HTTP 429 activates the client-side circuit breaker.
+      // Other errors must remain visible with their actual status and message.
+      const quotaError = response.status === 429;
       if (quotaError) {
         const retryAfter = response.headers.get('Retry-After');
         const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : 0;
@@ -1141,7 +1146,14 @@ async function refreshAccountFromServer() {
           const result = await syncProfile(profile);
           verifiedResults.push(result);
           window.__ledgerFlowSyncDiagnostics.profiles.push({ id: profile.id, name: profile.name || profile.id, synced: result?.synced === true, reason: result?.reason || null });
-          if (!result?.synced) failures.push({ profile: profile.name || profile.id, reason: result?.error || result?.reason || 'Unknown synchronization error' });
+          if (!result?.synced) {
+            failures.push({ profile: profile.name || profile.id, reason: result?.error || result?.reason || 'Unknown synchronization error' });
+          } else if (loadProfileData(profile.id).cloudDirty !== true && getPendingCount(profile.id) > 0) {
+            // The conflict-aware sync has completed and verified the profile.
+            // Retire its legacy recovery snapshots before counting pending work.
+            // Never replay old full snapshots, which could restore deleted rows.
+            await flushOfflineQueue(profile.id);
+          }
         }
         window.__ledgerFlowSyncFailedProfiles = failures;
         if (failures.length) {
