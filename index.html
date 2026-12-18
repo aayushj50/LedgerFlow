@@ -3864,6 +3864,13 @@ body > footer > div { width: 100% !important; max-width: none !important; box-si
 @media (prefers-reduced-motion: reduce) { #scroll-to-top-btn { transition: none !important; } }
 </style>
 
+<style id="lf-floating-sync-layout">
+    /* Keep scroll-to-top above the sync status on all screen sizes. */
+    #scroll-to-top-btn {
+        bottom: 152px !important;
+    }
+</style>
+
 <style id="lf-mobile-viewport-footer-final">
 /* One document scroller; short workspaces stretch to the visual viewport. */
 html { height: auto !important; min-height: 100% !important; width: 100% !important; overflow-x: clip !important; overflow-y: auto !important; }
@@ -4599,8 +4606,21 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
         </svg>
     </button>
 
+    <!-- Mobile floating sync status indicator -->
+    <div id="lf-floating-sync-status"
+         role="status"
+         aria-label="Sync status"
+         title="Sync status"
+        style="display:flex;position:fixed;right:24px;bottom:88px;z-index:1001;width:56px;height:56px;align-items:center;justify-content:center"
+         class="lf-icon-btn rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg">
+        <span id="lf-floating-sync-status-dot"
+            class="w-6 h-6 rounded-full bg-slate-400 animate-pulse"
+            style="width:40px;height:40px;min-width:24px;min-height:24px;display:block;"
+            aria-hidden="true"></span>
+    </div>
+
     <!-- Scroll to Top Button -->
-    <button id="scroll-to-top-btn" onclick="scrollToTop()" style="display:none;position:fixed;right:24px;bottom:88px;z-index:1000;align-items:center;justify-content:center" class="lf-icon-btn fixed right-6 z-[60] bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full transition-all duration-300 hover:scale-110 shadow-lg" aria-label="Scroll to top">
+    <button id="scroll-to-top-btn" onclick="scrollToTop()" style="display:none;position:fixed;right:24px;bottom:152px;z-index:1000;align-items:center;justify-content:center" class="lf-icon-btn fixed right-6 z-[60] bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full transition-all duration-300 hover:scale-110 shadow-lg" aria-label="Scroll to top">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-6 h-6">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
         </svg>
@@ -8612,6 +8632,19 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
             if (retry) retry.classList.toggle('hidden', status !== 'failed');
             if (statusReason) statusReason.title = textString || displayStatus;
             window.__ledgerFlowVisibleSyncState = { status, reason: textString || displayStatus, at: Date.now() };
+
+            // Keep the floating mobile sync indicator in step with the topbar.
+            const floatingStatus = document.getElementById('lf-floating-sync-status');
+            const floatingStatusDot = document.getElementById('lf-floating-sync-status-dot');
+
+            if (floatingStatusDot) {
+                floatingStatusDot.className = dot.className;
+            }
+
+            if (floatingStatus) {
+                floatingStatus.title = `Sync status: ${displayStatus}. ${textString || ''}`;
+                floatingStatus.setAttribute('aria-label', `Sync status: ${displayStatus}. ${textString || ''}`);
+            }
 
             // Keep the mobile menu's sync row in step with the header badge.
             const mDot = document.getElementById('mobile-sync-dot');
