@@ -4590,8 +4590,17 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
         </div>
     </div>
 
+    <!-- Always-available manual sync shortcut; uses the same verified sync action as Settings. -->
+    <button id="lf-floating-sync-btn" type="button" onclick="window.lfManualSyncButtonTap(this)" style="display:flex;position:fixed;right:24px;bottom:24px;z-index:1001;align-items:center;justify-content:center" class="lf-icon-btn fixed right-6 z-[60] bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full transition-all duration-300 hover:scale-110 shadow-lg" aria-label="Sync now" title="Sync now">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7.5 18H6a4 4 0 0 1-.5-7.97A6.5 6.5 0 0 1 18 8.5a4.75 4.75 0 0 1 0 9.5h-1.5"/>
+            <path d="M12 21V12"/>
+            <path d="m8.5 15.5 3.5-3.5 3.5 3.5"/>
+        </svg>
+    </button>
+
     <!-- Scroll to Top Button -->
-    <button id="scroll-to-top-btn" onclick="scrollToTop()" style="display:none;position:fixed;right:24px;bottom:24px;z-index:1000;align-items:center;justify-content:center" class="lf-icon-btn fixed bottom-6 right-6 z-[60] bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full transition-all duration-300 hover:scale-110 shadow-lg" aria-label="Scroll to top">
+    <button id="scroll-to-top-btn" onclick="scrollToTop()" style="display:none;position:fixed;right:24px;bottom:88px;z-index:1000;align-items:center;justify-content:center" class="lf-icon-btn fixed right-6 z-[60] bg-emerald-600 hover:bg-emerald-700 text-white p-4 rounded-full transition-all duration-300 hover:scale-110 shadow-lg" aria-label="Scroll to top">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-6 h-6">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
         </svg>
@@ -9679,8 +9688,9 @@ async function legacyAdoptCloudProfiles(
         window.lfManualSyncButtonTap = function(button) {
             if (!button || button.disabled) return false;
             button.disabled = true;
-            const originalLabel = button.textContent;
-            button.textContent = 'Checking sync…';
+            const originalLabel = button.getAttribute('aria-label') || 'Sync now';
+            button.setAttribute('aria-label', 'Syncing…');
+            button.setAttribute('title', 'Syncing…');
             button.setAttribute('aria-busy', 'true');
             // Yield once so mobile browsers paint the state before network work.
             window.setTimeout(async () => {
@@ -9692,7 +9702,8 @@ async function legacyAdoptCloudProfiles(
                 } finally {
                     button.disabled = false;
                     button.removeAttribute('aria-busy');
-                    button.textContent = originalLabel || 'Sync Now';
+                    button.setAttribute('aria-label', originalLabel);
+                    button.setAttribute('title', originalLabel);
                 }
             }, 0);
             return false;
