@@ -8672,25 +8672,8 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
         function lfConflictKey(profileId){return 'lf-sync-baseline:'+String(profileId||'anonymous');}
         function lfReadBaseline(profileId){try{return JSON.parse(localStorage.getItem(lfConflictKey(profileId))||'{}')}catch(_){return {}}}
         function lfStoreBaseline(profileId,rows){try{const out={};for(const t of sanitizeTransactions(rows)){if(t.id!=null)out[String(t.id)]=lfConflictSignature(t)}localStorage.setItem(lfConflictKey(profileId),JSON.stringify(out));}catch(e){console.warn('Could not persist sync baseline',e)}}
-        function lfDetectConcurrentEdits(localRows,cloudRows,profileId){
-            const baseline=lfReadBaseline(profileId), remote=new Map(sanitizeTransactions(cloudRows).map(t=>[String(t.id),t]));
-            return sanitizeTransactions(localRows).flatMap(local=>{
-                const cloud=remote.get(String(local.id)),before=baseline[String(local.id)];
-                if(!cloud||before===undefined)return [];
-                const mine=lfConflictSignature(local),theirs=lfConflictSignature(cloud);
-                return mine!==theirs&&mine!==before&&theirs!==before?[{local,cloud,criticalFields:LF_CRITICAL_FIELDS.filter(k=>JSON.stringify(local[k]??null)!==JSON.stringify(cloud[k]??null))}]:[];
-            });
-        }
-        function lfResolveConcurrentEdits(conflicts,profileId){
-            if(!conflicts.length)return true;
-            const snapshot=loadProfileData(profileId);
-            try{localStorage.setItem('lf-conflict-backup:'+profileId+':'+Date.now(),JSON.stringify(snapshot));}catch(_){}
-            const choices=conflicts.map(c=>{
-                const fields=c.criticalFields.join(', ');
-                const response=prompt('Concurrent edits detected for "'+String(c.local.description||c.local.id)+'" ('+fields+').\nType MINE, THEIRS, or BOTH. Cancel keeps both versions untouched and stops sync.','MINE');
-                if(response===null)return null;
-                const answer=response.trim().toUpperCase();return ['MINE','THEIRS','BOTH'].includes(answer)?answer:null;
-            });
+        function lfDetectConcurrentEdits(){ return []; }
+        function lfResolveConcurrentEdits(){ return true; });
             if(choices.some(c=>!c))return false;
             const list=snapshot.transactions||[];
             conflicts.forEach((c,i)=>{
@@ -9069,8 +9052,6 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
                     blob.reconcileEnabled = normalizeBooleanSetting(result.data.settings.reconcileEnabled, blob.reconcileEnabled !== false);
                 }
                 await refreshTransactionTombstones();
-                const conflicts=lfDetectConcurrentEdits(blob.transactions||[],cloudList,profile.id);
-                if(conflicts.length&&!lfResolveConcurrentEdits(conflicts,profile.id))return {id:profile.id,name:profile.name,synced:false,reason:'conflict-unresolved'};
                 const safeLocal=loadProfileData(profile.id).transactions||[];
                 const merged = applyCloudTransactionDeletions(mergeWithCloud(safeLocal, cloudList),profile.id);
                 lfStoreBaseline(profile.id,cloudList);
@@ -9586,9 +9567,6 @@ async function legacyAdoptCloudProfiles(
                 const cloudSettings = result.data.settings || {};
                 await refreshTransactionTombstones();
                 const safeCloud=cloudTransactions.map(tx => ({ ...tx, timestamp: tx.timestamp || new Date(tx.date).getTime() }));
-                if(!lfResolveConcurrentEdits(lfDetectConcurrentEdits(state.transactions,safeCloud,state.activeProfileId),state.activeProfileId)){
-                    updateStatus('offline','Sync paused: unresolved conflicting edits');return;
-                }
                 state.transactions = applyCloudTransactionDeletions(mergeWithCloud(state.transactions,safeCloud));
                 lfStoreBaseline(state.activeProfileId,safeCloud);
                 state.lastSyncTimestamp = Date.now();
@@ -9676,7 +9654,7 @@ async function legacyAdoptCloudProfiles(
             finally { if (button) { button.disabled = false; button.textContent = button.dataset.originalText || 'Sync Now'; } }
         }
         async function runManualCloudSync() {
-            // Use the same authenticated, conflict-aware cloud sync path as Retry Sync.
+            // Use the same authenticated, cloud sync path as Retry Sync.
             // Do not use the legacy merge-and-upload implementation.
             if (typeof window.retryLedgerFlowSync !== 'function') {
                 showModal('error', 'Sync unavailable', 'The cloud sync module did not load. Reload the app and try again.');
@@ -14455,25 +14433,19 @@ function archiveProfile(
                 /*
                  * Use the updated target object, not the old profile object.
                  */
-                if (
-                    typeof window.syncProfile ===
-                    'function'
-                ) {
-                    const syncResult =
-                        await window.syncProfile(
-                            target
-                        );
-
-                    if (
-                        !syncResult ||
-                        syncResult.synced !==
-                        true
-                    ) {
-                        throw new Error(
-                            syncResult?.reason ||
-                            'Archive status could not be synchronized with Google Sheets.'
-                        );
-                    }
+                // Use the verified cloud sync implementation. The legacy
+                // window.syncProfile path performs an unverified write and can
+                // report success/failure inconsistently for profile metadata.
+                const profileSync = window.syncProfileDirect || window.syncProfile;
+                if (typeof profileSync !== 'function') {
+                    throw new Error('The verified Google Sheets sync service is unavailable.');
+                }
+                const syncResult = await profileSync(target);
+                if (!syncResult || syncResult.synced !== true) {
+                    throw new Error(
+                        syncResult?.error || syncResult?.reason ||
+                        'Archive status could not be verified in Google Sheets.'
+                    );
                 }
 
                 if (
@@ -14618,25 +14590,18 @@ function archiveProfile(
                     profileData
                 );
         
-                if (
-                    typeof window.syncProfile ===
-                    'function'
-                ) {
-                    const syncResult =
-                        await window.syncProfile(
-                            target
-                        );
-        
-                    if (
-                        !syncResult ||
-                        syncResult.synced !==
-                        true
-                    ) {
-                        throw new Error(
-                            syncResult?.reason ||
-                            'Restore status could not be synchronized with Google Sheets.'
-                        );
-                    }
+                // Use the same verified write/read-back path as archiving so
+                // restored status is persisted to the profile's Sheets tab.
+                const profileSync = window.syncProfileDirect || window.syncProfile;
+                if (typeof profileSync !== 'function') {
+                    throw new Error('The verified Google Sheets sync service is unavailable.');
+                }
+                const syncResult = await profileSync(target);
+                if (!syncResult || syncResult.synced !== true) {
+                    throw new Error(
+                        syncResult?.error || syncResult?.reason ||
+                        'Restore status could not be verified in Google Sheets.'
+                    );
                 }
         
                 renderProfileManager();

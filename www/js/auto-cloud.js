@@ -689,7 +689,7 @@ async function refreshAccountFromServer() {
     return canonical;
   }
 
-  async function syncProfileWithConflicts(profile) {
+  async function syncProfileDirect(profile) {
     const blob = loadProfileData(profile.id);
     const originalBlob = JSON.parse(JSON.stringify(blob));
     const originalTransactions = blob.transactions ? [...blob.transactions] : [];
@@ -750,53 +750,8 @@ async function refreshAccountFromServer() {
     // deletion, not evidence that local records need to be re-uploaded.
     // Only an explicit unsynced local mutation may initiate a write.
 
-    // Build map of cloud timestamps for conflict detection
-    const cloudTimestampMap = new Map();
-    for (const tx of cloudTransactions) {
-      cloudTimestampMap.set(tx.id, tx.timestamp);
-    }
-
-    // Check for conflicts if local has changes
-    let conflicts = [];
-    if (localWasDirty && blob.transactions) {
-      for (const localTx of blob.transactions) {
-        if (!localTx.id) continue;
-        const cloudTx = cloudTransactions.find(t => t.id === localTx.id);
-        const lastKnownTs = localTx._lastSyncedTimestamp || 0;
-
-        if (cloudTx && cloudTx.timestamp > lastKnownTs) {
-          const hasConflict = CRITICAL_FIELDS.some(field => {
-            const localVal = localTx[field];
-            const cloudVal = cloudTx[field];
-            return localVal !== cloudVal;
-          });
-
-          if (hasConflict) {
-            conflicts.push({
-              id: localTx.id,
-              local: { ...localTx },
-              cloud: { ...cloudTx },
-              criticalFields: CRITICAL_FIELDS.filter(f => localTx[f] !== cloudTx[f])
-            });
-          }
-        }
-      }
-    }
-
-    if (conflicts.length > 0) {
-      // Return conflicts for resolution - don't auto-merge
-      return {
-        id: profile.id,
-        name: profile.name,
-        synced: false,
-        reason: 'conflict',
-        conflicts,
-        cloudTransactions,
-        cloudSettings,
-        resolvedTab,
-        tab
-      };
-    }
+    // Conflict resolution is disabled. Pending local edits are authoritative
+    // and are uploaded to Google Sheets without prompting for a resolution.
 
     // No conflicts - proceed with normal merge
     if (localWasDirty) {
@@ -809,8 +764,7 @@ async function refreshAccountFromServer() {
         !(baselineIds.has(String(tx.id)) && !localById.has(String(tx.id)))
       ).map(tx => {
         const local = localById.get(String(tx.id));
-        return local && Number(local.updatedAt || 0) > Number(tx.updatedAt || 0)
-          ? local : tx;
+        return local || tx;
       });
       // Newly created local rows are retained only if they were created after
       // the last successful sync (not merely absent from the remote sheet).
@@ -1585,21 +1539,7 @@ async function refreshAccountFromServer() {
   }
 
 
-  // Route every startup/manual profile sync through conflict detection. If a
-  // critical-field conflict exists, pause that profile and let the resolver act.
-  const legacySyncProfile = syncProfile;
-  syncProfile = async function syncProfileWithConflictResolution(profile) {
-    const result = await syncProfileWithConflicts(profile);
-    if (result?.conflicts?.length) {
-      updateStatus(SYNC_STATUS.FAILED, 'A transaction conflict needs your review.');
-      if (typeof showConflictModal === 'function') {
-        showConflictModal(result.conflicts, profile.id, () => {
-          window.setTimeout(() => { void startupSync(); }, 0);
-        });
-      }
-    }
-    return result;
-  };
+  // Startup and manual sync use the direct local-wins synchronization path.
 
     Object.assign(window, {
     // Core account functions
@@ -1636,7 +1576,7 @@ async function refreshAccountFromServer() {
     discoverCloudProfiles,
     discoverAndAdopt,
     syncProfile,
-    syncProfileWithConflicts,
+    syncProfileDirect,
     overwriteProfileFromLocal,
     overwriteProfilesFromLocal,
     syncRemainingProfiles,
