@@ -8673,18 +8673,9 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
         function lfReadBaseline(profileId){try{return JSON.parse(localStorage.getItem(lfConflictKey(profileId))||'{}')}catch(_){return {}}}
         function lfStoreBaseline(profileId,rows){try{const out={};for(const t of sanitizeTransactions(rows)){if(t.id!=null)out[String(t.id)]=lfConflictSignature(t)}localStorage.setItem(lfConflictKey(profileId),JSON.stringify(out));}catch(e){console.warn('Could not persist sync baseline',e)}}
         function lfDetectConcurrentEdits(){ return []; }
-        function lfResolveConcurrentEdits(){ return true; });
-            if(choices.some(c=>!c))return false;
-            const list=snapshot.transactions||[];
-            conflicts.forEach((c,i)=>{
-                const idx=list.findIndex(t=>String(t.id)===String(c.local.id));
-                if(choices[i]==='THEIRS'&&idx!==-1)list[idx]={...c.cloud};
-                if(choices[i]==='BOTH')list.push({...c.cloud,id:'lf-conflict-copy:'+String(c.cloud.id)+':'+Date.now()+':'+i,updatedAt:Date.now()});
-            });
-            snapshot.transactions=list;snapshot.lfPendingSync=true;saveProfileData(profileId,snapshot);
-            if(String(state.activeProfileId)===String(profileId))state.transactions=list;
-            return true;
-        }
+        // No conflict resolver is currently wired into the sync flow.
+        // Keep this compatibility stub syntactically valid until that flow is implemented.
+        function lfResolveConcurrentEdits(){ return true; }
 
         function mergeWithCloud(localList, cloudList) {
             cloudList = sanitizeTransactions(cloudList);
