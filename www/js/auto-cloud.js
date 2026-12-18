@@ -44,7 +44,7 @@
   // Register the inline Retry Sync handler immediately. A later startup error
   // must not leave the Settings button pointing at an undefined function.
   window.retryLedgerFlowSync = (...args) => retryLedgerFlowSync(...args);
-  window.__ledgerFlowCloudScriptVersion = '47';
+  window.__ledgerFlowCloudScriptVersion = '49';
 
 
   function getAccount() {
@@ -652,14 +652,23 @@ async function refreshAccountFromServer() {
         saveProfileData(remoteId, copied);
       }
       const current = getProfiles().find(p => p.id === remoteId) || match || {};
+      // A dirty local profile may contain a pending metadata edit (archive,
+      // restore, rename, colour, or order). Do not overwrite that edit with
+      // the older cloud snapshot during discovery; syncProfileDirect will
+      // write it and verify the resulting settings with a read-back.
+      const preserveLocalProfileMetadata = Boolean(
+        (oldBlob || remoteBlob)?.cloudDirty === true
+      );
       canonical.push({
-        ...current, id: remoteId, name: String(remote.name || remote.tab || current.name || 'Profile').slice(0,40),
-        color: Number(remote.color ?? current.color ?? 0),
-        archived: remote.archived === true,
-        archivedAt: remote.archivedAt || null,
-        isMainProfile: remote.isMainProfile === true,
-        profileOrder: Number(remote.profileOrder ?? current.profileOrder ?? 0),
-        updatedAt: Number(remote.updatedAt || current.updatedAt || Date.now())
+        ...current,
+        id: remoteId,
+        name: String((preserveLocalProfileMetadata ? current.name : (remote.name || remote.tab || current.name)) || 'Profile').slice(0,40),
+        color: Number(preserveLocalProfileMetadata ? (current.color ?? 0) : (remote.color ?? current.color ?? 0)),
+        archived: preserveLocalProfileMetadata ? current.archived === true : remote.archived === true,
+        archivedAt: preserveLocalProfileMetadata ? (current.archivedAt || null) : (remote.archivedAt || null),
+        isMainProfile: preserveLocalProfileMetadata ? current.isMainProfile === true : remote.isMainProfile === true,
+        profileOrder: Number(preserveLocalProfileMetadata ? (current.profileOrder ?? 0) : (remote.profileOrder ?? current.profileOrder ?? 0)),
+        updatedAt: Number(preserveLocalProfileMetadata ? (current.updatedAt || Date.now()) : (remote.updatedAt || current.updatedAt || Date.now()))
       });
       const blob = loadProfileData(remoteId);
       const tab = String(remote.tab || remote.tabName || blob.tabName || '').trim();
@@ -937,6 +946,11 @@ async function refreshAccountFromServer() {
       sheetUrl: blob.sheetUrl
     };
   }
+
+  // Route every cloud-sync call through the verified implementation. The
+  // legacy global syncProfile in index.html uses fetch(no-cors), so it can
+  // only return "write-unverified" and must never be used by startup/retry.
+  const syncProfile = syncProfileDirect;
 
   async function overwriteProfileFromLocal(profile) {
     const blob = loadProfileData(profile.id);

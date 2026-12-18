@@ -8958,6 +8958,13 @@ html:not(.dark) #lf-recurring-reminder-overlay .lf-reminder-key{color:#475569}
         // sweep the REMAINING profiles to avoid double-syncing).
         // ----------------------------------------------------------
         async function syncProfile(profile) {
+            // Route every normal/manual/startup profile sync through the
+            // authenticated write + Google Sheets read-back verification path.
+            // The legacy no-cors path can only return write-unverified.
+            if (typeof window.syncProfileDirect === 'function') {
+                return window.syncProfileDirect(profile);
+            }
+
             const masterUrl =
                 getMasterUrl();
 
@@ -18835,7 +18842,7 @@ function archiveProfile(
 
 </script>
 
-        <script src="./js/auto-cloud.js?v=48"></script>
+        <script src="./js/auto-cloud.js?v=49"></script>
         <script id="lf-auth-settings-visibility">
         (function () {
             function updateAccountActions() {
